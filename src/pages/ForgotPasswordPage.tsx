@@ -5,6 +5,8 @@ import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { getSupabase } from '@/lib/supabase'
 import { authErrorMessage } from '@/utils/authErrors'
+import { formatTime } from '@/utils/datetime'
+import { recordReset, resetBlockedUntil, RESET_MAX } from '@/utils/resetLimit'
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -14,12 +16,18 @@ export function ForgotPasswordPage() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    const blocked = resetBlockedUntil()
+    if (blocked) {
+      setError(`Tautan sudah dikirim ${RESET_MAX} kali. Coba lagi setelah pukul ${formatTime(new Date(blocked))} WIB.`)
+      return
+    }
     setBusy(true)
     setError(null)
     try {
       const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}reset-password`
       const { error } = await getSupabase().auth.resetPasswordForEmail(email.trim(), { redirectTo })
       if (error) throw error
+      recordReset()
       setSent(true)
     } catch (err) {
       setError(authErrorMessage(err))

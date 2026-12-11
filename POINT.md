@@ -140,6 +140,18 @@ Tahap 3 — Authentication & dua pengguna.
 
 - Diskusi 11 Des 2026: user minta lanjut. Tahap 10 dibuat: `.github/workflows/deploy.yml` (lint, build, deploy; secret `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`; base path = nama repo), README bagian GitHub Pages. Build lokal lulus, YAML valid. BELUM: push ke GitHub, Pages aktif, Redirect URLs Supabase, uji di HP lewat alamat Pages. Perbaikan HP (obrolan, reset password, tombol mata) belum dikonfirmasi user.
 
+- Diskusi 11 Des 2026: user minta langkah pemasangan Tahap 10 rinci (tutorial README kurang jelas). Panduan 9 langkah diberikan di chat: repo public, git push, secret, Pages Source = GitHub Actions, Redirect URLs Supabase. Menunggu hasil user.
+
+- Diskusi 11 Des 2026: user bingung soal "token GitHub sebagai password". Dijelaskan: git push via HTTPS tidak menerima password akun; pakai Personal Access Token (classic) dengan izin `repo` + `workflow` (workflow wajib karena ada .github/workflows). Menunggu hasil push user.
+
+- Diskusi 11 Des 2026: user tidak menemukan "Secrets and variables" di Settings repo. Penyebab umum: membuka Settings akun (bukan repo), layar sempit, atau bukan pemilik repo. Solusi: URL langsung `github.com/USERNAME/REPO/settings/secrets/actions`.
+
+- Diskusi 11 Des 2026: user menempel workflow bawaan GitHub "CI" (template echo Hello world), bukan deploy.yml kita. Artinya buka editor workflow baru; kemungkinan `.github/workflows/deploy.yml` belum ter-push. Solusi: cek tab Code, atau tempel isi deploy.yml lewat editor (lalu `git pull` di laptop).
+
+- Diskusi 12 Des 2026: reset password dari email membuka `localhost:5173/#access_token=...` (ERR_CONNECTION_REFUSED). Tautan valid (token ada), tapi redirect jatuh ke Site URL Supabase = localhost karena alamat redirect belum ada di Redirect URLs. Solusi: Site URL = alamat Pages, tambah Redirect URLs Pages + localhost, minta tautan baru dari situs Pages.
+
+- Diskusi 12 Des 2026: reset password via Pages SUKSES. User minta batas 3x kirim tautan per 5 jam. Dibuat pembatas sisi aplikasi `src/utils/resetLimit.ts` (localStorage `duospace-reset-log`, per browser, bisa dilewati; bukan keamanan sungguhan). Batas mengikat hanya lewat Supabase Auth > Rate Limits / SMTP (interval per pengguna), tidak bisa persis 3/5 jam. Catatan K: localStorage kini juga dipakai untuk log reset.
+
 ## J. Instruksi Melanjutkan Project
 1. Baca PROMPT UTAMA DUOSPACE + POINT.md ini.
 2. Periksa struktur folder aktual; jika berbeda, ikuti kode aktual lalu perbarui POINT.md.
