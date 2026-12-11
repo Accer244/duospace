@@ -1,0 +1,162 @@
+# DUOSPACE — PROJECT PROGRESS
+
+> Checkpoint #15 — 11 Desember 2026 — Tahap 9 bagian sandbox selesai; menunggu uji nyata oleh user. (Bagian ini & entri terbaru di I lebih berlaku daripada B/C/H lama.)
+
+## A. Informasi Project
+- Nama project: DUOSPACE — Your Private Shared Space.
+- Deskripsi: Private shared workspace untuk tepat dua pengguna (tugas, kalender, catatan, wishlist, keuangan, target, chat).
+- Teknologi: React 19, Vite 6, TypeScript 5.8, Tailwind CSS 4 (@tailwindcss/vite), React Router 7, Supabase JS 2, Lucide React. Deploy GitHub Pages.
+- Repository: `duospace` (base path `/duospace/`) — belum di-push.
+- Status: Tahap 1–5 disetujui user. Tahap 6, 7, 8 dibuat di sandbox, menunggu uji nyata.
+
+## B. Status Pengembangan
+- Sedang dikerjakan: verifikasi Tahap 8
+- Selesai: Tahap 1, 2, 3, 4, 5
+- Menunggu uji nyata: Tahap 6 (Notebook & Wishlist), 7 (Money Tracker), 8 (Target & Obrolan)
+- Belum: 9 QA & Security, 10 Deployment
+- Progres terverifikasi: 50% (5 dari 10 tahap)
+
+## C. Pekerjaan Terakhir (Tahap 2 — UI/UX & Design System)
+Tahap 3 — Authentication & dua pengguna.
+- Akun dibuat manual di Dashboard (keputusan user, opsi A), pendaftaran publik dimatikan.
+- Invitation code via fungsi Postgres `SECURITY DEFINER` (bukan Edge Function); hash saja yang disimpan, 24 jam, sekali pakai.
+- Satu workspace per database (`singleton`), maks 2 anggota (`slot` 1/2 unik).
+- Avatar: JPEG 256px sebagai data URL di `profiles.avatar` (tanpa Storage).
+- File baru: `supabase/001_auth_workspace.sql`, `src/components/auth/Guards.tsx`, `src/components/settings/{ProfileCard,PartnerCard}.tsx`, `src/contexts/{AuthProvider.tsx,auth-context.ts}`, `src/hooks/useAuth.ts`, `src/pages/{ForgotPassword,Onboarding,ResetPassword}Page.tsx`, `src/services/workspaceService.ts`, `src/types/auth.ts`, `src/utils/{authErrors,image}.ts`
+- Diubah: `README.md`, `ProfileMenu.tsx`, `Avatar.tsx`, `main.tsx`, `LoginPage.tsx`, `SettingsPage.tsx`, `router/index.tsx`
+- Dihapus: `src/pages/HomePage.tsx`, `src/layouts/RootLayout.tsx`, `src/contexts/.gitkeep`
+
+## D. Fitur
+- Selesai & lolos uji (Tahap 2): navigasi desktop/mobile, sheet Lainnya (buka, navigasi, Esc), menu profil (buka, klik luar menutup), dark/light/sistem + persist setelah reload, toast, ConfirmDialog, redirect `/` → `/dashboard`, 12 route tanpa overflow di 360/768/1280 px light & dark, 0 page error.
+- Selesai & lolos uji (Tahap 1): routing (beranda, 404, error boundary) dengan basename `/duospace/`; validasi env (kosong / URL salah / service_role ditolak); halaman status sistem (state unconfigured, loading, success, error); fallback `404.html` untuk refresh di GitHub Pages; tampilan responsif 375px & 1280px tanpa overflow.
+- Health check ke Supabase nyata: LOLOS di laptop user (mode development, 11 Des 2026).
+- Dibuat, belum diuji: —
+- Dalam pengembangan: —
+- Belum dibuat: fitur Tahap 3–10 (halaman fitur masih empty state jujur).
+
+## E. Database dan Backend
+- Tabel: `profiles`, `workspaces`, `workspace_members`, `workspace_invites`, `activities`, `tasks`, `task_history`, `events`, `notes`, `wishes`, `transactions`, `goals`, `goal_logs`, `messages`. RLS aktif semua.
+- Fungsi: `is_member`, `shares_workspace`, `workspace_exists`, `create_workspace`, `create_invite`, `join_workspace`, trigger `handle_new_user`.
+- Tabel fitur berikutnya: pakai policy `public.is_member(workspace_id)`; migrasi baru berikutnya `supabase/008_*.sql` (urutan 001–007 sudah dipakai).
+- Realtime: `useLive` + publikasi `supabase_realtime` di tiap migrasi (belum diuji nyata).
+- Client: `src/lib/supabase.ts` (PKCE). Env: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
+
+## F. Bug dan Kendala
+- Diperbaiki: `vite preview` awalnya memakai base `/` sehingga JS 404 → base kini juga berlaku saat `isPreview`.
+- Diperbaiki: komentar eslint-disable untuk rule yang tidak ada.
+- Kendala: koneksi ke Supabase & Google Fonts tidak bisa diuji di sandbox (jaringan dibatasi).
+- Diperbaiki (11 Des 2026): di laptop user status sempat "Tidak dapat terhubung ke Supabase"; setelah pengecekan URL/.env oleh user, status kini "Terhubung ke project Supabase".
+- Belum diperbaiki: —
+
+## G. File Penting
+- `vite.config.ts` — base path GitHub Pages, alias `@`, plugin Tailwind.
+- `src/lib/env.ts` — validasi env + penolakan secret key.
+- `src/lib/supabase.ts` — client Supabase tunggal.
+- `src/router/index.tsx` — semua route (createBrowserRouter + basename).
+- `src/styles/index.css` — token warna & font (`sky`, `sky-deep`, `lilac`, `ink`, `ink-soft`, `mist`, `line`, `ok`, `warn`, `bad`).
+- `scripts/spa-fallback.mjs` — salin index.html → 404.html setelah build.
+
+## H. Testing (dijalankan di sandbox, 11 Des 2026)
+- Tahap 2: typecheck lulus, lint lulus, build lulus (JS 339 kB / 106 kB gzip, CSS 23 kB), Playwright: semua route di 360/768/1280 px light & dark tanpa overflow & tanpa page error, uji interaksi lolos (lihat D).
+- `npm run typecheck`: lulus, 0 error.
+- `npm run lint`: lulus, 0 error.
+- `npm run build`: lulus (JS 312 kB / 99 kB gzip, CSS 10 kB).
+- Browser headless (Playwright, `vite preview`): `/duospace/` dan `/duospace/halaman-salah` render benar, 0 page error, tanpa overflow horizontal di 375px & 1280px.
+- Uji service_role key: ditolak dengan pesan yang benar.
+- Koneksi Supabase nyata: lolos di laptop user.
+- Belum: uji di HP fisik, security test (Tahap 9).
+- Tahap 3 (11 Des 2026): typecheck, lint, build lulus (JS 467 kB / 142 kB gzip); RLS 20/20 (PGlite, skema auth tiruan); browser 13/13 di 360px (Supabase tiruan). BELUM: Supabase asli, email reset asli, dua perangkat.
+
+## I. Pekerjaan Berikutnya
+1. User menyalin file Tahap 3, hapus 3 file lama, lalu setup Supabase (README bagian "Setup Supabase").
+2. Uji dua akun di dua perangkat/browser; uji lupa password.
+3. Setelah disetujui: Tahap 4 — Dashboard.
+- Catatan: ringkasan dashboard butuh tabel Tahap 5–8; Tahap 4 perlu diputuskan cakupannya.
+
+- Diskusi 11 Des 2026 18:44: user bertanya cara setup di Supabase; panduan klik per klik sudah diberikan, menunggu hasil user.
+
+- Diskusi 11 Des 18:55: user ingin akunnya jadi akun utama (akun baru malah jadi pasangan). Kedua anggota haknya sama; slot 1 = pembuat ruang. Cara ulang: `delete from public.workspaces;` lalu login akun sendiri lebih dulu dan buat ruang.
+- Bug ditemukan & diperbaiki: akun slot 1 dihapus membuat pengganti gagal bergabung; semua anggota dihapus membuat ruang terkunci. Perbaikan: `supabase/002_fix_slot.sql` (lolos uji PGlite; user belum menjalankan).
+
+- Diskusi 11 Des 18:57: user menyatakan Tahap 3 "sudah bagus" dan minta lanjut. Tahap 3 dianggap lolos (progres 30%). Belum dikonfirmasi: apakah uji lupa password sudah dicoba.
+- Menunggu keputusan urutan: Dashboard butuh data tugas/agenda/target/keuangan/wishlist yang tabelnya baru dibuat di Tahap 5–8. Saran: kerjakan Tahap 5–8 dulu, lalu Tahap 4.
+
+- Keputusan user: Tahap 4 dikerjakan sebelum Tahap 5.
+- Tahap 4 dibuat: sapaan nama, tanggal/jam WIB, aksi cepat (undang, ubah profil), info pasangan + terakhir aktif, aktivitas terbaru (realtime + muat ulang).
+- UTANG Dashboard: ringkasan tugas & agenda (isi saat Tahap 5), wishlist (6), keuangan (7), target (8). Tiap tahap itu juga menambah jenis `activities` lewat trigger + teks di `ACTIVITY_TEXT`.
+- Migrasi: `supabase/003_dashboard.sql` (tabel `activities`, `profiles.last_seen_at`, `touch_seen`).
+- File baru: `src/services/activityService.ts`, `src/hooks/useDashboard.ts`; diubah: `DashboardPage.tsx`, `datetime.ts`, `authErrors.ts`, `README.md`.
+- Uji: typecheck & lint lulus, SQL/RLS 28/28, browser 16/16 (Supabase tiruan). Realtime BELUM diuji.
+- Berikutnya setelah disetujui: Tahap 5 — Task Manager & Shared Calendar.
+
+- Diskusi 11 Des 19:03: user menyatakan Tahap 4 oke, minta lanjut.
+- Tahap 5 dibuat: tugas (CRUD, status, penanggung jawab, tenggat, prioritas, kategori, filter, cari, riwayat status), kalender bulanan/mingguan (CRUD, pengingat, kategori, pembuat, pribadi/bersama, WIB), ringkasan + aksi cepat di dashboard.
+- Keterbatasan: pengingat hanya muncul selama aplikasi terbuka (tanpa push); edit bersamaan = simpanan terakhir menang.
+- Migrasi: `supabase/004_tasks_events.sql` (`tasks`, `task_history`, `events`).
+- Pola untuk tahap berikut: `useLive(fetcher, tabel)`, `Field.tsx` (Select/Textarea), error simpan tampil di dalam form modal.
+- Uji: typecheck & lint lulus, SQL/RLS 40/40, browser 29/29 (Supabase tiruan). Realtime & pengingat BELUM diuji nyata.
+- Utang dashboard: wishlist (6), keuangan (7), target (8).
+- Berikutnya: Tahap 6 — Notebook & Wishlist.
+
+- Diskusi 11 Des 19:11: user minta lanjut (Tahap 5 dianggap oke).
+- Tahap 6 dibuat: catatan (pribadi/bersama, kategori, cari, pin, auto-save dengan nomor `version` + penanganan konflik), wishlist (harga, prioritas, kategori, gambar JPEG data URL, tercapai + riwayat), ringkasan wishlist di dashboard.
+- Migrasi: `supabase/005_notes_wishlist.sql` (`notes`, `wishes`).
+- Uji: typecheck & lint lulus, SQL/RLS 52/52, browser 42/42 (Supabase tiruan). Belum diuji nyata.
+- Untuk Tahap 9: bundle > 500 kB (perlu code-splitting); daftar wishlist ikut memuat gambar.
+- Utang dashboard: keuangan (7), target (8).
+- Berikutnya: Tahap 7 — Money Tracker.
+- Diskusi 11 Des 2026 (sesi lanjutan): user mengunggah project + POINT.md, minta lanjut. Baseline typecheck/lint/build lulus sebelum perubahan. Tahap 7 dikerjakan; Tahap 6 belum diuji nyata oleh user.
+- Temuan saat inspeksi: `supabase/002_fix_slot.sql` TIDAK ada di zip (README & 003 memintanya). Jika user belum punya/menjalankannya, minta file itu diambil dari sesi sebelumnya atau minta dibuat ulang. `HomePage.tsx`, `RootLayout.tsx`, `contexts/.gitkeep` (sisa Tahap 3) dihapus di salinan kerja.
+- Tahap 7 dibuat: transaksi pemasukan/pengeluaran (CRUD, tanggal WIB, kategori bebas + saran, catatan, pencatat), navigasi bulan, ringkasan (pemasukan, pengeluaran, selisih), rekap masing-masing anggota, grafik batang pengeluaran per kategori (CSS, tanpa library), filter jenis, ringkasan bulan berjalan + aksi cepat "Catat transaksi" di dashboard, aktivitas `transaction_created` (tanpa nominal).
+- Keputusan: semua transaksi bersama (tidak ada mode pribadi); jumlah rupiah utuh (bigint, 1 s/d 1 triliun); `created_by` diisi server dan tidak bisa diubah; menyimpan transaksi bulan lain memindahkan tampilan ke bulan itu.
+- Migrasi: `supabase/006_money.sql` (`transactions`). File baru: `src/types/money.ts`, `src/services/moneyService.ts`, `src/utils/money.ts`, `src/components/money/TransactionForm.tsx`, `src/components/system/MoneySummary.tsx`; diubah: `MoneyPage.tsx`, `DashboardPage.tsx`, `README.md`.
+- Uji (sandbox): typecheck & lint lulus, build lulus; SQL/RLS 20/20 (PGlite); browser 37/37 (Supabase tiruan; 360/768/1280 px, terang & gelap, tanpa overflow, 0 page error). BELUM: Supabase asli, realtime antar dua perangkat, HP fisik.
+- Keterbatasan Tahap 7: belum ada transaksi berulang, anggaran, atau ekspor; edit bersamaan = simpanan terakhir menang; ringkasan hanya per bulan kalender.
+- Untuk Tahap 9: bundle > 500 kB (perlu code-splitting).
+- Berikutnya setelah disetujui: Tahap 8 — Goal & Chat.
+- Diskusi 11 Des 2026: user minta lanjut cepat. Tahap 8 dikerjakan (Tahap 6 & 7 belum diuji nyata oleh user).
+- Tahap 8 dibuat: TARGET — jenis sekali selesai (opsional nominal + tenggat + setoran, progres %) dan kebiasaan harian/mingguan/bulanan (centang per periode, streak, status siapa yang sudah), pribadi/bersama, tab Berjalan/Tercapai, jenis tidak bisa diubah setelah dibuat. OBROLAN — pesan realtime, pemisah tanggal WIB, Enter kirim / Shift+Enter baris baru, status Terkirim/Dibaca (otomatis saat penerima membuka obrolan), hapus pesan sendiri, muat pesan lebih lama (50 per halaman), kirim ulang aman (id dari klien). Dashboard: kartu ringkasan Target + aktivitas `goal_created`/`goal_achieved` (hanya target bersama). Semua utang dashboard lunas.
+- Migrasi: `supabase/007_goals_chat.sql` (`goals`, `goal_logs`, `messages`). File baru: `src/types/goals.ts`, `src/utils/goals.ts`, `src/services/{goalService,chatService}.ts`, `src/components/goals/GoalForm.tsx`, `src/components/system/GoalsSummary.tsx`; diubah: `GoalsPage.tsx`, `ChatPage.tsx`, `DashboardPage.tsx`, `README.md`.
+- Keputusan: log target pribadi mengikuti keterlihatan target lewat RLS; isi pesan tidak bisa diedit; penerima saja yang bisa menandai terbaca; pesan tidak masuk aktivitas.
+- Uji (sandbox): typecheck, lint, build lulus; SQL/RLS 53/53 (PGlite, mencakup Tahap 3–8); browser Tahap 8 39/39 + regresi Tahap 7 37/37 (Supabase tiruan; 360/768/1280 px, terang & gelap). BELUM: Supabase asli, realtime dua perangkat, HP fisik.
+- Keterbatasan Tahap 8: tidak ada lencana pesan belum dibaca di navigasi, tidak ada notifikasi push, tidak ada lampiran/gambar di obrolan, streak dihitung dari 2000 log terbaru, tidak ada indikator mengetik.
+- Berikutnya setelah disetujui: Tahap 9 — QA & Security (code-splitting, uji HP fisik, audit RLS/Supabase asli, aksesibilitas).
+
+- Diskusi 11 Des 2026: user minta lanjut. Tahap 9 (QA & Security) dikerjakan.
+  - Code-splitting per halaman: JS awal 545 → 475 kB (gzip 160 → 145 kB), peringatan >500 kB hilang. Tombol "Muat ulang" di halaman error.
+  - react-router-dom naik ke 7.18.7; `npm audit --omit=dev` = 0. Sisa peringatan `tar` hanya alat build (lewat @tailwindcss/oxide).
+  - Audit RLS: `npm run test:rls` 68/68 (PGlite, auth tiruan). Cek di Supabase asli: `supabase/cek_keamanan.sql` (aman = 0 baris).
+  - Uji asap browser: 12 halaman x 360/1280 px = 24 muatan, tanpa overflow, page error, atau kontrol tanpa label (Supabase tiruan).
+  - `002_fix_slot.sql` sudah ada di zip terbaru (belum dikonfirmasi sudah dijalankan).
+  - Catatan: jika KEDUA akun dihapus lalu ruang baru dibuat, data ruang lama ikut terhapus.
+  - BELUM (perlu user): Supabase asli, realtime dua perangkat, HP fisik, lupa password. BELUM diaudit: kontras warna & navigasi keyboard.
+- Berikutnya: user uji nyata, lalu Tahap 10 — Deployment GitHub Pages.
+
+- Diskusi 11 Des 2026: `cek_keamanan.sql` error `42P01 public.saml_providers` di Supabase asli (bug skrip). Diperbaiki: pakai `pg_class.oid`. Menunggu user menjalankan ulang.
+
+- Diskusi 11 Des 2026: `cek_keamanan.sql` SUKSES di Supabase asli. Langkah berikut: uji dua akun di laptop (jendela biasa + penyamaran), lalu Tahap 10 deploy GitHub Pages, lalu uji di dua HP.
+
+- Diskusi 11 Des 2026: user lapor (HP) tidak bisa kirim pesan, pesan tidak muncul tanpa refresh, reset password error, minta tombol lihat password. Diperbaiki: `src/utils/id.ts` (randomUUID tidak ada di http), nama channel realtime unik + polling obrolan 4 dtk, tinggi obrolan HP, auth `flowType: implicit` (menggantikan catatan PKCE di K), pesan error reset, tombol mata di `Input.tsx`. Diuji dengan Supabase tiruan; reset password dan realtime BELUM diuji nyata. Redirect URLs Supabase harus memuat alamat yang dipakai. Menunggu uji user.
+
+- Diskusi 11 Des 2026: user minta lanjut. Tahap 10 dibuat: `.github/workflows/deploy.yml` (lint, build, deploy; secret `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`; base path = nama repo), README bagian GitHub Pages. Build lokal lulus, YAML valid. BELUM: push ke GitHub, Pages aktif, Redirect URLs Supabase, uji di HP lewat alamat Pages. Perbaikan HP (obrolan, reset password, tombol mata) belum dikonfirmasi user.
+
+## J. Instruksi Melanjutkan Project
+1. Baca PROMPT UTAMA DUOSPACE + POINT.md ini.
+2. Periksa struktur folder aktual; jika berbeda, ikuti kode aktual lalu perbarui POINT.md.
+3. Jalankan `npm run typecheck && npm run lint && npm run build` sebelum mengubah apa pun.
+4. Kerjakan satu tahap saja, kirim hanya file baru/berubah, lalu tunggu persetujuan.
+
+## K. Catatan Penting
+- Routing: BrowserRouter + `404.html` fallback (bukan HashRouter) agar redirect Supabase Auth (PKCE `?code=`) tetap bersih.
+- Base path `/duospace/` berlaku untuk build & preview; dev di `/`.
+- Import pakai alias `@/`.
+- Tailwind v4: token di blok `@theme` pada `src/styles/index.css` (tidak ada tailwind.config.js).
+- Font: Plus Jakarta Sans (Google Fonts) dengan fallback system-ui.
+- Logo: dua lingkaran beririsan (soft blue + lavender) — `BrandMark`.
+- Warna komponen pakai token (`bg-surface`, `text-ink`, `text-on-accent`, dst.), JANGAN hardcode `bg-white`/hex agar dark mode tetap benar.
+- Halaman fitur yang belum dibuat memakai `PlannedFeaturePage` + `EmptyState` dengan badge tahap; ganti saat fitur diimplementasikan.
+- Bottom nav mobile: Beranda, Tugas, Kalender, Obrolan, Lainnya (diatur `MOBILE_PRIMARY`).
+- localStorage hanya untuk preferensi tema, bukan data.
+- Jangan pernah taruh service_role/secret key di frontend atau GitHub; `.env` di-.gitignore.
+- Tanpa data dummy, tanpa tombol palsu; setiap fitur wajib loading/empty/error/success state.
+- Zona waktu: Asia/Jakarta. Jangan klaim selesai sebelum diuji.

@@ -1,0 +1,101 @@
+@import 'tailwindcss';
+
+/* Dark mode dikendalikan class .dark pada <html> (lihat ThemeProvider). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f1f3f7;        /* soft gray — latar aplikasi */
+  --surface: #ffffff;   /* white — kartu, panel */
+  --surface-2: #f6f7fa; /* hover, area sekunder */
+  --ink: #2b3445;       /* slate — teks utama */
+  --ink-soft: #5d6779;  /* slate muda — teks sekunder */
+  --line: #dde1e9;
+  --sky: #7c9bd6;       /* soft blue */
+  --sky-deep: #4f6fae;
+  --lilac: #ae9fe0;     /* lavender */
+  --lilac-deep: #7a68bf;
+  --on-accent: #ffffff;
+  --ok: #3f8f6b;
+  --warn: #b7791f;
+  --bad: #c2414b;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #151a24;
+  --surface: #1d2330;
+  --surface-2: #252c3b;
+  --ink: #e7eaf1;
+  --ink-soft: #a3abbb;
+  --line: #303849;
+  --sky: #8eaae0;
+  --sky-deep: #a9c0ee;
+  --lilac: #b9acea;
+  --lilac-deep: #c9bef2;
+  --on-accent: #151a24;
+  --ok: #6cc49b;
+  --warn: #e3a94f;
+  --bad: #ec7a83;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+
+  --color-mist: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-sky: var(--sky);
+  --color-sky-deep: var(--sky-deep);
+  --color-lilac: var(--lilac);
+  --color-lilac-deep: var(--lilac-deep);
+  --color-on-accent: var(--on-accent);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+}
+
+/* Skala tipografi (rasio ~1.25) */
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-mist font-sans text-[15px] leading-relaxed text-ink antialiased;
+  }
+  h1 {
+    @apply text-[1.75rem] leading-tight font-bold tracking-tight sm:text-[2.2rem];
+  }
+  h2 {
+    @apply text-lg leading-snug font-semibold;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--sky-deep);
+  outline-offset: 2px;
+}
+
+dialog[open] {
+  animation: dialog-in 160ms ease-out;
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

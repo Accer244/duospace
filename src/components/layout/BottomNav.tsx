@@ -1,0 +1,74 @@
+import { Ellipsis } from 'lucide-react'
+import { useState } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
+import { Modal } from '@/components/ui/Modal'
+import { MOBILE_PRIMARY, NAV_ITEMS, SETTINGS_ITEM } from '@/lib/navigation'
+import { cn } from '@/utils/cn'
+
+const primary = NAV_ITEMS.filter((n) => MOBILE_PRIMARY.includes(n.to))
+const more = [...NAV_ITEMS.filter((n) => !MOBILE_PRIMARY.includes(n.to)), SETTINGS_ITEM]
+
+const tabClass = (active: boolean) =>
+  cn(
+    'flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors',
+    active ? 'text-sky-deep' : 'text-ink-soft',
+  )
+
+export function BottomNav() {
+  const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
+  const moreActive = more.some((m) => pathname.startsWith(m.to))
+
+  return (
+    <>
+      <nav
+        aria-label="Navigasi utama"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+      >
+        <ul className="grid grid-cols-5">
+          {primary.map(({ to, label, icon: Icon }) => (
+            <li key={to}>
+              <NavLink to={to} className={({ isActive }) => tabClass(isActive)}>
+                <Icon className="size-5.5" aria-hidden="true" />
+                {label}
+              </NavLink>
+            </li>
+          ))}
+          <li>
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              aria-haspopup="dialog"
+              className={cn(tabClass(moreActive), 'w-full')}
+            >
+              <Ellipsis className="size-5.5" aria-hidden="true" />
+              Lainnya
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      <Modal open={open} onClose={() => setOpen(false)} title="Menu lainnya" variant="sheet">
+        <ul className="grid grid-cols-2 gap-2">
+          {more.map(({ to, label, icon: Icon }) => (
+            <li key={to}>
+              <NavLink
+                to={to}
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  cn(
+                    'flex min-h-14 items-center gap-3 rounded-2xl border px-4 font-medium',
+                    isActive ? 'border-sky/40 bg-sky/15 text-sky-deep' : 'border-line hover:bg-surface-2',
+                  )
+                }
+              >
+                <Icon className="size-5" aria-hidden="true" />
+                {label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </Modal>
+    </>
+  )
+}

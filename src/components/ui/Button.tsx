@@ -1,0 +1,37 @@
+import type { ButtonHTMLAttributes } from 'react'
+import { cn } from '@/utils/cn'
+import { Spinner } from './Spinner'
+
+type Variant = 'primary' | 'secondary' | 'quiet' | 'danger'
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: Variant
+  loading?: boolean
+}
+
+const variants: Record<Variant, string> = {
+  primary: 'bg-sky-deep text-on-accent hover:bg-ink',
+  secondary: 'border border-line bg-surface text-ink hover:bg-surface-2',
+  quiet: 'bg-transparent text-sky-deep hover:bg-sky/10',
+  danger: 'bg-bad text-on-accent hover:opacity-90',
+}
+
+export function Button({ variant = 'primary', loading = false, disabled, className, children, ...rest }: ButtonProps) {
+  return (
+    <button
+      type="button"
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      className={cn(
+        'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors',
+        'disabled:cursor-not-allowed disabled:opacity-50',
+        variants[variant],
+        className,
+      )}
+      {...rest}
+    >
+      {loading && <Spinner />}
+      {children}
+    </button>
+  )
+}
