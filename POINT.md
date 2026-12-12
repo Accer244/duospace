@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #19 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #24 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -182,6 +182,16 @@ Tahap 3 — Authentication & dua pengguna.
 - Diskusi 12 Des 2026 07:46: user mengirim ZIP terbaru; bot Gemini dibuat (hanya menjawab/saran, dipanggil `@bot`). Dibuat: `supabase/008_bot.sql` (`messages.sender_id` nullable, `is_bot`, `reply_to` unik = satu balasan per pesan, anggota boleh hapus pesan bot), `supabase/functions/bot-reply/index.ts` (Edge Function: cek login + pengirim + @bot, batas 20 balasan/jam/ruang, baca data BERSAMA lewat RLS pengguna dengan filter `is_private=false`, panggil Gemini, tulis pesan bot dengan service role), `ChatPage.tsx` (balon Bot, indikator "Bot sedang menulis…", panggil fungsi setelah kirim @bot), `chatService.ts`, `types/goals.ts`, `tests/bot-reply.mjs` (`npm run test:bot`), tes bot di `tests/rls-audit.mjs`, `eslint.config.js` (abaikan supabase/functions), README bagian "Bot obrolan".
 - Uji sandbox: typecheck & lint lulus; RLS 78/78; fungsi bot 21/21 (Supabase & Gemini ditiru); browser 8/8 di 360px. BELUM diuji: Gemini asli, Edge Function asli, nama model default `gemini-2.5-flash` (belum terverifikasi; ganti lewat secret `GEMINI_MODEL`).
 - Keterbatasan: bot tidak punya memori selain 15 pesan terakhir; tidak mengubah data; kuota gratis Gemini terbatas.
+
+- Diskusi 12 Des 2026 07:54: user sudah memasang bot (SQL 008, Edge Function, secret) di lokal/Supabase; menanyakan cara push ke GitHub. Diberi langkah `git status` -> `git add .` -> `git commit` -> `git push`; bila ditolak `git pull --no-rebase --no-edit`. Menunggu Actions hijau + uji `@bot` di alamat Pages.
+
+- Diskusi 12 Des 2026 07:56: setelah push, `@bot` menampilkan toast "Bot tidak menjawab - Fungsi bot belum terpasang atau sedang bermasalah" (askBot gagal). Penyebab mungkin: 401 Verify JWT, 404 nama fungsi bukan `bot-reply`, 403 `008_bot.sql` belum jalan / pesan tidak lolos cek, 500 error fungsi. Menunggu status HTTP dari F12 > Network atau Edge Functions > Logs.
+
+- Diskusi 12 Des 2026 07:58: screenshot Network menunjukkan `OPTIONS /functions/v1/bot-reply` = 404 Not Found. Artinya fungsi `bot-reply` tidak ada / belum ter-deploy di project itu (bukan masalah JWT atau Gemini). Menunggu user memeriksa daftar Edge Functions dan deploy ulang dengan nama persis `bot-reply`.
+
+- Diskusi 12 Des 2026 08:02: user lapor "masih bermasalah" setelah saran deploy ulang `bot-reply`; detail belum diberikan. Meminta: screenshot daftar Edge Functions, status terbaru `bot-reply` di Network (atau pesan toast/obrolan), dan langkah deploy yang dilakukan.
+
+- Diskusi 12 Des 2026 08:05: akar masalah 404: fungsi bernama `bot-reply` di Dashboard ternyata berslug/alamat `quick-api` (editor Dashboard membuat slug otomatis); ada juga fungsi sisa `quick-handler`. Website memanggil `/functions/v1/bot-reply` -> 404 (+ error CORS karena preflight 404). Perbaikan: konstanta `BOT_FUNCTION = 'quick-api'` di `src/services/chatService.ts` (+ README). Perlu push ulang. `quick-handler` bisa dihapus. Menunggu hasil uji `@bot` setelah deploy; kemungkinan berikut: 401 Verify JWT, pesan "belum dikonfigurasi" (secret), model Gemini.
 
 ## J. Instruksi Melanjutkan Project
 1. Baca PROMPT UTAMA DUOSPACE + POINT.md ini.

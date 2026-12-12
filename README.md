@@ -67,7 +67,7 @@ Pastikan `.env` tidak ikut ter-commit (`git status` tidak boleh menampilkannya).
 ## Bot obrolan (Gemini)
 Ketik `@bot` di obrolan untuk bertanya. Bot hanya menjawab dan memberi saran; ia tidak mengubah data dan tidak membaca catatan, agenda, atau target pribadi.
 1. SQL Editor: jalankan `supabase/008_bot.sql` sekali.
-2. Dashboard Supabase > Edge Functions > Deploy a new function > Via Editor. Nama: `bot-reply`. Tempel seluruh isi `supabase/functions/bot-reply/index.ts`, lalu Deploy.
+2. Dashboard Supabase > Edge Functions > Deploy a new function > Via Editor. Nama bebas, tetapi alamat (slug) dibuat otomatis oleh Dashboard (lihat kolom URL, mis. `quick-api`); samakan konstanta `BOT_FUNCTION` di `src/services/chatService.ts` dengan slug itu. Tempel seluruh isi `supabase/functions/bot-reply/index.ts`, lalu Deploy.
 3. Edge Functions > Secrets > tambah `GEMINI_API_KEY` (kunci dari Google AI Studio). Opsional `GEMINI_MODEL` bila nama model bawaan (`gemini-2.5-flash`) tidak tersedia lagi di akunmu.
 4. Kunci hanya disimpan sebagai secret. Jangan taruh di `.env`, repo, atau GitHub Secrets.
 5. Jika fungsi menjawab `Invalid JWT` (401), buka fungsi `bot-reply` > Details/Settings dan matikan **Verify JWT**; fungsi tetap memeriksa login sendiri.

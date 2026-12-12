@@ -21,11 +21,17 @@ export async function sendMessage(workspaceId: string, id: string, body: string)
   if (error && error.code !== '23505') throw error
 }
 
+/**
+ * Slug fungsi = bagian akhir alamat di Dashboard (Edge Functions > kolom URL), bukan nama tampilan.
+ * Editor Dashboard memberi slug otomatis (mis. "quick-api"); ganti di sini jika fungsimu berslug lain.
+ */
+const BOT_FUNCTION = 'quick-api'
+
 export const BOT_MENTION = /(^|\s)@bot\b/i
 
 /** Minta bot membalas pesan yang menyebut @bot. Balasan tiba lewat realtime/polling. */
 export async function askBot(messageId: string): Promise<void> {
-  const { error } = await getSupabase().functions.invoke('bot-reply', { body: { message_id: messageId } })
+  const { error } = await getSupabase().functions.invoke(BOT_FUNCTION, { body: { message_id: messageId } })
   if (error) throw error
 }
 
