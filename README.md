@@ -53,9 +53,6 @@ src/
 scripts/spa-fallback.mjs   membuat dist/404.html
 ```
 
-## Foto di halaman login
-Taruh 3 foto di `public/login/` dengan nama persis `foto-1.jpg`, `foto-2.jpg`, `foto-3.jpg` (disarankan landscape sekitar 1200x800 px, masing-masing di bawah 300 KB). Slide berganti otomatis tiap 5 detik, berhenti saat disentuh/diarahkan kursor, dan tidak berputar sendiri bila pengguna mengaktifkan "kurangi gerakan". Foto yang tidak ada dilewati; jika tidak ada satu pun, login tampil seperti biasa. Foto ini **publik** (terlihat tanpa login dan di repository public).
-
 ## GitHub Pages
 Deploy otomatis lewat `.github/workflows/deploy.yml` setiap push ke branch `main`. Base path mengikuti nama repository.
 

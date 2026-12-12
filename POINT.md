@@ -169,6 +169,10 @@ Tahap 3 — Authentication & dua pengguna.
 
 - Diskusi 12 Des 2026: user minta slide 3 foto otomatis di halaman login (responsif HP & laptop). Dibuat: `src/components/auth/PhotoSlider.tsx`, `src/hooks/useLoginPhotos.ts`; diubah: `LoginPage.tsx`, `AuthLayout.tsx` (lebar login lebih besar di layar lg), `README.md`. Foto: `public/login/foto-{1,2,3}.jpg` (disediakan user; PUBLIK). Fitur: crossfade 5 dtk, titik navigasi, jeda saat hover/fokus, hormati reduced-motion, foto hilang dilewati. Uji sandbox (Supabase tiruan, foto uji): 360/768/1280 px tanpa overflow, geser otomatis & klik titik OK. BELUM: foto asli user, uji HP. Catatan: jangan jalankan prettier tanpa opsi `--no-semi --single-quote` (gaya project).
 
+- Diskusi 12 Des 2026: user mengirim 3 foto untuk slider login. Diproses: foto ke-2 diputar 90° (tanpa EXIF), semua dipotong 3:2 berpusat di wajah, 1200x800, JPEG progresif tanpa metadata, 101/101/158 KB. Zip `duospace-foto-login.zip` berisi `public/login/foto-{1,2,3}.jpg` (urutan: helm, latar hijau, berkedip). Menunggu user push.
+
+- Diskusi 12 Des 2026: user membatalkan fitur slider foto login. DIHAPUS: `PhotoSlider.tsx`, `useLoginPhotos.ts`, `public/login/*`, bagian README; `LoginPage.tsx` & `AuthLayout.tsx` dikembalikan. Login kembali seperti semula (kartu tunggal). Catatan: jika foto sudah ter-push, hapus `public/login` dari repo.
+
 ## J. Instruksi Melanjutkan Project
 1. Baca PROMPT UTAMA DUOSPACE + POINT.md ini.
 2. Periksa struktur folder aktual; jika berbeda, ikuti kode aktual lalu perbarui POINT.md.
