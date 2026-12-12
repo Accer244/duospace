@@ -1,5 +1,6 @@
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
+import { EmailCard } from '@/components/settings/EmailCard'
 import { PartnerCard } from '@/components/settings/PartnerCard'
 import { ProfileCard } from '@/components/settings/ProfileCard'
 import { SystemStatusCard } from '@/components/system/SystemStatusCard'
@@ -71,6 +72,7 @@ export function SettingsPage() {
         {membership && (
           <>
             <ProfileCard key={membership.me.id} profile={membership.me} />
+            <EmailCard />
             <PartnerCard membership={membership} />
           </>
         )}

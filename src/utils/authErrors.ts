@@ -2,6 +2,10 @@
 const MESSAGES: [string, string][] = [
   ['Invalid login credentials', 'Email atau kata sandi salah.'],
   ['Email not confirmed', 'Email akun ini belum dikonfirmasi di Supabase.'],
+  ['New email address should be different', 'Email baru sama dengan email saat ini.'],
+  ['already been registered', 'Email itu sudah dipakai akun lain.'],
+  ['email_exists', 'Email itu sudah dipakai akun lain.'],
+  ['Unable to validate email', 'Format email tidak valid.'],
   ['rate limit', 'Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.'],
   ['should be different', 'Kata sandi baru harus berbeda dari yang lama.'],
   ['Password should', 'Kata sandi terlalu lemah. Pakai minimal 8 karakter.'],

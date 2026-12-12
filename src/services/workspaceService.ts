@@ -47,3 +47,16 @@ export async function updateProfile(userId: string, changes: Partial<Pick<Profil
     .single()
   if (error) throw error
 }
+
+// Ganti email: Supabase mengirim tautan konfirmasi; email baru berlaku setelah dikonfirmasi.
+const settingsUrl = () => `${window.location.origin}${import.meta.env.BASE_URL}settings`
+
+export async function requestEmailChange(email: string): Promise<void> {
+  const { error } = await getSupabase().auth.updateUser({ email }, { emailRedirectTo: settingsUrl() })
+  if (error) throw error
+}
+
+export async function resendEmailChange(email: string): Promise<void> {
+  const { error } = await getSupabase().auth.resend({ type: 'email_change', email, options: { emailRedirectTo: settingsUrl() } })
+  if (error) throw error
+}

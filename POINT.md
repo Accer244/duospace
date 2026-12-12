@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #32 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #33 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -201,6 +201,11 @@ Tahap 3 — Authentication & dua pengguna.
 - Catatan: Supabase proyek baru tidak otomatis memberi izin tabel ke role Data API; tabel baru di tahap berikut wajib `grant` eksplisit (sudah dilakukan untuk `authenticated`).
 
 - Diskusi 12 Des 2026 08:29: setelah `009` + deploy ulang, bot MENULIS balasan di obrolan (izin beres), tetapi isinya "Bot sedang tidak bisa menjawab"; Logs: `TimeoutError: Signal timed out` ~47 dtk setelah boot = Gemini tidak menjawab dalam 45 dtk (model hasil pencarian otomatis lambat/tidak merespons). Perbaikan: timeout 20 dtk per percobaan, bila timeout/404/5xx coba hingga 2 model Flash cadangan, log `gemini <model> <status> <ms>` per percobaan. Uji sandbox: fungsi bot 25/25. User perlu deploy ulang `index.ts` dan kirim Logs terbaru (model + status) bila masih gagal. Opsi pasti: set secret `GEMINI_MODEL` ke nama model yang dilihat di Google AI Studio.
+
+- Diskusi 12 Des 2026 (sesi ini): user mengunggah `_github.zip` + POINT (checkpoint #32) dari sesi lain yang sudah punya bot Gemini `@bot` (`008_bot.sql`, `009_bot_grants.sql`, `functions/bot-reply`). Draf "asisten AI" di sesi ini (`008_assistant.sql`, `functions/assistant`, halaman Asisten) DIBATALKAN dan TIDAK dikirim agar tidak bentrok dengan bot yang sudah ada (nomor migrasi 008 sudah dipakai bot). Masalah bot (`OPTIONS /functions/v1/bot-reply` = 404) masih terbuka: fungsi belum ter-deploy dengan nama persis `bot-reply`.
+- Diskusi 12 Des 2026: user minta pengguna bisa mengganti email di Pengaturan. Dibuat: `src/components/settings/EmailCard.tsx` (email saat ini, form email baru, status "Menunggu konfirmasi", kirim ulang tautan), `workspaceService.ts` (`requestEmailChange` = `auth.updateUser({email}, {emailRedirectTo})`, `resendEmailChange` = `auth.resend({type:'email_change'})`), `authErrors.ts` (email sudah dipakai / sama / format salah), `SettingsPage.tsx` (kartu Email di bawah Profil). Tanpa migrasi SQL (profil tidak menyimpan email).
+- Perilaku: Supabase mengirim tautan konfirmasi (bawaan "Secure email change" = ke email lama DAN baru, keduanya harus dibuka). Email baru berlaku setelah dikonfirmasi; login selanjutnya dengan email baru. Tautan kembali ke `<alamat Pages>/settings` (sudah tercakup Redirect URLs `.../duospace/**`). Terkena batas email Supabase (default).
+- Uji sandbox: typecheck, lint, build lulus; browser (Supabase tiruan) di 360 & 1280 px: validasi format/sama/sudah dipakai, status menunggu, kirim ulang, tanpa overflow, 0 page error. BELUM: Supabase asli & email asli.
 
 ## J. Instruksi Melanjutkan Project
 1. Baca PROMPT UTAMA DUOSPACE + POINT.md ini.
