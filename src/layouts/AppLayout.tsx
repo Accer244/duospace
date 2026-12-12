@@ -3,10 +3,12 @@ import { ReminderWatcher } from '@/components/calendar/ReminderWatcher'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { Header } from '@/components/layout/Header'
 import { Sidebar } from '@/components/layout/Sidebar'
+import { useUnreadChat } from '@/hooks/useUnreadChat'
 import { cn } from '@/utils/cn'
 
 export function AppLayout() {
   // Obrolan memakai tinggi layar penuh (seperti aplikasi chat); halaman lain mengalir biasa.
+  const unread = useUnreadChat()
   const chat = useLocation().pathname === '/chat'
   return (
     <div className={cn('group/app', chat ? 'flex h-dvh overflow-hidden' : 'min-h-dvh lg:flex')}>
@@ -16,7 +18,7 @@ export function AppLayout() {
       >
         Lewati ke konten
       </a>
-      <Sidebar />
+      <Sidebar unread={unread} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Header />
         <main
@@ -32,7 +34,7 @@ export function AppLayout() {
           <Outlet />
         </main>
       </div>
-      <BottomNav />
+      <BottomNav unread={unread} />
       <ReminderWatcher />
     </div>
   )

@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { BrandMark } from '@/components/system/BrandMark'
+import { UnreadBadge } from '@/components/layout/UnreadBadge'
 import { NAV_ITEMS, SETTINGS_ITEM } from '@/lib/navigation'
 import { cn } from '@/utils/cn'
 
@@ -9,7 +10,7 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'bg-sky/15 font-semibold text-sky-deep' : 'text-ink-soft hover:bg-surface-2 hover:text-ink',
   )
 
-export function Sidebar() {
+export function Sidebar({ unread = 0 }: { unread?: number }) {
   const SettingsIcon = SETTINGS_ITEM.icon
   return (
     <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-surface px-4 py-6 lg:flex">
@@ -24,6 +25,7 @@ export function Sidebar() {
               <NavLink to={to} className={linkClass}>
                 <Icon className="size-5" aria-hidden="true" />
                 {label}
+                {to === '/chat' && <UnreadBadge count={unread} className="ml-auto" />}
               </NavLink>
             </li>
           ))}

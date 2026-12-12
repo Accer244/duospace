@@ -72,3 +72,6 @@ Ketik `@bot` di obrolan untuk bertanya. Bot hanya menjawab dan memberi saran; ia
 4. Kunci hanya disimpan sebagai secret. Jangan taruh di `.env`, repo, atau GitHub Secrets.
 5. Jika fungsi menjawab `Invalid JWT` (401), buka fungsi `bot-reply` > Details/Settings dan matikan **Verify JWT**; fungsi tetap memeriksa login sendiri.
 Batas: 20 balasan bot per jam per ruang. Uji lokal: `npm run test:bot`.
+
+## Pasang di layar utama (PWA)
+Buka alamat Pages di HP. Android (Chrome): menu titik tiga > "Instal aplikasi" / "Tambahkan ke layar utama". iPhone (Safari): tombol Bagikan > "Tambah ke Layar Utama". Tidak memakai service worker, jadi butuh internet dan selalu memuat versi terbaru.

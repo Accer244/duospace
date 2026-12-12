@@ -35,6 +35,28 @@ export async function askBot(messageId: string): Promise<void> {
   if (error) throw error
 }
 
+/** Penyebab bot gagal menjawab, dalam bahasa yang bisa langsung ditindaklanjuti. */
+export async function botErrorMessage(error: unknown): Promise<string> {
+  const e = error as { name?: string; context?: Response } | null
+  if (e?.name === 'FunctionsFetchError')
+    return `Fungsi "${BOT_FUNCTION}" tidak bisa dihubungi. Pastikan sudah di-deploy di Supabase dengan nama persis itu.`
+  if (e?.name === 'FunctionsHttpError' && e.context) {
+    const status = e.context.status
+    let code = ''
+    try {
+      code = String(((await e.context.clone().json()) as { error?: unknown }).error ?? '')
+    } catch {
+      // isi respons bukan JSON
+    }
+    if (status === 404) return `Fungsi "${BOT_FUNCTION}" tidak ditemukan. Cek nama fungsi di Supabase > Edge Functions.`
+    if (status === 401) return 'Sesi ditolak oleh fungsi bot. Keluar lalu masuk lagi.'
+    if (status === 429) return 'Batas balasan bot per jam sudah tercapai. Coba lagi nanti.'
+    if (status === 403) return 'Pesan ditolak bot. Pastikan SQL 008 dan 009 sudah dijalankan.'
+    return `Fungsi bot error (HTTP ${status}${code ? `: ${code}` : ''}). Lihat Edge Functions > Logs di Supabase.`
+  }
+  return 'Bot belum bisa menjawab. Coba lagi.'
+}
+
 export async function markRead(workspaceId: string, senderId: string): Promise<void> {
   const { error } = await getSupabase()
     .from('messages')

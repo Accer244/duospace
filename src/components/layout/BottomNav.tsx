@@ -2,6 +2,7 @@ import { Ellipsis } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { Modal } from '@/components/ui/Modal'
+import { UnreadBadge } from '@/components/layout/UnreadBadge'
 import { MOBILE_PRIMARY, NAV_ITEMS, SETTINGS_ITEM } from '@/lib/navigation'
 import { cn } from '@/utils/cn'
 
@@ -14,7 +15,7 @@ const tabClass = (active: boolean) =>
     active ? 'text-sky-deep' : 'text-ink-soft',
   )
 
-export function BottomNav() {
+export function BottomNav({ unread = 0 }: { unread?: number }) {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
   const moreActive = more.some((m) => pathname.startsWith(m.to))
@@ -29,7 +30,10 @@ export function BottomNav() {
           {primary.map(({ to, label, icon: Icon }) => (
             <li key={to}>
               <NavLink to={to} className={({ isActive }) => tabClass(isActive)}>
-                <Icon className="size-5.5" aria-hidden="true" />
+                <span className="relative">
+                  <Icon className="size-5.5" aria-hidden="true" />
+                  {to === '/chat' && <UnreadBadge count={unread} className="absolute -top-2 -right-3.5" />}
+                </span>
                 {label}
               </NavLink>
             </li>

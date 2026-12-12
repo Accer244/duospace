@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #33 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #34 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -206,6 +206,12 @@ Tahap 3 — Authentication & dua pengguna.
 - Diskusi 12 Des 2026: user minta pengguna bisa mengganti email di Pengaturan. Dibuat: `src/components/settings/EmailCard.tsx` (email saat ini, form email baru, status "Menunggu konfirmasi", kirim ulang tautan), `workspaceService.ts` (`requestEmailChange` = `auth.updateUser({email}, {emailRedirectTo})`, `resendEmailChange` = `auth.resend({type:'email_change'})`), `authErrors.ts` (email sudah dipakai / sama / format salah), `SettingsPage.tsx` (kartu Email di bawah Profil). Tanpa migrasi SQL (profil tidak menyimpan email).
 - Perilaku: Supabase mengirim tautan konfirmasi (bawaan "Secure email change" = ke email lama DAN baru, keduanya harus dibuka). Email baru berlaku setelah dikonfirmasi; login selanjutnya dengan email baru. Tautan kembali ke `<alamat Pages>/settings` (sudah tercakup Redirect URLs `.../duospace/**`). Terkena batas email Supabase (default).
 - Uji sandbox: typecheck, lint, build lulus; browser (Supabase tiruan) di 360 & 1280 px: validasi format/sama/sudah dipakai, status menunggu, kirim ulang, tanpa overflow, 0 page error. BELUM: Supabase asli & email asli.
+
+- Diskusi 12 Des 2026: user minta saran update berikutnya. Saran (urut prioritas): (1) selesaikan bot `@bot` (deploy `bot-reply`), (2) lencana pesan belum dibaca, (3) PWA (pasang ke layar utama HP), (4) cadangan/ekspor data, (5) transaksi berulang + anggaran, (6) audit aksesibilitas (kontras, keyboard), (7) lampiran gambar di obrolan, (8) notifikasi push (paling rumit, butuh server). Menunggu pilihan user.
+
+- Diskusi 12 Des 2026: user minta kerjakan saran 1, 2, 3 sekaligus. (1) BOT: di kode terbaru slug fungsi = `quick-api` (`BOT_FUNCTION` di `chatService.ts`; slug = bagian akhir URL fungsi di Dashboard, bukan nama `bot-reply`). Ditambah `botErrorMessage` supaya toast menjelaskan penyebab (tidak bisa dihubungi/404/401/403/429/5xx + kode). Status bot asli BELUM dikonfirmasi user. (2) LENCANA: `useUnreadChat.ts` (hitung pesan pasangan `read_at is null`, realtime + polling 20 dtk; pesan bot tidak dihitung karena `markRead` hanya untuk pengirim manusia), `UnreadBadge.tsx`, dipasang di `Sidebar` & `BottomNav` lewat prop `unread` dari `AppLayout`. (3) PWA: `public/manifest.webmanifest` (path relatif, aman untuk base `/duospace/`), ikon `public/icons/*` (192, 512, maskable, apple-touch), tag di `index.html`. TANPA service worker (sengaja: tidak ada cache usang saat deploy; konsekuensi: tidak bisa offline, tanpa push).
+- Uji sandbox: typecheck, lint, build lulus; browser (Supabase tiruan): lencana "3" muncul di menu HP & sidebar, hilang saat 0, tanpa overflow; toast bot untuk 404/429/500 benar; manifest & ikon 200. BELUM: uji di HP asli (pasang ke layar utama), lencana dengan realtime asli, bot asli.
+- Berikutnya (saran): cadangan/ekspor data, transaksi berulang + anggaran, audit aksesibilitas, lampiran gambar obrolan, notifikasi push.
 
 ## J. Instruksi Melanjutkan Project
 1. Baca PROMPT UTAMA DUOSPACE + POINT.md ini.

@@ -11,7 +11,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useLive } from '@/hooks/useLive'
 import { useNow } from '@/hooks/useNow'
 import { useToast } from '@/hooks/useToast'
-import { askBot, BOT_MENTION, deleteMessage, listMessages, markRead, sendMessage } from '@/services/chatService'
+import { askBot, BOT_MENTION, botErrorMessage, deleteMessage, listMessages, markRead, sendMessage } from '@/services/chatService'
 import type { Membership } from '@/types/auth'
 import type { Message } from '@/types/goals'
 import { newId } from '@/utils/id'
@@ -136,8 +136,8 @@ function Chat({ membership }: { membership: Membership }) {
       try {
         await askBot(sentId)
         await reload()
-      } catch {
-        toast({ tone: 'error', title: 'Bot tidak menjawab', description: 'Fungsi bot belum terpasang atau sedang bermasalah.' })
+      } catch (err) {
+        toast({ tone: 'error', title: 'Bot tidak menjawab', description: await botErrorMessage(err) })
       }
       setBotBusy(false)
     }
