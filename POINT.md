@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #31 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #32 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -227,4 +227,12 @@ Tahap 3 — Authentication & dua pengguna.
 
 - Diskusi 12 Des 2026: user menyebut model yang dipakai = `gemini-3.5-flash-lite`. Dijadikan `DEFAULT_MODEL` di fungsi bot (dicoba pertama bila `GEMINI_MODEL` kosong; disarankan tetap isi secret `GEMINI_MODEL=gemini-3.5-flash-lite`). Thinking: `thinkingLevel: minimal` untuk 3.x (diulang tanpa thinkingConfig bila 400).
 - Permintaan user: tampilan bot dibedakan dari sudut pandang 2 pengguna agar tidak keliru. Dibuat di `ChatPage.tsx`: pesan SAYA = kanan biru; pasangan = kiri abu-abu + avatar + NAMA; BOT = kartu tengah berbingkai putus-putus lavender, ikon robot, label "Bot · menjawab kamu/<nama>" (dari `messages.reply_to`, kini ikut di-select; `Message.reply_to`), catatan "Jawaban AI, bisa keliru"; `@bot` di pesan manusia disorot; indikator "Bot sedang menjawab pertanyaan <kamu/nama>…" tampil untuk KEDUA pengguna (diturunkan dari data: pertanyaan @bot < 90 dtk tanpa balasan). Diuji: `npm run test:bot` 32/32; browser dari POV Rina & Dimas (360px terang, gelap): label benar, tanpa overflow, 0 page error (Supabase tiruan). BELUM diuji dengan Gemini/Edge Function asli. Perlu: deploy ulang fungsi + `git push` (frontend berubah).
+
+- Diskusi 12 Des 2026: user lapor tampilan Obrolan sempit & tidak leluasa (HP dan laptop). Direvisi:
+  - `AppLayout.tsx`: di rute `/chat` wadah jadi `flex h-dvh overflow-hidden` (BUKAN `lg:flex`; di layar kecil harus `flex` agar tinggi terkunci), `main` lebar `max-w-6xl`, tanpa padding di HP (kartu penuh layar), padding bawah = tinggi nav HP (3,5rem + safe-area) dan 0 saat kotak ketik fokus. Halaman lain TIDAK berubah.
+  - `BottomNav.tsx`: nav HP disembunyikan saat `#pesan` fokus (`group-has-[#pesan:focus]/app:hidden`) agar kotak ketik menempel di atas keyboard. `index.html`: viewport ditambah `interactive-widget=resizes-content`.
+  - `ChatPage.tsx` ditulis ulang: kartu penuh tinggi layar (header obrolan dengan avatar pasangan, daftar pesan scroll sendiri, kotak ketik di dasar); balon lebih lebar di laptop (65%) & HP (88%); pesan beruntun satu pengirim (<5 mnt) dikelompokkan (avatar/nama hanya di pesan pertama); pil tanggal menempel di atas saat gulir; tombol "Pesan terbaru" saat menggulir ke atas; kotak ketik tumbuh otomatis (maks ±184px, font 16px agar iOS tidak zoom); tombol "Tanya bot" (menyisipkan `@bot `, tidak ganda); ikon hapus muncul saat hover di laptop; tombol Kirim/Tanya bot memakai `onMouseDown preventDefault` agar fokus & keyboard HP tidak lepas.
+  - BUG LAMA diperbaiki: `Button` bawaan punya `px-5`; `cn()` hanya clsx (tanpa tailwind-merge) sehingga `px-0` TIDAK menang dan ikon kirim terjepit jadi 4px. Pakai `px-0!` (sintaks important Tailwind v4) bila perlu menimpa padding `Button`.
+  - Uji (sandbox, Supabase tiruan): typecheck/lint lulus; tata letak di 360/768/1280/1920 px: halaman tidak ikut scroll, kotak ketik terlihat & tidak tertutup nav, area pesan ≥45-55% tinggi layar, kartu ≥800px di laptop, terbuka di pesan terbaru, 0 page error; interaksi: auto-grow, nav bersembunyi saat mengetik, Tanya bot, tombol Pesan terbaru, pengelompokan; regresi: Target 39/39, Keuangan 37/37, RLS 79/79, bot 32/32. BELUM diuji di HP/laptop asli (terutama keyboard HP: Android Chrome mendukung `resizes-content`; iOS Safari mungkin tetap menimpa).
+  - Perlu dari user: salin file, `git add .` (JANGAN ikut `.zip`), `git commit -m`, `git push`, tunggu Actions hijau, uji di HP.
 

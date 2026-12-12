@@ -23,7 +23,7 @@ export function BottomNav() {
     <>
       <nav
         aria-label="Navigasi utama"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur group-has-[#pesan:focus]/app:hidden lg:hidden"
       >
         <ul className="grid grid-cols-5">
           {primary.map(({ to, label, icon: Icon }) => (

@@ -1,12 +1,15 @@
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { ReminderWatcher } from '@/components/calendar/ReminderWatcher'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { Header } from '@/components/layout/Header'
 import { Sidebar } from '@/components/layout/Sidebar'
+import { cn } from '@/utils/cn'
 
 export function AppLayout() {
+  // Obrolan memakai tinggi layar penuh (seperti aplikasi chat); halaman lain mengalir biasa.
+  const chat = useLocation().pathname === '/chat'
   return (
-    <div className="min-h-dvh lg:flex">
+    <div className={cn('group/app', chat ? 'flex h-dvh overflow-hidden' : 'min-h-dvh lg:flex')}>
       <a
         href="#konten"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-full focus:bg-surface focus:px-4 focus:py-2"
@@ -14,9 +17,18 @@ export function AppLayout() {
         Lewati ke konten
       </a>
       <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Header />
-        <main id="konten" className="mx-auto w-full max-w-5xl flex-1 px-4 pt-8 pb-28 sm:px-6 lg:px-10 lg:pb-12">
+        <main
+          id="konten"
+          className={cn(
+            'mx-auto w-full flex-1',
+            chat
+              ? // Bottom nav HP (3,5rem) disembunyikan saat mengetik, jadi ruangnya dikembalikan.
+                'flex min-h-0 max-w-6xl flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] group-has-[#pesan:focus]/app:pb-0 sm:px-6 sm:pt-4 lg:px-10 lg:pt-6 lg:pb-6'
+              : 'max-w-5xl px-4 pt-8 pb-28 sm:px-6 lg:px-10 lg:pb-12',
+          )}
+        >
           <Outlet />
         </main>
       </div>

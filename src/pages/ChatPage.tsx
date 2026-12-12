@@ -1,12 +1,11 @@
-import { Bot, MessagesSquare, SendHorizontal, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Bot, ChevronDown, MessagesSquare, SendHorizontal, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconButton } from '@/components/ui/IconButton'
-import { PageHeader } from '@/components/ui/PageHeader'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useAuth } from '@/hooks/useAuth'
 import { useLive } from '@/hooks/useLive'
@@ -17,10 +16,13 @@ import type { Membership } from '@/types/auth'
 import type { Message } from '@/types/goals'
 import { newId } from '@/utils/id'
 import { authErrorMessage } from '@/utils/authErrors'
+import { cn } from '@/utils/cn'
 import { formatTime } from '@/utils/datetime'
 import { dateKey, formatDateKey } from '@/utils/jakarta'
 
 const PAGE = 50
+/** Pesan beruntun dari pengirim yang sama dalam selang ini dikelompokkan. */
+const GROUP_MS = 5 * 60_000
 
 export function ChatPage() {
   const { membership } = useAuth()
@@ -66,6 +68,8 @@ function Chat({ membership }: { membership: Membership }) {
   const pending = useRef<{ id: string; body: string } | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
+  const [atBottom, setAtBottom] = useState(true)
+  const box = useRef<HTMLTextAreaElement>(null)
   const marking = useRef(false)
 
   useLayoutEffect(() => {
@@ -84,6 +88,29 @@ function Chat({ membership }: { membership: Membership }) {
         marking.current = false
       })
   }, [unread, partner, workspaceId, reload])
+
+  // Kotak ketik tumbuh sesuai isi (maks. ±8 baris), kembali satu baris setelah terkirim.
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 184)}px`
+  }, [text])
+
+  // Menekan tombol tidak boleh melepas fokus kotak ketik: di HP keyboard menutup dan tata letak bergeser.
+  const keepFocus = (e: MouseEvent) => e.preventDefault()
+
+  const askBotHere = () => {
+    if (!BOT_MENTION.test(text)) setText(`@bot ${text}`.trimEnd() + ' ')
+    box.current?.focus()
+  }
+
+  const jumpToLatest = () => {
+    const el = scroller.current
+    if (!el) return
+    stick.current = true
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+  }
 
   const send = async (e?: FormEvent) => {
     e?.preventDefault()
@@ -138,34 +165,50 @@ function Chat({ membership }: { membership: Membership }) {
   const askerName = asking ? (asking.sender_id === me.id ? 'kamu' : (partner?.display_name ?? 'pasanganmu')) : null
   const lastMine = [...(list ?? [])].reverse().find((m) => m.sender_id === me.id)?.id
 
+  const partnerName = partner?.display_name ?? 'Pasangan'
+  const shell = 'flex min-h-0 flex-1 flex-col overflow-hidden bg-surface sm:rounded-3xl sm:border sm:border-line sm:shadow-sm'
+
   return (
-    <>
-      <PageHeader title="Obrolan" description={partner ? `Percakapan pribadi kamu dan ${partner.display_name}.` : 'Percakapan pribadi kalian berdua.'} />
+    <div className={shell}>
+      <div className="flex items-center gap-3 border-b border-line px-4 py-3 sm:px-6">
+        <Avatar name={partner?.display_name} src={partner?.avatar} className="size-10" />
+        <div className="min-w-0">
+          <h1 className="truncate text-base leading-tight font-bold">Obrolan</h1>
+          <p className="truncate text-sm text-ink-soft">
+            {partner ? `Kamu dan ${partner.display_name}` : 'Pasangan belum bergabung'}
+            <span className="hidden sm:inline"> · ketik <strong className="font-semibold">@bot</strong> untuk bertanya ke bot</span>
+          </p>
+        </div>
+      </div>
 
       {error && (
-        <Card role="alert" className="mb-4">
+        <Card role="alert" className="m-4">
           <p className="text-bad">{error}</p>
           <Button variant="secondary" className="mt-3" onClick={() => void reload()}>Coba lagi</Button>
         </Card>
       )}
 
       {!partner && (
-        <p className="mb-4 rounded-2xl bg-lilac/15 p-4 text-sm">Pasanganmu belum bergabung. Pesan yang kamu tulis akan terbaca setelah dia masuk ke ruang ini.</p>
+        <p className="mx-4 mt-3 rounded-2xl bg-lilac/15 p-3 text-sm sm:mx-6">
+          Pasanganmu belum bergabung. Pesan yang kamu tulis akan terbaca setelah dia masuk ke ruang ini.
+        </p>
       )}
 
       {!list ? (
-        !error && <Skeleton className="h-64" aria-busy="true" />
+        <div className="flex-1 p-4 sm:p-6">{!error && <Skeleton className="h-full min-h-40" aria-busy="true" />}</div>
       ) : (
-        <div className="flex flex-col overflow-hidden rounded-3xl border border-line bg-surface">
+        <div className="relative min-h-0 flex-1">
           <div
             ref={scroller}
             onScroll={(e) => {
               const el = e.currentTarget
-              stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+              const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+              stick.current = near
+              setAtBottom(near)
             }}
             role="log"
             aria-label="Riwayat obrolan"
-            className="h-[calc(100dvh-28rem)] min-h-40 overflow-y-auto lg:h-[55dvh] p-4"
+            className="h-full overflow-y-auto overscroll-contain px-3 pb-3 sm:px-6"
           >
             {list.length === 0 ? (
               <div className="grid h-full place-items-center">
@@ -174,24 +217,33 @@ function Chat({ membership }: { membership: Membership }) {
             ) : (
               <>
                 {list.length >= limit && (
-                  <div className="mb-4 text-center">
+                  <div className="pt-3 text-center">
                     <Button variant="quiet" onClick={() => setLimit(limit + PAGE)}>Muat pesan lebih lama</Button>
                   </div>
                 )}
                 {days.map(([day, msgs]) => (
-                  <section key={day} className="mb-4">
-                    <h2 className="mb-3 text-center text-xs font-semibold text-ink-soft">
-                      {formatDateKey(day, { weekday: 'long', day: 'numeric', month: 'long' })}
+                  <section key={day}>
+                    <h2 className="sticky top-0 z-10 flex justify-center py-3">
+                      <span className="rounded-full bg-surface-2/95 px-3 py-1 text-xs font-semibold text-ink-soft shadow-sm">
+                        {formatDateKey(day, { weekday: 'long', day: 'numeric', month: 'long' })}
+                      </span>
                     </h2>
-                    <ul className="space-y-2">
-                      {msgs.map((m) => {
+                    <ul className="flex flex-col">
+                      {msgs.map((m, i) => {
                         const mine = m.sender_id === me.id
+                        const prev = msgs[i - 1]
+                        const grouped =
+                          !!prev && !m.is_bot && !prev.is_bot && prev.sender_id === m.sender_id &&
+                          new Date(m.created_at).getTime() - new Date(prev.created_at).getTime() < GROUP_MS
+                        const gap = i === 0 ? '' : grouped ? 'mt-0.5' : 'mt-3'
+                        const trash = 'size-8 shrink-0 opacity-60 lg:opacity-0 lg:group-hover/msg:opacity-60 lg:focus-visible:opacity-100'
+
                         if (m.is_bot) {
                           const asker = list.find((x) => x.id === m.reply_to)?.sender_id
-                          const to = asker ? (asker === me.id ? 'kamu' : (partner?.display_name ?? 'pasanganmu')) : null
+                          const to = asker ? (asker === me.id ? 'kamu' : partnerName) : null
                           return (
-                            <li key={m.id} className="flex justify-center">
-                              <div className="flex w-full max-w-[94%] items-start gap-1">
+                            <li key={m.id} className={cn('group/msg flex justify-center', gap || 'mt-3')}>
+                              <div className="flex w-full max-w-[96%] items-start gap-1 sm:max-w-[80%] lg:max-w-[70%]">
                                 <div className="min-w-0 flex-1 rounded-2xl border border-dashed border-lilac-deep/60 bg-lilac/15 px-4 py-3">
                                   <p className="mb-1 flex flex-wrap items-center gap-x-1.5 text-xs font-semibold text-lilac-deep">
                                     <Bot className="size-4" aria-hidden="true" />
@@ -201,24 +253,36 @@ function Chat({ membership }: { membership: Membership }) {
                                   <p className="break-words whitespace-pre-wrap">{m.body}</p>
                                   <p className="mt-1 text-xs text-ink-soft">{formatTime(new Date(m.created_at))} · Jawaban AI, bisa keliru</p>
                                 </div>
-                                <IconButton label="Hapus pesan bot" className="size-8 opacity-60" onClick={() => setRemoving(m)}>
+                                <IconButton label="Hapus pesan bot" className={trash} onClick={() => setRemoving(m)}>
                                   <Trash2 className="size-4" aria-hidden="true" />
                                 </IconButton>
                               </div>
                             </li>
                           )
                         }
+
                         return (
-                          <li key={m.id} className={mine ? 'flex justify-end' : 'flex justify-start'}>
-                            <div className="flex max-w-[85%] items-end gap-1.5">
-                              {!mine && <Avatar name={partner?.display_name} src={partner?.avatar} className="size-8 text-xs" />}
+                          <li key={m.id} className={cn('group/msg flex', mine ? 'justify-end' : 'justify-start', gap)}>
+                            <div className="flex max-w-[88%] items-end gap-1.5 sm:max-w-[75%] lg:max-w-[65%]">
+                              {!mine &&
+                                (grouped ? (
+                                  <span className="size-8 shrink-0" aria-hidden="true" />
+                                ) : (
+                                  <Avatar name={partner?.display_name} src={partner?.avatar} className="size-8 text-xs" />
+                                ))}
                               {mine && (
-                                <IconButton label="Hapus pesan" className="size-8 opacity-60" onClick={() => setRemoving(m)}>
+                                <IconButton label="Hapus pesan" className={trash} onClick={() => setRemoving(m)}>
                                   <Trash2 className="size-4" aria-hidden="true" />
                                 </IconButton>
                               )}
-                              <div className={mine ? 'min-w-0 rounded-2xl rounded-br-md bg-sky-deep px-3.5 py-2 text-on-accent' : 'min-w-0 rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2'}>
-                                {!mine && <p className="mb-0.5 text-xs font-semibold text-ink-soft">{partner?.display_name ?? 'Pasangan'}</p>}
+                              <div
+                                className={cn(
+                                  'min-w-0 rounded-2xl px-3.5 py-2',
+                                  mine ? 'bg-sky-deep text-on-accent' : 'bg-surface-2',
+                                  mine ? (grouped ? 'rounded-br-2xl' : 'rounded-br-md') : grouped ? 'rounded-bl-2xl' : 'rounded-bl-md',
+                                )}
+                              >
+                                {!mine && !grouped && <p className="mb-0.5 text-xs font-semibold text-ink-soft">{partnerName}</p>}
                                 <MessageText body={m.body} mine={mine} />
                                 <p className={mine ? 'mt-0.5 text-right text-xs opacity-80' : 'mt-0.5 text-xs text-ink-soft'}>
                                   {formatTime(new Date(m.created_at))}
@@ -235,33 +299,48 @@ function Chat({ membership }: { membership: Membership }) {
               </>
             )}
           </div>
-          <form onSubmit={send} className="border-t border-line p-3">
-            {(botBusy || asking) && (
-              <p role="status" className="mb-2 flex items-center gap-1.5 text-sm text-lilac-deep">
-                <Bot className="size-4" aria-hidden="true" />
-                {askerName ? `Bot sedang menjawab pertanyaan ${askerName}…` : 'Bot sedang menulis…'}
-              </p>
-            )}
-            {sendError && <p role="alert" className="mb-2 text-sm text-bad">{sendError}</p>}
-            <div className="flex items-end gap-2">
-              <label className="sr-only" htmlFor="pesan">Tulis pesan</label>
-              <textarea
-                id="pesan"
-                rows={1}
-                maxLength={2000}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={onKey}
-                placeholder="Tulis pesan atau @bot…"
-                className="max-h-32 min-h-11 w-full min-w-0 resize-none rounded-2xl border border-line bg-surface px-4 py-2.5 text-ink focus:border-sky-deep focus:outline-none"
-              />
-              <Button type="submit" loading={sending} disabled={!text.trim()} aria-label="Kirim pesan" className="size-11 shrink-0 px-0">
-                <SendHorizontal className="size-5" aria-hidden="true" />
-              </Button>
-            </div>
-          </form>
+          {!atBottom && list.length > 0 && (
+            <button
+              type="button"
+              onClick={jumpToLatest}
+              className="absolute right-4 bottom-3 inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-sm font-medium shadow-md hover:bg-surface-2"
+            >
+              <ChevronDown className="size-4" aria-hidden="true" /> Pesan terbaru
+            </button>
+          )}
         </div>
       )}
+
+      <form onSubmit={send} className="border-t border-line bg-surface p-3 sm:p-4">
+        {(botBusy || asking) && (
+          <p role="status" className="mb-2 flex items-center gap-1.5 text-sm text-lilac-deep">
+            <Bot className="size-4" aria-hidden="true" />
+            {askerName ? `Bot sedang menjawab pertanyaan ${askerName}…` : 'Bot sedang menulis…'}
+          </p>
+        )}
+        {sendError && <p role="alert" className="mb-2 text-sm text-bad">{sendError}</p>}
+        <div className="flex items-end gap-2">
+          <IconButton label="Tanya bot" className="size-11 text-lilac-deep" onMouseDown={keepFocus} onClick={askBotHere}>
+            <Bot className="size-5" aria-hidden="true" />
+          </IconButton>
+          <label className="sr-only" htmlFor="pesan">Tulis pesan</label>
+          <textarea
+            ref={box}
+            id="pesan"
+            rows={1}
+            maxLength={2000}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKey}
+            placeholder="Tulis pesan atau @bot…"
+            className="max-h-[11.5rem] min-h-11 w-full min-w-0 resize-none rounded-3xl border border-line bg-mist px-4 py-2.5 text-base text-ink focus:border-sky-deep focus:outline-none"
+          />
+          <Button type="submit" loading={sending} disabled={!text.trim()} aria-label="Kirim pesan" onMouseDown={keepFocus} className="size-11 shrink-0 rounded-full px-0! disabled:bg-surface-2 disabled:text-ink-soft disabled:opacity-100!">
+            <SendHorizontal className="size-5" aria-hidden="true" />
+          </Button>
+        </div>
+        <p className="mt-1.5 hidden px-2 text-xs text-ink-soft sm:block">Enter kirim · Shift+Enter baris baru</p>
+      </form>
 
       <ConfirmDialog
         open={removing !== null}
@@ -283,6 +362,6 @@ function Chat({ membership }: { membership: Membership }) {
           setRemoving(null)
         }}
       />
-    </>
+    </div>
   )
 }
