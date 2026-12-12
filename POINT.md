@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #15 — 11 Desember 2026 — Tahap 9 bagian sandbox selesai; menunggu uji nyata oleh user. (Bagian ini & entri terbaru di I lebih berlaku daripada B/C/H lama.)
+> Checkpoint #16 (FINAL) — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -10,11 +10,10 @@
 - Status: Tahap 1–5 disetujui user. Tahap 6, 7, 8 dibuat di sandbox, menunggu uji nyata.
 
 ## B. Status Pengembangan
-- Sedang dikerjakan: verifikasi Tahap 8
-- Selesai: Tahap 1, 2, 3, 4, 5
-- Menunggu uji nyata: Tahap 6 (Notebook & Wishlist), 7 (Money Tracker), 8 (Target & Obrolan)
-- Belum: 9 QA & Security, 10 Deployment
-- Progres terverifikasi: 50% (5 dari 10 tahap)
+- Selesai & diuji user: Tahap 1–10 (progres 100%).
+- Live: https://raynanda244.github.io/duospace/ (deploy otomatis tiap push ke `main`).
+- Uji akhir user (12 Des 2026): semua fitur muncul dan berfungsi baik di HP.
+- Ide pengembangan lanjutan (belum dikerjakan): lencana pesan belum dibaca, notifikasi push, lampiran di obrolan, transaksi berulang/anggaran/ekspor, indikator mengetik, audit kontras warna & navigasi keyboard.
 
 ## C. Pekerjaan Terakhir (Tahap 2 — UI/UX & Design System)
 Tahap 3 — Authentication & dua pengguna.
@@ -151,6 +150,24 @@ Tahap 3 — Authentication & dua pengguna.
 - Diskusi 12 Des 2026: reset password dari email membuka `localhost:5173/#access_token=...` (ERR_CONNECTION_REFUSED). Tautan valid (token ada), tapi redirect jatuh ke Site URL Supabase = localhost karena alamat redirect belum ada di Redirect URLs. Solusi: Site URL = alamat Pages, tambah Redirect URLs Pages + localhost, minta tautan baru dari situs Pages.
 
 - Diskusi 12 Des 2026: reset password via Pages SUKSES. User minta batas 3x kirim tautan per 5 jam. Dibuat pembatas sisi aplikasi `src/utils/resetLimit.ts` (localStorage `duospace-reset-log`, per browser, bisa dilewati; bukan keamanan sungguhan). Batas mengikat hanya lewat Supabase Auth > Rate Limits / SMTP (interval per pengguna), tidak bisa persis 3/5 jam. Catatan K: localStorage kini juga dipakai untuk log reset.
+
+- Diskusi 12 Des 2026: user (Windows, Laragon) commit batas reset sukses tapi salah ketik `git push.`; peringatan LF/CRLF tidak berbahaya. Menunggu `git push` dan deploy hijau.
+
+- Diskusi 12 Des 2026: `git push` ditolak (fetch first) karena GitHub punya commit yang tidak ada di laptop (kemungkinan workflow dibuat lewat editor web). Solusi: `git pull --no-rebase --no-edit` lalu `git push`; hapus `.github/workflows/main.yml` bila ada template CI bawaan.
+
+- Diskusi 12 Des 2026: `git pull --no-rebase` + `git push` SUKSES (676e03e). Menunggu cek Actions hijau, `dir .github\workflows`, dan uji batas reset di Pages.
+
+- Diskusi 12 Des 2026: `.github/workflows` hanya berisi deploy.yml (aman). Sisa: Actions hijau + uji HP di alamat Pages.
+
+- Diskusi 12 Des 2026: di Pages muncul "Terlalu banyak percobaan..." saat lupa password = batas email Supabase (bukan pembatas 3x aplikasi, yang pesannya "Tautan sudah dikirim 3 kali..."). Normal; tunggu atau naikkan lewat Authentication > Rate Limits (SMTP sendiri bila perlu).
+
+- Diskusi 12 Des 2026: user tanya cara menyamakan batas Supabase dengan 3x/5 jam di aplikasi. Dijelaskan: tidak ada pengaturan persis; pendekatan = interval minimum per pengguna ~100 menit + batas email per jam di Authentication > Rate Limits; sebagian opsi terkunci tanpa SMTP sendiri. Keputusan user menunggu.
+
+- Keputusan user 12 Des 2026: batas email Supabase dibiarkan DEFAULT. Pembatas 3x/5 jam di aplikasi tetap. Sisa: uji dua HP di alamat Pages (obrolan realtime, data pribadi, tombol mata).
+
+- Diskusi 12 Des 2026: user mengonfirmasi semua fitur muncul dan berfungsi baik. Project dinyatakan selesai (Tahap 1–10).
+
+- Diskusi 12 Des 2026: user minta slide 3 foto otomatis di halaman login (responsif HP & laptop). Dibuat: `src/components/auth/PhotoSlider.tsx`, `src/hooks/useLoginPhotos.ts`; diubah: `LoginPage.tsx`, `AuthLayout.tsx` (lebar login lebih besar di layar lg), `README.md`. Foto: `public/login/foto-{1,2,3}.jpg` (disediakan user; PUBLIK). Fitur: crossfade 5 dtk, titik navigasi, jeda saat hover/fokus, hormati reduced-motion, foto hilang dilewati. Uji sandbox (Supabase tiruan, foto uji): 360/768/1280 px tanpa overflow, geser otomatis & klik titik OK. BELUM: foto asli user, uji HP. Catatan: jangan jalankan prettier tanpa opsi `--no-semi --single-quote` (gaya project).
 
 ## J. Instruksi Melanjutkan Project
 1. Baca PROMPT UTAMA DUOSPACE + POINT.md ini.
