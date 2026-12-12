@@ -9,9 +9,10 @@ const U = 'u-1', P = 'u-2', WS = 'ws-1'
 let pass = 0, fail = 0
 const check = (label, ok) => { ok ? pass++ : (fail++, console.log('GAGAL:', label)) }
 
-function scenario({ user = { id: U }, msg, botCount = 0, key = 'k', gemini }) {
+function scenario({ user = { id: U }, msg, botCount = 0, key = 'k', gemini, model }) {
   const posted = []
   let geminiBody = null
+  const bodies = []
   const table = {
     profiles: [{ id: U, display_name: 'Andi' }, { id: P, display_name: 'Sari' }],
     messages: [msg].filter(Boolean),
@@ -45,17 +46,22 @@ function scenario({ user = { id: U }, msg, botCount = 0, key = 'k', gemini }) {
     return b
   }
   const createClient = (_u, k) => ({ from: builder, auth: { getUser: async () => ({ data: { user } }) }, _k: k })
-  const env = { SUPABASE_URL: 'http://x', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'svc', ...(key ? { GEMINI_API_KEY: key } : {}) }
+  const env = { SUPABASE_URL: 'http://x', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'svc', ...(key ? { GEMINI_API_KEY: key } : {}), ...(model ? { GEMINI_MODEL: model } : {}) }
   let handler
   const Deno = { env: { get: (k) => env[k] }, serve: (h) => { handler = h } }
-  const fetch = async (_url, init) => {
+  const urls = []
+  const fetch = async (url, init) => {
+    urls.push(String(url))
+    if (String(url).includes(':generateContent')) { geminiBody = JSON.parse(init.body); bodies.push(geminiBody) }
+    if (gemini) return gemini(String(url))
+    if (String(url).includes('/models?')) return new Response('{}')
     geminiBody = JSON.parse(init.body)
-    return gemini ? gemini() : new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Saran: beli galon dulu.' }] } }] }))
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Saran: beli galon dulu.' }] } }] }))
   }
   new Function('Deno', 'createClient', 'fetch', 'Response', 'AbortSignal', code)(Deno, createClient, fetch, Response, AbortSignal)
   const call = (auth = 'Bearer t', body = { message_id: 'm1' }) =>
     handler(new Request('http://x', { method: 'POST', headers: auth ? { Authorization: auth } : {}, body: JSON.stringify(body) }))
-  return { call, posted, prompt: () => geminiBody && JSON.stringify(geminiBody) }
+  return { call, posted, urls, bodies, prompt: () => geminiBody && JSON.stringify(geminiBody) }
 }
 
 const mine = { id: 'm1', workspace_id: WS, sender_id: U, is_bot: false, body: '@bot apa tugas kami?' }
@@ -105,6 +111,61 @@ check('batas per jam: Gemini tidak dipanggil', /Batas bot/.test(s.posted[0]?.bod
 s = scenario({ msg: mine, gemini: async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'a'.repeat(5000) }] } }] })) })
 await s.call()
 check('balasan dipotong di bawah batas 2000', s.posted[0].body.length <= 2000)
+
+const list = { models: [
+  { name: 'models/gemini-2.0-flash', supportedGenerationMethods: ['generateContent'] },
+  { name: 'models/gemini-3-flash', supportedGenerationMethods: ['generateContent'] },
+  { name: 'models/gemini-3-flash-preview', supportedGenerationMethods: ['generateContent'] },
+  { name: 'models/gemini-3-flash-lite', supportedGenerationMethods: ['generateContent'] },
+  { name: 'models/gemini-3-pro', supportedGenerationMethods: ['generateContent'] },
+  { name: 'models/gemini-embedding-001', supportedGenerationMethods: ['embedContent'] },
+] }
+const ok = (t) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: t }] } }] }))
+s = scenario({ msg: mine, gemini: async (url) => (url.includes('/models?') ? new Response(JSON.stringify(list)) : url.includes('gemini-3.5-flash-lite:') ? new Response('gone', { status: 404 }) : ok('dari model baru')) })
+await s.call()
+check('model 404: memilih Flash stabil terbaru lalu berhasil', s.posted[0]?.body === 'dari model baru' && s.urls.at(-1).includes('/models/gemini-3-flash:generateContent'))
+
+s = scenario({ msg: mine, gemini: async (url) => (url.includes('/models?') ? new Response('x', { status: 403 }) : new Response('gone', { status: 404 })) })
+await s.call()
+check('model 404 dan daftar gagal: pesan umum', /tidak bisa menjawab/.test(s.posted[0]?.body))
+
+s = scenario({ msg: mine, gemini: async (url) => {
+  if (url.includes('/models?')) return new Response(JSON.stringify(list))
+  if (url.includes('gemini-3.5-flash-lite:') || url.includes('gemini-3-flash:')) throw new DOMException('Signal timed out', 'TimeoutError')
+  return ok('dari cadangan')
+} })
+await s.call()
+check('timeout: mencoba model cadangan (maks 3)', s.posted[0]?.body === 'dari cadangan' && s.urls.filter((u) => u.includes(':generateContent')).length === 3)
+
+s = scenario({ msg: mine, gemini: async (url) => { if (url.includes('/models?')) return new Response(JSON.stringify(list)); throw new DOMException('Signal timed out', 'TimeoutError') } })
+const t0 = await s.call()
+check('semua model timeout: pesan umum, tetap 200', t0.status === 200 && /tidak bisa menjawab/.test(s.posted[0]?.body))
+
+// kecepatan: tanpa 404 awal, thinking dimatikan, daftar model di-cache
+s = scenario({ msg: mine, gemini: async (url) => (url.includes('/models?') ? new Response(JSON.stringify(list)) : ok('cepat')) })
+await s.call()
+const gen = s.urls.filter((u) => u.includes(':generateContent'))
+check('model bawaan (3.5-flash-lite) dipakai langsung', gen.length === 1 && gen[0].includes('gemini-3.5-flash-lite:'))
+await s.call()
+check('daftar model hanya diminta sekali per instance', s.urls.filter((u) => u.includes('/models?')).length === 1)
+
+s = scenario({ msg: mine, model: 'gemini-2.5-flash', gemini: async (url) => (url.includes('/models?') ? new Response('{}') : ok('x')) })
+await s.call()
+check('GEMINI_MODEL dipakai & 2.5-flash: thinkingBudget 0', s.urls.some((u) => u.includes('gemini-2.5-flash:')) && JSON.parse(s.prompt()).generationConfig.thinkingConfig?.thinkingBudget === 0)
+check('GEMINI_MODEL: daftar model tidak diminta', !s.urls.some((u) => u.includes('/models?')))
+
+s = scenario({ msg: mine, gemini: async (url) => (url.includes('/models?') ? new Response(JSON.stringify(list)) : ok('x')) })
+await s.call()
+check('3.5-flash-lite: thinkingLevel minimal', s.bodies[0]?.generationConfig?.thinkingConfig?.thinkingLevel === 'minimal')
+
+let n = 0
+s = scenario({ msg: mine, gemini: async (url) => (url.includes('/models?') ? new Response('{}') : ++n === 1 ? new Response('bad thinking', { status: 400 }) : ok('tanpa thinking')) })
+await s.call()
+check('400: diulang tanpa thinkingConfig lalu berhasil', s.posted[0]?.body === 'tanpa thinking' && n === 2)
+
+s = scenario({ msg: mine, gemini: async (url) => (url.includes('/models?') ? new Response(JSON.stringify(list)) : new Response('forbidden', { status: 403 })) })
+await s.call()
+check('403 (kunci/API): tidak mencoba model lain', s.urls.filter((u) => u.includes(':generateContent')).length === 1 && /tidak bisa menjawab/.test(s.posted[0]?.body))
 
 console.log(`Uji bot: ${pass} lulus, ${fail} gagal`)
 process.exit(fail ? 1 : 0)

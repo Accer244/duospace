@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #24 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #31 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -193,6 +193,15 @@ Tahap 3 — Authentication & dua pengguna.
 
 - Diskusi 12 Des 2026 08:05: akar masalah 404: fungsi bernama `bot-reply` di Dashboard ternyata berslug/alamat `quick-api` (editor Dashboard membuat slug otomatis); ada juga fungsi sisa `quick-handler`. Website memanggil `/functions/v1/bot-reply` -> 404 (+ error CORS karena preflight 404). Perbaikan: konstanta `BOT_FUNCTION = 'quick-api'` di `src/services/chatService.ts` (+ README). Perlu push ulang. `quick-handler` bisa dihapus. Menunggu hasil uji `@bot` setelah deploy; kemungkinan berikut: 401 Verify JWT, pesan "belum dikonfigurasi" (secret), model Gemini.
 
+- Diskusi 12 Des 2026 08:09: screenshot masih menunjukkan request ke `bot-reply` (404) = website Pages masih versi lama; perbaikan `quick-api` belum ter-push / Actions belum selesai / cache. Menunggu user: `git status`, push, Actions hijau, Ctrl+Shift+R; request di Network harus bernama `quick-api`.
+
+- Diskusi 12 Des 2026 08:10: user konfirmasi fungsi terjangkau setelah refresh, TAPI teks balasan bot belum muncul di obrolan (koreksi: bot BELUM terbukti berfungsi). Menunggu status/response `quick-api` di Network, Logs fungsi, dan isi tabel `messages` (baris `is_bot` = true). Sisa saran: hapus fungsi sisa `quick-handler` di Dashboard; pantau kuota Gemini.
+
+- Diskusi 12 Des 2026 08:12: Logs Edge Function menunjukkan 2 akar masalah. (1) `gemini 404 ... This model models/... ` = nama model bawaan `gemini-2.5-flash` tidak tersedia untuk akun/proyek ini. (2) `42501 ... Grant the required privileges` = `service_role` tidak punya izin tabel `messages` (Supabase baru tidak memberi izin otomatis), sehingga fungsi tidak bisa menulis balasan, bahkan pesan error. Perbaikan: `supabase/009_bot_grants.sql` (`grant select, insert on public.messages to service_role`) + fungsi `bot-reply` kini otomatis mencari model Flash terbaru lewat ListModels bila 404 (kecuali `GEMINI_MODEL` diisi). Uji sandbox: RLS 79/79 (tes tanpa 009 gagal, jadi tes bermakna), fungsi bot 23/23. User perlu: jalankan 009, deploy ulang kode fungsi (tempel isi `index.ts` baru ke fungsi `quick-api`/`bot-reply`), uji `@bot`.
+- Catatan: Supabase proyek baru tidak otomatis memberi izin tabel ke role Data API; tabel baru di tahap berikut wajib `grant` eksplisit (sudah dilakukan untuk `authenticated`).
+
+- Diskusi 12 Des 2026 08:29: setelah `009` + deploy ulang, bot MENULIS balasan di obrolan (izin beres), tetapi isinya "Bot sedang tidak bisa menjawab"; Logs: `TimeoutError: Signal timed out` ~47 dtk setelah boot = Gemini tidak menjawab dalam 45 dtk (model hasil pencarian otomatis lambat/tidak merespons). Perbaikan: timeout 20 dtk per percobaan, bila timeout/404/5xx coba hingga 2 model Flash cadangan, log `gemini <model> <status> <ms>` per percobaan. Uji sandbox: fungsi bot 25/25. User perlu deploy ulang `index.ts` dan kirim Logs terbaru (model + status) bila masih gagal. Opsi pasti: set secret `GEMINI_MODEL` ke nama model yang dilihat di Google AI Studio.
+
 ## J. Instruksi Melanjutkan Project
 1. Baca PROMPT UTAMA DUOSPACE + POINT.md ini.
 2. Periksa struktur folder aktual; jika berbeda, ikuti kode aktual lalu perbarui POINT.md.
@@ -213,3 +222,9 @@ Tahap 3 — Authentication & dua pengguna.
 - Jangan pernah taruh service_role/secret key di frontend atau GitHub; `.env` di-.gitignore.
 - Tanpa data dummy, tanpa tombol palsu; setiap fitur wajib loading/empty/error/success state.
 - Zona waktu: Asia/Jakarta. Jangan klaim selesai sebelum diuji.
+
+- Diskusi 12 Des 2026 08:33: user lapor bot menjawab sangat lama (~30 dtk per balasan). Log Edge Function (slug `quick-api`): `gemini gemini-2.5-flash 404 79ms` = model bawaan tidak tersedia untuk kunci user, lalu kode lama mencari model lain secara berurutan dengan batas waktu 15–20 dtk per langkah. Perbaikan di `supabase/functions/bot-reply/index.ts`: (1) daftar model diminta PARALEL dengan pembacaan data dan dipakai langsung (tanpa 404 awal; di-cache per instance, model yang terakhir berhasil dicoba dulu); (2) mode berpikir dimatikan/diminimalkan (`thinkingBudget: 0` untuk 2.5, `thinkingLevel: minimal` untuk 3.x; bila 400 diulang tanpa thinkingConfig); (3) batas per percobaan 20 -> 12 dtk, maksimal 3 model, total 22 dtk, berhenti bila error bukan 404/429/5xx; (4) log baru `bot-reply selesai {model, siap_ms, total_ms}`. `tests/bot-reply.mjs` 31/31 (Gemini ditiru). BELUM diuji dengan Gemini asli; efek kecepatan nyata harus dicek user lewat log. Hanya fungsi di Supabase yang berubah (frontend & GitHub tidak perlu di-push). Saran lanjutan: set secret `GEMINI_MODEL` = nama model yang tampil di log.
+
+- Diskusi 12 Des 2026: user menyebut model yang dipakai = `gemini-3.5-flash-lite`. Dijadikan `DEFAULT_MODEL` di fungsi bot (dicoba pertama bila `GEMINI_MODEL` kosong; disarankan tetap isi secret `GEMINI_MODEL=gemini-3.5-flash-lite`). Thinking: `thinkingLevel: minimal` untuk 3.x (diulang tanpa thinkingConfig bila 400).
+- Permintaan user: tampilan bot dibedakan dari sudut pandang 2 pengguna agar tidak keliru. Dibuat di `ChatPage.tsx`: pesan SAYA = kanan biru; pasangan = kiri abu-abu + avatar + NAMA; BOT = kartu tengah berbingkai putus-putus lavender, ikon robot, label "Bot · menjawab kamu/<nama>" (dari `messages.reply_to`, kini ikut di-select; `Message.reply_to`), catatan "Jawaban AI, bisa keliru"; `@bot` di pesan manusia disorot; indikator "Bot sedang menjawab pertanyaan <kamu/nama>…" tampil untuk KEDUA pengguna (diturunkan dari data: pertanyaan @bot < 90 dtk tanpa balasan). Diuji: `npm run test:bot` 32/32; browser dari POV Rina & Dimas (360px terang, gelap): label benar, tanpa overflow, 0 page error (Supabase tiruan). BELUM diuji dengan Gemini/Edge Function asli. Perlu: deploy ulang fungsi + `git push` (frontend berubah).
+

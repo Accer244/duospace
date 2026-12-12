@@ -1,7 +1,7 @@
 import { getSupabase } from '@/lib/supabase'
 import type { Message } from '@/types/goals'
 
-const COLUMNS = 'id, sender_id, is_bot, body, read_at, created_at'
+const COLUMNS = 'id, sender_id, is_bot, reply_to, body, read_at, created_at'
 
 /** Pesan terbaru `limit` buah, urut dari yang lama ke yang baru. */
 export async function listMessages(workspaceId: string, limit: number): Promise<Message[]> {

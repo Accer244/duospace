@@ -20,7 +20,7 @@ Isi `.env` dari Supabase > Project Settings > API:
 Jangan pernah mengisi service_role / secret key. Aplikasi akan menolak key tersebut.
 
 ## Setup Supabase
-1. SQL Editor: jalankan sekali, berurutan: `supabase/001_auth_workspace.sql`, `002_fix_slot.sql`, `003_dashboard.sql`, `004_tasks_events.sql`, `005_notes_wishlist.sql`, `006_money.sql`, `007_goals_chat.sql`, `008_bot.sql`.
+1. SQL Editor: jalankan sekali, berurutan: `supabase/001_auth_workspace.sql`, `002_fix_slot.sql`, `003_dashboard.sql`, `004_tasks_events.sql`, `005_notes_wishlist.sql`, `006_money.sql`, `007_goals_chat.sql`, `008_bot.sql`, `009_bot_grants.sql`.
 2. Authentication > Sign In / Providers: matikan **Allow new users to sign up**.
 3. Authentication > Users > Add user > Create new user: buat dua akun, centang **Auto Confirm User**.
 4. Authentication > URL Configuration: Site URL `http://localhost:5173/`, Redirect URLs `http://localhost:5173/reset-password`.
@@ -66,9 +66,9 @@ Pastikan `.env` tidak ikut ter-commit (`git status` tidak boleh menampilkannya).
 
 ## Bot obrolan (Gemini)
 Ketik `@bot` di obrolan untuk bertanya. Bot hanya menjawab dan memberi saran; ia tidak mengubah data dan tidak membaca catatan, agenda, atau target pribadi.
-1. SQL Editor: jalankan `supabase/008_bot.sql` sekali.
+1. SQL Editor: jalankan `supabase/008_bot.sql` lalu `supabase/009_bot_grants.sql`, masing-masing sekali.
 2. Dashboard Supabase > Edge Functions > Deploy a new function > Via Editor. Nama bebas, tetapi alamat (slug) dibuat otomatis oleh Dashboard (lihat kolom URL, mis. `quick-api`); samakan konstanta `BOT_FUNCTION` di `src/services/chatService.ts` dengan slug itu. Tempel seluruh isi `supabase/functions/bot-reply/index.ts`, lalu Deploy.
-3. Edge Functions > Secrets > tambah `GEMINI_API_KEY` (kunci dari Google AI Studio). Opsional `GEMINI_MODEL` bila nama model bawaan (`gemini-2.5-flash`) tidak tersedia lagi di akunmu.
+3. Edge Functions > Secrets > tambah `GEMINI_API_KEY` (kunci dari Google AI Studio). Opsional tetapi disarankan: `GEMINI_MODEL` berisi nama model yang terbukti jalan untuk kuncimu (lihat log fungsi: baris `bot-reply selesai {"model":"..."}`); dengan itu bot tidak perlu mencari model lagi. Tanpa `GEMINI_MODEL`, bot mencoba `gemini-3.5-flash-lite` lebih dulu, lalu model Flash lain di akunmu (daftarnya diminta bersamaan dengan pembacaan data), paling banyak 3 model dalam 22 detik. Isi `GEMINI_MODEL=gemini-3.5-flash-lite` agar langsung ke model itu. Mode berpikir Gemini dimatikan/diminimalkan agar balasan cepat.
 4. Kunci hanya disimpan sebagai secret. Jangan taruh di `.env`, repo, atau GitHub Secrets.
 5. Jika fungsi menjawab `Invalid JWT` (401), buka fungsi `bot-reply` > Details/Settings dan matikan **Verify JWT**; fungsi tetap memeriksa login sendiri.
 Batas: 20 balasan bot per jam per ruang. Uji lokal: `npm run test:bot`.

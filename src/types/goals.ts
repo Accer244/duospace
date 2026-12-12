@@ -43,6 +43,8 @@ export interface Message {
   /** null untuk pesan bot. */
   sender_id: string | null
   is_bot: boolean
+  /** Untuk pesan bot: id pesan manusia yang dijawabnya. */
+  reply_to: string | null
   body: string
   read_at: string | null
   created_at: string

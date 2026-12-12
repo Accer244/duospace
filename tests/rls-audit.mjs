@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 
 const db = new PGlite()
 await db.exec(`
-  create role anon; create role authenticated;
+  create role anon; create role authenticated; create role service_role bypassrls;
   create schema auth;
   create table auth.users (id uuid primary key, email text);
   create function auth.uid() returns uuid language sql stable as
@@ -66,6 +66,12 @@ check('pencatat transaksi tidak bisa diubah', (await as(B, `update transactions 
 // Bot: pesan ditulis server (role postgres, tanpa RLS); pengguna tidak bisa memalsukannya.
 const mid = (await db.query(`select id from messages limit 1`)).rows[0].id
 await db.query(`insert into messages (workspace_id, body, is_bot, reply_to) values ('${ws}', 'halo', true, '${mid}')`)
+await db.exec(`set role service_role`)
+const svc = await db.query(`select count(*)::int n from messages`).then((r) => r.rows[0].n >= 1, () => false)
+const svcIns = await db.query(`insert into messages (workspace_id, body, is_bot) values ('${ws}', 'svc', true)`).then(() => true, () => false)
+await db.exec(`reset role`)
+await db.query(`delete from messages where body = 'svc'`)
+check('service_role bisa membaca dan menulis pesan (fungsi bot)', svc && svcIns)
 check('pesan bot terlihat kedua anggota', (await as(A, `select * from messages where is_bot`)).rows.length === 1 && (await as(B, `select * from messages where is_bot`)).rows.length === 1)
 check('orang ketiga tidak melihat pesan bot', (await as(X, `select * from messages where is_bot`)).rows.length === 0)
 check('pengguna tidak bisa menulis is_bot', (await as(A, `insert into messages (workspace_id, body, is_bot) values ('${ws}','x',true)`)).error)
