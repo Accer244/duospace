@@ -40,7 +40,9 @@ export interface GoalLog {
 
 export interface Message {
   id: string
-  sender_id: string
+  /** null untuk pesan bot. */
+  sender_id: string | null
+  is_bot: boolean
   body: string
   read_at: string | null
   created_at: string

@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #16 (FINAL) — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #19 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -172,6 +172,16 @@ Tahap 3 — Authentication & dua pengguna.
 - Diskusi 12 Des 2026: user mengirim 3 foto untuk slider login. Diproses: foto ke-2 diputar 90° (tanpa EXIF), semua dipotong 3:2 berpusat di wajah, 1200x800, JPEG progresif tanpa metadata, 101/101/158 KB. Zip `duospace-foto-login.zip` berisi `public/login/foto-{1,2,3}.jpg` (urutan: helm, latar hijau, berkedip). Menunggu user push.
 
 - Diskusi 12 Des 2026: user membatalkan fitur slider foto login. DIHAPUS: `PhotoSlider.tsx`, `useLoginPhotos.ts`, `public/login/*`, bagian README; `LoginPage.tsx` & `AuthLayout.tsx` dikembalikan. Login kembali seperti semula (kartu tunggal). Catatan: jika foto sudah ter-push, hapus `public/login` dari repo.
+
+- Diskusi 12 Des 2026: user bertanya apakah bisa menambah bot di web. Jenis bot belum jelas; ditanyakan (asisten AI, bot notifikasi Telegram/WA, bot di obrolan, lainnya). Catatan teknis: kunci API TIDAK boleh di frontend (Pages publik); butuh Supabase Edge Function atau server; ada biaya/kuota.
+
+- Diskusi 12 Des 2026 07:34: user bertanya apakah bisa menambah "3 pengguna" berupa bot di obrolan yang membantu berdua menentukan dan mengurus semua hal di web, berjalan di GitHub Pages. Jawaban: bisa, tapi GitHub Pages hanya statis, jadi otaknya harus di Supabase Edge Function yang memanggil API LLM (kunci disimpan sebagai Supabase secret, bukan di frontend). Bot BUKAN anggota ruang (batas 2 anggota tetap); ia pengirim khusus di tabel `messages`. Risiko: bot membalas di obrolan yang dibaca berdua, jadi hanya boleh memakai data bersama (catatan/agenda pribadi tidak boleh bocor). Aksi tulis (buat tugas dll.) sebaiknya minta konfirmasi. Ada biaya/kuota API. Menunggu keputusan user: penyedia LLM, cakupan bot (jawab saja vs bisa mengubah data), cara dipanggil (@bot vs otomatis).
+
+- Keputusan user 12 Des 2026 07:37: bot hanya MENJAWAB & MEMBERI SARAN (tidak mengubah data); dipanggil dengan `@bot` saja; penyedia = Gemini API gratis milik user. Rencana: Supabase Edge Function (dibuat lewat editor Dashboard, tanpa CLI) + secret `GEMINI_API_KEY`; bot jadi pengirim khusus di `messages`; hanya data bersama yang dikirim ke Gemini. Catatan privasi: tier gratis Gemini dapat dipakai Google untuk meningkatkan produk, jadi isi obrolan/data bersama yang dikirim ke bot bisa terbaca Google. BLOKER: butuh ZIP project terbaru (sesi ini hanya punya salinan Tahap 6) dan `supabase/007_goals_chat.sql`. Kunci API JANGAN ditempel di chat.
+
+- Diskusi 12 Des 2026 07:46: user mengirim ZIP terbaru; bot Gemini dibuat (hanya menjawab/saran, dipanggil `@bot`). Dibuat: `supabase/008_bot.sql` (`messages.sender_id` nullable, `is_bot`, `reply_to` unik = satu balasan per pesan, anggota boleh hapus pesan bot), `supabase/functions/bot-reply/index.ts` (Edge Function: cek login + pengirim + @bot, batas 20 balasan/jam/ruang, baca data BERSAMA lewat RLS pengguna dengan filter `is_private=false`, panggil Gemini, tulis pesan bot dengan service role), `ChatPage.tsx` (balon Bot, indikator "Bot sedang menulis…", panggil fungsi setelah kirim @bot), `chatService.ts`, `types/goals.ts`, `tests/bot-reply.mjs` (`npm run test:bot`), tes bot di `tests/rls-audit.mjs`, `eslint.config.js` (abaikan supabase/functions), README bagian "Bot obrolan".
+- Uji sandbox: typecheck & lint lulus; RLS 78/78; fungsi bot 21/21 (Supabase & Gemini ditiru); browser 8/8 di 360px. BELUM diuji: Gemini asli, Edge Function asli, nama model default `gemini-2.5-flash` (belum terverifikasi; ganti lewat secret `GEMINI_MODEL`).
+- Keterbatasan: bot tidak punya memori selain 15 pesan terakhir; tidak mengubah data; kuota gratis Gemini terbatas.
 
 ## J. Instruksi Melanjutkan Project
 1. Baca PROMPT UTAMA DUOSPACE + POINT.md ini.

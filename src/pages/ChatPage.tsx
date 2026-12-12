@@ -1,4 +1,4 @@
-import { MessagesSquare, SendHorizontal, Trash2 } from 'lucide-react'
+import { MessagesSquare, SendHorizontal, Sparkles, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { useAuth } from '@/hooks/useAuth'
 import { useLive } from '@/hooks/useLive'
 import { useToast } from '@/hooks/useToast'
-import { deleteMessage, listMessages, markRead, sendMessage } from '@/services/chatService'
+import { askBot, BOT_MENTION, deleteMessage, listMessages, markRead, sendMessage } from '@/services/chatService'
 import type { Membership } from '@/types/auth'
 import type { Message } from '@/types/goals'
 import { newId } from '@/utils/id'
@@ -40,6 +40,7 @@ function Chat({ membership }: { membership: Membership }) {
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<Message | null>(null)
+  const [botBusy, setBotBusy] = useState(false)
   const [busy, setBusy] = useState(false)
   // Satu id per isi pesan: kirim ulang setelah gagal tidak membuat pesan ganda.
   const pending = useRef<{ id: string; body: string } | null>(null)
@@ -71,8 +72,10 @@ function Chat({ membership }: { membership: Membership }) {
     if (pending.current?.body !== body) pending.current = { id: newId(), body }
     setSending(true)
     setSendError(null)
+    let sentId: string | null = null
     try {
       await sendMessage(workspaceId, pending.current.id, body)
+      sentId = pending.current.id
       pending.current = null
       setText('')
       stick.current = true
@@ -81,6 +84,16 @@ function Chat({ membership }: { membership: Membership }) {
       setSendError(authErrorMessage(err))
     }
     setSending(false)
+    if (sentId && BOT_MENTION.test(body)) {
+      setBotBusy(true)
+      try {
+        await askBot(sentId)
+        await reload()
+      } catch {
+        toast({ tone: 'error', title: 'Bot tidak menjawab', description: 'Fungsi bot belum terpasang atau sedang bermasalah.' })
+      }
+      setBotBusy(false)
+    }
   }
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -147,6 +160,24 @@ function Chat({ membership }: { membership: Membership }) {
                     <ul className="space-y-2">
                       {msgs.map((m) => {
                         const mine = m.sender_id === me.id
+                        if (m.is_bot) {
+                          return (
+                            <li key={m.id} className="flex justify-start">
+                              <div className="flex max-w-[85%] items-end gap-1">
+                                <div className="min-w-0 rounded-2xl rounded-bl-md bg-lilac/20 px-3.5 py-2">
+                                  <p className="mb-0.5 flex items-center gap-1 text-xs font-semibold text-lilac-deep">
+                                    <Sparkles className="size-3.5" aria-hidden="true" /> Bot
+                                  </p>
+                                  <p className="break-words whitespace-pre-wrap">{m.body}</p>
+                                  <p className="mt-0.5 text-xs text-ink-soft">{formatTime(new Date(m.created_at))}</p>
+                                </div>
+                                <IconButton label="Hapus pesan bot" className="size-8 opacity-60" onClick={() => setRemoving(m)}>
+                                  <Trash2 className="size-4" aria-hidden="true" />
+                                </IconButton>
+                              </div>
+                            </li>
+                          )
+                        }
                         return (
                           <li key={m.id} className={mine ? 'flex justify-end' : 'flex justify-start'}>
                             <div className="flex max-w-[85%] items-end gap-1">
@@ -173,6 +204,7 @@ function Chat({ membership }: { membership: Membership }) {
             )}
           </div>
           <form onSubmit={send} className="border-t border-line p-3">
+            {botBusy && <p role="status" className="mb-2 text-sm text-ink-soft">Bot sedang menulis…</p>}
             {sendError && <p role="alert" className="mb-2 text-sm text-bad">{sendError}</p>}
             <div className="flex items-end gap-2">
               <label className="sr-only" htmlFor="pesan">Tulis pesan</label>
@@ -183,7 +215,7 @@ function Chat({ membership }: { membership: Membership }) {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={onKey}
-                placeholder="Tulis pesan…"
+                placeholder="Tulis pesan atau @bot…"
                 className="max-h-32 min-h-11 w-full min-w-0 resize-none rounded-2xl border border-line bg-surface px-4 py-2.5 text-ink focus:border-sky-deep focus:outline-none"
               />
               <Button type="submit" loading={sending} disabled={!text.trim()} aria-label="Kirim pesan" className="size-11 shrink-0 px-0">

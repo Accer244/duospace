@@ -1,7 +1,7 @@
 import { getSupabase } from '@/lib/supabase'
 import type { Message } from '@/types/goals'
 
-const COLUMNS = 'id, sender_id, body, read_at, created_at'
+const COLUMNS = 'id, sender_id, is_bot, body, read_at, created_at'
 
 /** Pesan terbaru `limit` buah, urut dari yang lama ke yang baru. */
 export async function listMessages(workspaceId: string, limit: number): Promise<Message[]> {
@@ -19,6 +19,14 @@ export async function listMessages(workspaceId: string, limit: number): Promise<
 export async function sendMessage(workspaceId: string, id: string, body: string): Promise<void> {
   const { error } = await getSupabase().from('messages').insert({ id, workspace_id: workspaceId, body })
   if (error && error.code !== '23505') throw error
+}
+
+export const BOT_MENTION = /(^|\s)@bot\b/i
+
+/** Minta bot membalas pesan yang menyebut @bot. Balasan tiba lewat realtime/polling. */
+export async function askBot(messageId: string): Promise<void> {
+  const { error } = await getSupabase().functions.invoke('bot-reply', { body: { message_id: messageId } })
+  if (error) throw error
 }
 
 export async function markRead(workspaceId: string, senderId: string): Promise<void> {

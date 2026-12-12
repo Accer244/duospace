@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test:rls": "node tests/rls-audit.mjs",
+    "test:bot": "node tests/bot-reply.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/spa-fallback.mjs",
     "typecheck": "tsc -b",

@@ -63,6 +63,20 @@ check('pengirim tidak bisa menandai terbaca', !(await as(A, 'update messages set
 check('isi pesan tidak bisa diedit', (await as(B, `update messages set body='x'`)).error)
 check('pencatat transaksi tidak bisa diubah', (await as(B, `update transactions set created_by='${B}'`)).error)
 
+// Bot: pesan ditulis server (role postgres, tanpa RLS); pengguna tidak bisa memalsukannya.
+const mid = (await db.query(`select id from messages limit 1`)).rows[0].id
+await db.query(`insert into messages (workspace_id, body, is_bot, reply_to) values ('${ws}', 'halo', true, '${mid}')`)
+check('pesan bot terlihat kedua anggota', (await as(A, `select * from messages where is_bot`)).rows.length === 1 && (await as(B, `select * from messages where is_bot`)).rows.length === 1)
+check('orang ketiga tidak melihat pesan bot', (await as(X, `select * from messages where is_bot`)).rows.length === 0)
+check('pengguna tidak bisa menulis is_bot', (await as(A, `insert into messages (workspace_id, body, is_bot) values ('${ws}','x',true)`)).error)
+check('pengguna tidak bisa menulis sender_id kosong', (await as(A, `insert into messages (workspace_id, sender_id, body) values ('${ws}', null, 'x')`)).error)
+check('pengguna tidak bisa memalsukan balasan', (await as(A, `insert into messages (workspace_id, body, reply_to) values ('${ws}','x','${mid}')`)).error)
+check('satu pesan hanya dibalas sekali', (await db.query(`insert into messages (workspace_id, body, is_bot, reply_to) values ('${ws}', 'dua', true, '${mid}')`).then(() => false, () => true)))
+check('pesan bot tidak bisa diedit pengguna', !(await as(A, `update messages set body='x' where is_bot returning id`)).rows.length)
+check('orang ketiga tidak bisa menghapus pesan bot', !(await as(X, `delete from messages where is_bot returning id`)).rows.length)
+check('pesan manusia pasangan tidak bisa dihapus', !(await as(B, `delete from messages where not is_bot returning id`)).rows.length)
+check('anggota bisa menghapus pesan bot', (await as(B, `delete from messages where is_bot returning id`)).rows.length === 1)
+
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)

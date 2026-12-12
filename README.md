@@ -20,7 +20,7 @@ Isi `.env` dari Supabase > Project Settings > API:
 Jangan pernah mengisi service_role / secret key. Aplikasi akan menolak key tersebut.
 
 ## Setup Supabase
-1. SQL Editor: jalankan sekali, berurutan: `supabase/001_auth_workspace.sql`, `002_fix_slot.sql`, `003_dashboard.sql`, `004_tasks_events.sql`, `005_notes_wishlist.sql`, `006_money.sql`, `007_goals_chat.sql`.
+1. SQL Editor: jalankan sekali, berurutan: `supabase/001_auth_workspace.sql`, `002_fix_slot.sql`, `003_dashboard.sql`, `004_tasks_events.sql`, `005_notes_wishlist.sql`, `006_money.sql`, `007_goals_chat.sql`, `008_bot.sql`.
 2. Authentication > Sign In / Providers: matikan **Allow new users to sign up**.
 3. Authentication > Users > Add user > Create new user: buat dua akun, centang **Auto Confirm User**.
 4. Authentication > URL Configuration: Site URL `http://localhost:5173/`, Redirect URLs `http://localhost:5173/reset-password`.
@@ -63,3 +63,12 @@ Deploy otomatis lewat `.github/workflows/deploy.yml` setiap push ke branch `main
 5. Supabase > Authentication > URL Configuration: Site URL = alamat di atas; Redirect URLs tambahkan `https://<username>.github.io/<nama-repo>/**`.
 
 Pastikan `.env` tidak ikut ter-commit (`git status` tidak boleh menampilkannya).
+
+## Bot obrolan (Gemini)
+Ketik `@bot` di obrolan untuk bertanya. Bot hanya menjawab dan memberi saran; ia tidak mengubah data dan tidak membaca catatan, agenda, atau target pribadi.
+1. SQL Editor: jalankan `supabase/008_bot.sql` sekali.
+2. Dashboard Supabase > Edge Functions > Deploy a new function > Via Editor. Nama: `bot-reply`. Tempel seluruh isi `supabase/functions/bot-reply/index.ts`, lalu Deploy.
+3. Edge Functions > Secrets > tambah `GEMINI_API_KEY` (kunci dari Google AI Studio). Opsional `GEMINI_MODEL` bila nama model bawaan (`gemini-2.5-flash`) tidak tersedia lagi di akunmu.
+4. Kunci hanya disimpan sebagai secret. Jangan taruh di `.env`, repo, atau GitHub Secrets.
+5. Jika fungsi menjawab `Invalid JWT` (401), buka fungsi `bot-reply` > Details/Settings dan matikan **Verify JWT**; fungsi tetap memeriksa login sendiri.
+Batas: 20 balasan bot per jam per ruang. Uji lokal: `npm run test:bot`.
