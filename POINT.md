@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #34 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #35 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -212,6 +212,10 @@ Tahap 3 — Authentication & dua pengguna.
 - Diskusi 12 Des 2026: user minta kerjakan saran 1, 2, 3 sekaligus. (1) BOT: di kode terbaru slug fungsi = `quick-api` (`BOT_FUNCTION` di `chatService.ts`; slug = bagian akhir URL fungsi di Dashboard, bukan nama `bot-reply`). Ditambah `botErrorMessage` supaya toast menjelaskan penyebab (tidak bisa dihubungi/404/401/403/429/5xx + kode). Status bot asli BELUM dikonfirmasi user. (2) LENCANA: `useUnreadChat.ts` (hitung pesan pasangan `read_at is null`, realtime + polling 20 dtk; pesan bot tidak dihitung karena `markRead` hanya untuk pengirim manusia), `UnreadBadge.tsx`, dipasang di `Sidebar` & `BottomNav` lewat prop `unread` dari `AppLayout`. (3) PWA: `public/manifest.webmanifest` (path relatif, aman untuk base `/duospace/`), ikon `public/icons/*` (192, 512, maskable, apple-touch), tag di `index.html`. TANPA service worker (sengaja: tidak ada cache usang saat deploy; konsekuensi: tidak bisa offline, tanpa push).
 - Uji sandbox: typecheck, lint, build lulus; browser (Supabase tiruan): lencana "3" muncul di menu HP & sidebar, hilang saat 0, tanpa overflow; toast bot untuk 404/429/500 benar; manifest & ikon 200. BELUM: uji di HP asli (pasang ke layar utama), lencana dengan realtime asli, bot asli.
 - Berikutnya (saran): cadangan/ekspor data, transaksi berulang + anggaran, audit aksesibilitas, lampiran gambar obrolan, notifikasi push.
+
+- Diskusi 12 Des 2026: user minta saran update lagi. Saran baru (selain cadangan/ekspor, transaksi berulang+anggaran, audit aksesibilitas, lampiran obrolan, push): pencarian global, hitung mundur tanggal penting, daftar belanja/checklist bersama, kunci aplikasi (PIN), pengelolaan akun (keluar dari ruang/hapus akun), pengingat lewat Telegram. Menunggu pilihan user.
+
+- Diskusi 12 Des 2026: user lapor jam di Beranda tidak ikut berjalan tanpa refresh. Penyebab: `useNow` memakai interval 30 dtk sejak mount (menit telat sampai 30 dtk) dan timer ditahan browser saat tab/PWA di latar belakang. Perbaikan `src/hooks/useNow.ts`: tanpa argumen, update tepat saat pergantian menit (setTimeout ke batas menit); `useNow(ms)` tetap interval (obrolan 5 dtk); selalu segarkan seketika saat `visibilitychange`/`focus`/`pageshow`. Berlaku juga untuk Tugas, Kalender, Uang, Target, pengingat (pergantian hari lebih tepat). Uji jam simulasi Playwright: berganti tepat di menit baru tanpa refresh. BELUM: uji di HP asli (buka lagi dari latar belakang).
 
 ## J. Instruksi Melanjutkan Project
 1. Baca PROMPT UTAMA DUOSPACE + POINT.md ini.
