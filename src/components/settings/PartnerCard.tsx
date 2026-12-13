@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { SettingsCard } from '@/components/settings/SettingsLayout'
 import { useToast } from '@/hooks/useToast'
 import { createInvite } from '@/services/workspaceService'
 import type { Membership } from '@/types/auth'
@@ -34,33 +34,39 @@ export function PartnerCard({ membership }: { membership: Membership }) {
   }
 
   return (
-    <Card>
-      <h2>{workspaceName}</h2>
+    <SettingsCard
+      title={workspaceName}
+      description={partner ? 'Ruang bersama kalian.' : 'Belum ada pasangan di ruang ini.'}
+      footer={
+        !partner && (
+          <Button className="max-sm:w-full" loading={busy} onClick={() => void generate()}>
+            {code ? 'Buat kode baru' : 'Buat kode undangan'}
+          </Button>
+        )
+      }
+    >
       {partner ? (
-        <div className="mt-4 flex items-center gap-3">
-          <Avatar name={partner.display_name} src={partner.avatar} />
-          <p>
+        <div className="flex items-center gap-3">
+          <Avatar name={partner.display_name} src={partner.avatar} className="size-11" />
+          <p className="min-w-0 break-words">
             <span className="font-semibold">{partner.display_name}</span> terhubung denganmu.
           </p>
         </div>
       ) : (
         <>
-          <p className="mt-1 text-sm text-ink-soft">
-            Belum ada pasangan. Kode berlaku 24 jam, sekali pakai, dan hanya ditampilkan sekarang. Kode baru menghanguskan yang lama.
+          <p className="text-sm text-ink-soft">
+            Kode berlaku 24 jam, sekali pakai, dan hanya ditampilkan sekarang. Kode baru menghanguskan yang lama.
           </p>
           {code && (
-            <p className="mt-4 flex flex-wrap items-center gap-3">
-              <code className="rounded-2xl bg-surface-2 px-4 py-2 text-lg font-bold tracking-widest select-all">{code}</code>
-              <Button variant="secondary" onClick={() => void copy()}>
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface-2 p-4">
+              <code className="min-w-0 text-lg font-bold tracking-widest break-all select-all">{code}</code>
+              <Button variant="secondary" className="max-sm:w-full" onClick={() => void copy()}>
                 Salin
               </Button>
-            </p>
+            </div>
           )}
-          <Button className="mt-4" loading={busy} onClick={() => void generate()}>
-            {code ? 'Buat kode baru' : 'Buat kode undangan'}
-          </Button>
         </>
       )}
-    </Card>
+    </SettingsCard>
   )
 }

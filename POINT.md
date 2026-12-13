@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #39 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #40 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -298,4 +298,12 @@ Tahap 3 — Authentication & dua pengguna.
   - Uji sandbox: typecheck & lint lulus; `test:backup` 42/42 (paginasi 1234/1500 baris, foto aktif/mati termasuk kolom yang diminta, filter workspace_id, duplikat, ulang sekali, gagal berlabel, batal sebelum/di tengah, ruang kosong, tanggal Jakarta, karakter khusus/emoji, CSV escape/anti-rumus/arah transfer); uji mutasi (6 kerusakan sengaja, semua terdeteksi). Browser 360/768/1280 px terang/gelap dengan Supabase tiruan: file benar-benar diunduh dan di-parse (1200 pesan via 3 halaman, foto ikut/tidak, CSV 30 transaksi + rumus diamankan, gagal tanpa file, batal tanpa error, tanpa overflow, 0 page error). BELUM: Supabase asli, data/foto asli user (ukuran nyata), HP asli (terutama iOS Safari saat menyimpan file besar).
   - Perlu dari user: salin file, `git add .` (jangan ikut `.zip`), `git commit -m`, `git push`, tunggu Actions hijau, buka Pengaturan > Cadangan data, unduh dan buka file JSON (coba juga tanpa foto). Tidak ada SQL baru.
 - Catatan: draf kartu ubah email buatan sesi lain TIDAK dipakai karena zip terbaru sudah punya `EmailCard.tsx` + fungsi ubah email di `workspaceService.ts`.
+
+- Diskusi 13 Des 2026 (rapikan Pengaturan): user minta tampilan halaman Pengaturan lebih rapi dan tetap responsif. Dibuat (TANPA SQL, tanpa dependensi baru, logika/teks tombol tidak berubah):
+  - `src/components/settings/SettingsLayout.tsx` (BARU): `SettingsSection` (kelompok: judul + deskripsi; di layar >= xl judul di kolom kiri 14rem & menempel saat digulir, di bawah xl judul di atas kartu) dan `SettingsCard` (kartu seragam: header judul h3 + deskripsi + slot `action`, isi, footer aksi abu-abu; jadi `<form>` bila diberi `onSubmit`; footer = tombol penuh lebar di HP, rata kanan di >= sm). Pola ini dipakai untuk semua kartu Pengaturan; tombol di footer memakai `max-sm:w-full`.
+  - `SettingsPage.tsx`: 5 kelompok berurutan Akun (Profil, Email) -> Ruang bersama (Pasangan) -> Tampilan (Tema) -> Data (Cadangan) -> Sistem (Status). Tema = 3 ubin ikon+label (selalu 3 kolom; "Ikuti perangkat" boleh turun baris); "Kembalikan ke bawaan" pindah ke footer. Heading: h1 > h2 kelompok > h3 kartu.
+  - Diubah ke `SettingsCard`: `ProfileCard` (form + "Simpan nama" di footer), `EmailCard` (email saat ini di kotak sendiri, catatan Supabase dengan ikon info, "Ganti email" di footer), `PartnerCard` (kode undangan di kotak, `break-all`), `BackupCard` (kotak centang foto, peringatan enkripsi bernada kuning, dua tombol di footer), `system/SystemStatusCard`.
+  - Uji sandbox: typecheck, lint, build lulus; `test:backup` 42/42. BELUM dirender/di-screenshot di browser (360/768/1280 px terang & gelap) dan BELUM di HP asli -> uji dulu sebelum dianggap selesai.
+  - Catatan: `Card` bawaan tidak dipakai di Pengaturan lagi (halaman lain tetap memakainya). `cn()` tanpa tailwind-merge: jangan menimpa padding/ukuran kartu lewat className, ubah `SettingsCard`.
+  - Perlu dari user: salin file (daftar di zip), `git add .` (JANGAN ikut `.zip`), `git commit`, `git push`, Actions hijau, cek Pengaturan di HP & laptop.
 

@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { SettingsCard } from '@/components/settings/SettingsLayout'
 import { Input } from '@/components/ui/Input'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
@@ -47,26 +47,31 @@ export function ProfileCard({ profile }: { profile: Profile }) {
   }
 
   return (
-    <Card>
-      <h2>Profil</h2>
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Avatar name={profile.display_name} src={profile.avatar} className="size-16 text-lg" />
-        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={pickAvatar} />
-        <Button variant="secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
-          Ganti foto
-        </Button>
-        {profile.avatar && (
-          <Button variant="quiet" disabled={busy} onClick={() => void save({ avatar: null }, 'Foto profil dihapus')}>
-            Hapus foto
-          </Button>
-        )}
-      </div>
-      <form className="mt-5 space-y-3" onSubmit={submit}>
-        <Input label="Nama" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-        <Button type="submit" loading={busy} disabled={!name.trim() || name.trim() === profile.display_name}>
+    <SettingsCard
+      title="Profil"
+      description="Foto dan nama yang dilihat pasanganmu."
+      onSubmit={submit}
+      footer={
+        <Button type="submit" className="max-sm:w-full" loading={busy} disabled={!name.trim() || name.trim() === profile.display_name}>
           Simpan nama
         </Button>
-      </form>
-    </Card>
+      }
+    >
+      <div className="flex items-center gap-4">
+        <Avatar name={profile.display_name} src={profile.avatar} className="size-16 text-lg" />
+        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={pickAvatar} />
+        <div className="flex min-w-0 flex-wrap gap-2">
+          <Button variant="secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
+            Ganti foto
+          </Button>
+          {profile.avatar && (
+            <Button variant="quiet" disabled={busy} onClick={() => void save({ avatar: null }, 'Foto profil dihapus')}>
+              Hapus foto
+            </Button>
+          )}
+        </div>
+      </div>
+      <Input label="Nama" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+    </SettingsCard>
   )
 }

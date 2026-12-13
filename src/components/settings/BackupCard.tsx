@@ -1,7 +1,7 @@
 import { Download, FileSpreadsheet, ShieldAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { SettingsCard } from '@/components/settings/SettingsLayout'
 import { createBackup, createFinanceCsv, saveFile, BackupError, type BackupProgress, type BackupResult } from '@/services/backupService'
 import { useToast } from '@/hooks/useToast'
 import type { Membership } from '@/types/auth'
@@ -75,32 +75,30 @@ export function BackupCard({ membership }: { membership: Membership }) {
     : ''
 
   return (
-    <Card>
-      <h2>Cadangan data</h2>
-      <p className="mt-1 text-sm text-ink-soft">
-        Unduh semua data ruang ini (tugas, agenda, catatan, wishlist, keuangan, target, obrolan, cerita, dan foto) sebagai satu file
-        untuk kamu simpan sendiri.
-      </p>
-
-      <label className="mt-4 flex min-h-11 items-start gap-3">
-        <input type="checkbox" className="mt-1 size-5" checked={photos} disabled={running !== null} onChange={(e) => setPhotos(e.target.checked)} />
-        <span>
+    <SettingsCard
+      title="Cadangan data"
+      description="Unduh semua data ruang ini (tugas, agenda, catatan, wishlist, keuangan, target, obrolan, cerita, dan foto) sebagai satu file untuk kamu simpan sendiri."
+      footer={
+        <>
+          <Button variant="secondary" className="max-sm:w-full" onClick={() => void run('csv')} loading={running === 'csv'} disabled={running !== null}>
+            <FileSpreadsheet className="size-4.5" aria-hidden="true" /> Ekspor keuangan (CSV)
+          </Button>
+          <Button className="max-sm:w-full" onClick={() => void run('backup')} loading={running === 'backup'} disabled={running !== null}>
+            <Download className="size-4.5" aria-hidden="true" /> Unduh cadangan
+          </Button>
+        </>
+      }
+    >
+      <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border border-line p-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-sky-deep">
+        <input type="checkbox" className="mt-0.5 size-5 shrink-0" checked={photos} disabled={running !== null} onChange={(e) => setPhotos(e.target.checked)} />
+        <span className="min-w-0">
           Sertakan foto (galeri, foto cerita, wishlist, avatar)
-          <span className="block text-sm text-ink-soft">File jauh lebih besar dengan foto. Matikan bila hanya butuh teks dan angka.</span>
+          <span className="mt-0.5 block text-sm text-ink-soft">File jauh lebih besar dengan foto. Matikan bila hanya butuh teks dan angka.</span>
         </span>
       </label>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button onClick={() => void run('backup')} loading={running === 'backup'} disabled={running !== null}>
-          <Download className="size-4.5" aria-hidden="true" /> Unduh cadangan
-        </Button>
-        <Button variant="secondary" onClick={() => void run('csv')} loading={running === 'csv'} disabled={running !== null}>
-          <FileSpreadsheet className="size-4.5" aria-hidden="true" /> Ekspor keuangan (CSV)
-        </Button>
-      </div>
-
       {running && progress && (
-        <div className="mt-4 space-y-2" role="status">
+        <div className="space-y-2" role="status">
           <div
             role="progressbar"
             aria-label="Kemajuan cadangan"
@@ -121,32 +119,32 @@ export function BackupCard({ membership }: { membership: Membership }) {
       )}
 
       {error && (
-        <p role="alert" className="mt-4 text-sm text-bad">
+        <p role="alert" className="text-sm text-bad">
           {error}. Tidak ada file yang dibuat; coba lagi.
         </p>
       )}
 
       {result && !running && (
-        <div role="status" className="mt-4 rounded-2xl bg-sky/15 p-4 text-sm">
+        <div role="status" className="rounded-2xl bg-sky/15 p-4 text-sm">
           <p className="font-semibold break-all">{result.filename}</p>
           <p className="text-ink-soft">
             {formatBytes(result.bytes)}
             {summary && ` · ${summary}`}
           </p>
           <p className="mt-2">Jika unduhan tidak mulai sendiri, tekan tombol di bawah.</p>
-          <Button variant="secondary" className="mt-2" onClick={() => saveFile(result)}>
+          <Button variant="secondary" className="mt-2 max-sm:w-full" onClick={() => saveFile(result)}>
             Simpan file
           </Button>
         </div>
       )}
 
-      <div className="mt-4 flex gap-2 text-sm text-ink-soft">
-        <ShieldAlert className="mt-0.5 size-4.5 shrink-0" aria-hidden="true" />
+      <div className="flex gap-3 rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">
+        <ShieldAlert className="mt-0.5 size-4.5 shrink-0 text-warn" aria-hidden="true" />
         <p>
-          File tidak dienkripsi dan memuat obrolan serta keuangan kalian. Simpan di tempat aman, jangan dikirim lewat tempat umum.
-          Isinya hanya yang bisa kamu lihat: catatan, agenda, dan target pribadi pasanganmu tidak ikut.
+          File tidak dienkripsi dan memuat obrolan serta keuangan kalian. Simpan di tempat aman, jangan dikirim lewat tempat umum. Isinya hanya yang
+          bisa kamu lihat: catatan, agenda, dan target pribadi pasanganmu tidak ikut.
         </p>
       </div>
-    </Card>
+    </SettingsCard>
   )
 }
