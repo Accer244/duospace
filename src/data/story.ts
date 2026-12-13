@@ -30,7 +30,7 @@ export interface Story {
 export const STORY: Story = {
   title: 'Cerita Kami',
   intro: 'Dari satu pertemuan kecil, sampai punya ruang sendiri untuk berdua.',
-  since: '01-02-2023',
+  since: '24-04-2022',
   chapters: [
     {
       date: '14-02-2023',
