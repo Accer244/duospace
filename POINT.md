@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #41 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #42 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -310,4 +310,6 @@ Tahap 3 — Authentication & dua pengguna.
 - Diskusi 13 Des 2026 (Pengaturan, revisi 2): user tidak suka terlalu banyak kartu, minta lebih simpel & tetap sesuai tema. Desain kartu-per-fitur (`SettingsCard`/`SettingsSection`) DIGANTI: `SettingsLayout.tsx` kini berisi `SettingsPanel` (SATU panel `rounded-3xl border bg-surface`, bagian dipisah `divide-y`) dan `SettingsGroup` (judul+deskripsi di kiri >= md, di atas isi di HP). `SettingsPage.tsx`: grup Akun (Profil + Email) / Pasangan / Tampilan / Cadangan / Status sistem. Tema = kontrol segmen pil (3 pilihan, terpilih `bg-sky-deep text-on-accent`). Form Nama & Email: input + tombol sebaris (>= sm), bertumpuk di HP. `ProfileCard`, `EmailCard`, `PartnerCard`, `BackupCard`, `SystemStatusCard` kini hanya isi (tanpa kartu/judul sendiri); `StatusRow` padding py-3.
 - DIHAPUS: tombol "Kembalikan ke bawaan" + ConfirmDialog di Pengaturan (pilihan "Ikuti perangkat" sudah sama fungsinya).
 - Uji sandbox: typecheck, lint, build, `test:backup` 42/42 lulus. BELUM dirender/di-screenshot & BELUM di HP asli.
+
+- Diskusi 13 Des 2026 (bug cadangan): user lapor unduh cadangan gagal "Gagal mengambil Pengaturan cerita: Database belum diperbarui". Menjalankan `012_story_gallery.sql` -> `42P07 relation story_settings already exists` (artinya 012 SUDAH berhasil dijalankan sebelumnya; JANGAN dijalankan ulang). AKAR MASALAH: `backupService.pages()` mengurutkan semua tabel dengan `.order('id')`, padahal `story_settings` tidak punya kolom `id` (kuncinya `workspace_id`) -> Postgres "column ... does not exist" -> `authErrors` memetakan semua pesan berisi "does not exist" menjadi "Database belum diperbarui" (menyesatkan). Perbaikan: `.order(table === 'story_settings' ? 'workspace_id' : 'id')`. Klien tiruan `tests/backup.mjs` kini menolak `order('id')` untuk `story_settings` seperti DB asli (sebelumnya mock terlalu longgar sehingga bug lolos). Catatan: pemetaan "does not exist" di `authErrors.ts` terlalu luas; pesan kolom/tabel tidak ada bisa tampil sebagai "Database belum diperbarui".
 

@@ -53,6 +53,8 @@ function fakeDb(tables, { failures = {}, onPage } = {}) {
               if (left[table] !== Infinity) left[table]--
               return { data: null, error: { message: 'boom' } }
             }
+            // Meniru database asli: story_settings tidak punya kolom `id`.
+            if (table === 'story_settings' && q.order === 'id') return { data: null, error: { message: 'column story_settings.id does not exist' } }
             const rows = (tables[table] ?? []).filter((r) => r.workspace_id === q.eq[1])
             const sorted = [...rows].sort((a, c) => String(a.id ?? '').localeCompare(String(c.id ?? '')))
             let page = sorted.slice(from, to + 1)

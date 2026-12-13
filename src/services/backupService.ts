@@ -79,7 +79,7 @@ async function* pages(
         .from(table)
         .select(columns)
         .eq('workspace_id', workspaceId)
-        .order('id')
+        .order(table === 'story_settings' ? 'workspace_id' : 'id') // story_settings tidak punya kolom id (kuncinya workspace_id)
         .range(from, from + pageSize - 1)
       if (error) lastError = error
       else rows = data as unknown as Record<string, unknown>[]
