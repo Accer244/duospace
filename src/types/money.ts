@@ -18,10 +18,44 @@ export interface TransactionInput {
   note: string
   /** Tanggal kalender Asia/Jakarta, "YYYY-MM-DD". */
   occurred_on: string
+  /** Dompet tempat uang keluar/masuk; null = tanpa dompet. */
+  wallet_id: string | null
+  /** Metode pembayaran, teks bebas (boleh kosong). */
+  method: string
 }
 
 export interface Transaction extends TransactionInput {
   id: string
   created_by: string | null
   created_at: string
+}
+
+/** Saran saja; metode tetap teks bebas. */
+export const METHOD_SUGGESTIONS = ['Tunai', 'Transfer', 'QRIS', 'Kartu debit', 'Kartu kredit', 'E-wallet']
+
+export type WalletKind = 'cash' | 'bank' | 'ewallet' | 'savings' | 'other'
+
+export const WALLET_KIND_LABEL: Record<WalletKind, string> = {
+  cash: 'Tunai',
+  bank: 'Rekening bank',
+  ewallet: 'E-wallet',
+  savings: 'Tabungan',
+  other: 'Lainnya',
+}
+
+export interface WalletInput {
+  name: string
+  kind: WalletKind
+  opening_balance: number
+}
+
+export interface Wallet extends WalletInput {
+  id: string
+  archived: boolean
+  created_at: string
+}
+
+export interface WalletTotals {
+  income: number
+  expense: number
 }

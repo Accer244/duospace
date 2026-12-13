@@ -1,7 +1,8 @@
 import { useId, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
+import { Select } from '@/components/ui/Field'
 import { Input } from '@/components/ui/Input'
-import { CATEGORY_SUGGESTIONS, KIND_LABEL, type Transaction, type TransactionInput, type TransactionKind } from '@/types/money'
+import { CATEGORY_SUGGESTIONS, KIND_LABEL, METHOD_SUGGESTIONS, type Wallet, type Transaction, type TransactionInput, type TransactionKind } from '@/types/money'
 import { authErrorMessage } from '@/utils/authErrors'
 import { formatRupiah } from '@/utils/format'
 
@@ -9,15 +10,20 @@ interface Props {
   transaction: Transaction | null
   /** Tanggal hari ini (Jakarta), nilai awal untuk transaksi baru. */
   today: string
+  /** Dompet yang bisa dipilih (aktif + dompet transaksi ini). */
+  wallets: Wallet[]
   onSubmit: (input: TransactionInput) => Promise<void>
 }
 
-export function TransactionForm({ transaction, today, onSubmit }: Props) {
+export function TransactionForm({ transaction, today, wallets, onSubmit }: Props) {
   const listId = useId()
+  const methodListId = useId()
   const [kind, setKind] = useState<TransactionKind>(transaction?.kind ?? 'expense')
   const [amount, setAmount] = useState(transaction?.amount.toString() ?? '')
   const [date, setDate] = useState(transaction?.occurred_on ?? today)
   const [category, setCategory] = useState(transaction?.category ?? '')
+  const [walletId, setWalletId] = useState(transaction?.wallet_id ?? '')
+  const [method, setMethod] = useState(transaction?.method ?? '')
   const [note, setNote] = useState(transaction?.note ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -31,7 +37,7 @@ export function TransactionForm({ transaction, today, onSubmit }: Props) {
     setBusy(true)
     setError(null)
     try {
-      await onSubmit({ kind, amount: value, category: category.trim(), note: note.trim(), occurred_on: date })
+      await onSubmit({ kind, amount: value, category: category.trim(), note: note.trim(), occurred_on: date, wallet_id: walletId || null, method: method.trim() })
     } catch (err) {
       setError(authErrorMessage(err))
     }
@@ -67,6 +73,20 @@ export function TransactionForm({ transaction, today, onSubmit }: Props) {
       />
       <datalist id={listId}>
         {CATEGORY_SUGGESTIONS[kind].map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
+      <Select label="Dompet (opsional)" value={walletId} onChange={(e) => setWalletId(e.target.value)}>
+        <option value="">Tanpa dompet</option>
+        {wallets.map((w) => (
+          <option key={w.id} value={w.id}>
+            {w.name}
+          </option>
+        ))}
+      </Select>
+      <Input label="Metode pembayaran (opsional)" maxLength={30} list={methodListId} autoComplete="off" value={method} onChange={(e) => setMethod(e.target.value)} />
+      <datalist id={methodListId}>
+        {METHOD_SUGGESTIONS.map((c) => (
           <option key={c} value={c} />
         ))}
       </datalist>

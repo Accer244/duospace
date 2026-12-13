@@ -1,6 +1,8 @@
-import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Wallet } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Wallet as WalletIcon } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { WalletForm } from '@/components/money/WalletForm'
+import { WalletsSection } from '@/components/money/WalletsSection'
 import { TransactionForm } from '@/components/money/TransactionForm'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -14,13 +16,21 @@ import { useAuth } from '@/hooks/useAuth'
 import { useLive } from '@/hooks/useLive'
 import { useNow } from '@/hooks/useNow'
 import { useToast } from '@/hooks/useToast'
-import { deleteTransaction, listTransactions, saveTransaction } from '@/services/moneyService'
+import {
+  deleteTransaction,
+  listTransactions,
+  listWallets,
+  saveTransaction,
+  saveWallet,
+  setWalletArchived,
+  walletTotals,
+} from '@/services/moneyService'
 import type { Membership } from '@/types/auth'
-import { KIND_LABEL, type Transaction, type TransactionInput, type TransactionKind } from '@/types/money'
+import { KIND_LABEL, type Transaction, type TransactionInput, type TransactionKind, type Wallet, type WalletInput } from '@/types/money'
 import { authErrorMessage } from '@/utils/authErrors'
 import { formatRupiah } from '@/utils/format'
 import { addMonths, dateKey, formatDateKey } from '@/utils/jakarta'
-import { monthOf, summarize } from '@/utils/money'
+import { breakdown, monthOf, summarize } from '@/utils/money'
 
 type Filter = 'all' | TransactionKind
 
@@ -53,6 +63,11 @@ function Money({ membership }: { membership: Membership }) {
 
   const fetcher = useCallback(() => listTransactions(workspaceId, month), [workspaceId, month])
   const { data, error, reload } = useLive(fetcher, 'transactions')
+  const walletFetcher = useCallback(() => listWallets(workspaceId), [workspaceId])
+  const { data: wallets, reload: reloadWallets } = useLive(walletFetcher, 'wallets')
+  const { data: totals, reload: reloadTotals } = useLive(walletTotals, 'transactions')
+  const [walletEdit, setWalletEdit] = useState<Wallet | 'new' | null>(null)
+  const bd = useMemo(() => (data ? breakdown(data) : null), [data])
   const summary = useMemo(() => (data ? summarize(data) : null), [data])
 
   const creating = params.has('new')
@@ -61,7 +76,8 @@ function Money({ membership }: { membership: Membership }) {
     if (creating) setParams({}, { replace: true })
   }
 
-  const nameOf = (id: string | null) => (id === me.id ? `${me.display_name} (kamu)` : id && id === partner?.id ? partner.display_name : 'Akun lama')
+  const nameOf = (id: string | null) =>
+    id === me.id ? `${me.display_name} (kamu)` : id && id === partner?.id ? partner.display_name : 'Akun lama'
 
   const submit = async (input: TransactionInput) => {
     // Error ditampilkan di dalam formulir (toast tertutup modal).
@@ -70,7 +86,7 @@ function Money({ membership }: { membership: Membership }) {
     // Pindah ke bulan transaksi agar hasilnya langsung terlihat.
     setMonth(monthOf(input.occurred_on))
     close()
-    await reload()
+    await Promise.all([reload(), reloadTotals()])
   }
 
   const remove = async () => {
@@ -79,13 +95,29 @@ function Money({ membership }: { membership: Membership }) {
     try {
       await deleteTransaction(removing.id)
       toast({ tone: 'success', title: 'Transaksi dihapus' })
-      await reload()
+      await Promise.all([reload(), reloadTotals()])
     } catch (e) {
       toast({ tone: 'error', title: 'Gagal menghapus', description: authErrorMessage(e) })
     }
     setBusy(false)
     setRemoving(null)
   }
+
+  const submitWallet = async (input: WalletInput) => {
+    await saveWallet(workspaceId, input, walletEdit && walletEdit !== 'new' ? walletEdit.id : undefined)
+    toast({ tone: 'success', title: walletEdit === 'new' ? 'Dompet ditambahkan' : 'Dompet diperbarui' })
+    setWalletEdit(null)
+    await reloadWallets()
+  }
+  const archiveWallet = async (w: Wallet, archived: boolean) => {
+    await setWalletArchived(w.id, archived)
+    toast({ tone: 'success', title: archived ? 'Dompet diarsipkan' : 'Dompet diaktifkan kembali' })
+    setWalletEdit(null)
+    await reloadWallets()
+  }
+  const formWallets = (wallets ?? []).filter((w) => !w.archived || w.id === editing?.wallet_id)
+
+  const walletName = (id: string | null) => (id ? ((wallets ?? []).find((w) => w.id === id)?.name ?? '') : '')
 
   const shown = (data ?? []).filter((t) => filter === 'all' || t.kind === filter)
   const days = shown.reduce<[string, Transaction[]][]>((acc, t) => {
@@ -96,11 +128,13 @@ function Money({ membership }: { membership: Membership }) {
   }, [])
 
   const peopleRows = summary
-    ? [me.id, ...(partner ? [partner.id] : []), ...[...summary.people.keys()].filter((k) => k !== me.id && k !== partner?.id)].map((id) => ({
-        id,
-        name: nameOf(id || null),
-        totals: summary.people.get(id) ?? { income: 0, expense: 0 },
-      }))
+    ? [me.id, ...(partner ? [partner.id] : []), ...[...summary.people.keys()].filter((k) => k !== me.id && k !== partner?.id)].map(
+        (id) => ({
+          id,
+          name: nameOf(id || null),
+          totals: summary.people.get(id) ?? { income: 0, expense: 0 },
+        }),
+      )
     : []
   const maxPerson = Math.max(0, ...peopleRows.map((p) => p.totals.expense))
   const maxCategory = summary?.categories[0]?.total ?? 0
@@ -143,6 +177,21 @@ function Money({ membership }: { membership: Membership }) {
         </Card>
       )}
 
+      {wallets && (
+        <div className="mb-6">
+          <WalletsSection
+            wallets={wallets}
+            totals={totals ?? new Map()}
+            month={bd?.wallets ?? new Map()}
+            onAdd={() => setWalletEdit('new')}
+            onEdit={setWalletEdit}
+            onRestore={(w) =>
+              void archiveWallet(w, false).catch((e) => toast({ tone: 'error', title: 'Gagal', description: authErrorMessage(e) }))
+            }
+          />
+        </div>
+      )}
+
       {!data || !summary ? (
         !error && (
           <div aria-busy="true" aria-label="Memuat transaksi" className="space-y-3">
@@ -152,7 +201,7 @@ function Money({ membership }: { membership: Membership }) {
         )
       ) : data.length === 0 ? (
         <EmptyState
-          icon={Wallet}
+          icon={WalletIcon}
           title="Belum ada transaksi bulan ini"
           description="Catat pemasukan atau pengeluaran pertama untuk melihat ringkasan, rekap masing-masing, dan grafik kategori."
         >
@@ -205,7 +254,8 @@ function Money({ membership }: { membership: Membership }) {
                       <p className="flex justify-between gap-3">
                         <span className="min-w-0 font-semibold break-words">{c.name}</span>
                         <span className="shrink-0">
-                          {formatRupiah(c.total)} <span className="text-sm text-ink-soft">({Math.round((c.total / summary.expense) * 100)}%)</span>
+                          {formatRupiah(c.total)}{' '}
+                          <span className="text-sm text-ink-soft">({Math.round((c.total / summary.expense) * 100)}%)</span>
                         </span>
                       </p>
                       <Bar percent={share(c.total, maxCategory)} tone="lilac" />
@@ -216,6 +266,50 @@ function Money({ membership }: { membership: Membership }) {
             </Card>
           </div>
 
+          {bd && (
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Card>
+                <h2>Metode pembayaran</h2>
+                <ul className="mt-4 space-y-4">
+                  {bd.methods.map((m) => (
+                    <li key={m.name} className="space-y-1.5">
+                      <p className="font-semibold break-words">{m.name}</p>
+                      <Bar
+                        percent={share(m.expense + m.income, bd.methods[0] ? bd.methods[0].expense + bd.methods[0].income : 0)}
+                        tone="sky"
+                      />
+                      <p className="flex flex-wrap justify-between gap-x-4 text-sm text-ink-soft">
+                        <span>Keluar {formatRupiah(m.expense)}</span>
+                        <span>Masuk {formatRupiah(m.income)}</span>
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+              <Card>
+                <h2>Sumber pemasukan</h2>
+                {bd.sources.length === 0 ? (
+                  <p className="mt-3 text-ink-soft">Belum ada pemasukan bulan ini.</p>
+                ) : (
+                  <ul className="mt-4 space-y-4">
+                    {bd.sources.map((s) => (
+                      <li key={s.name} className="space-y-1.5">
+                        <p className="flex justify-between gap-3">
+                          <span className="min-w-0 font-semibold break-words">{s.name}</span>
+                          <span className="shrink-0">
+                            {formatRupiah(s.total)}{' '}
+                            <span className="text-sm text-ink-soft">({Math.round((s.total / summary.income) * 100)}%)</span>
+                          </span>
+                        </p>
+                        <Bar percent={share(s.total, bd.sources[0]?.total ?? 0)} tone="sky" />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            </div>
+          )}
+
           <section aria-label="Daftar transaksi">
             <div className="mb-3 flex flex-wrap gap-2">
               {(['all', 'expense', 'income'] as const).map((f) => (
@@ -225,7 +319,9 @@ function Money({ membership }: { membership: Membership }) {
               ))}
             </div>
             {days.length === 0 ? (
-              <p className="text-ink-soft">Tidak ada {filter === 'all' ? '' : KIND_LABEL[filter as TransactionKind].toLowerCase() + ' '}pada bulan ini.</p>
+              <p className="text-ink-soft">
+                Tidak ada {filter === 'all' ? '' : KIND_LABEL[filter as TransactionKind].toLowerCase() + ' '}pada bulan ini.
+              </p>
             ) : (
               <div className="space-y-5">
                 {days.map(([day, rows]) => (
@@ -242,8 +338,12 @@ function Money({ membership }: { membership: Membership }) {
                             <ArrowUpRight className="size-5 shrink-0 text-bad" aria-label="Pengeluaran" />
                           )}
                           <div className="min-w-0 flex-1">
-                            <p className="font-semibold break-words">{t.category.trim() || (t.kind === 'income' ? 'Pemasukan' : 'Pengeluaran')}</p>
-                            <p className="text-sm break-words text-ink-soft">{[t.note, nameOf(t.created_by)].filter(Boolean).join(' · ')}</p>
+                            <p className="font-semibold break-words">
+                              {t.category.trim() || (t.kind === 'income' ? 'Pemasukan' : 'Pengeluaran')}
+                            </p>
+                            <p className="text-sm break-words text-ink-soft">
+                              {[t.note, walletName(t.wallet_id), t.method, nameOf(t.created_by)].filter(Boolean).join(' · ')}
+                            </p>
                           </div>
                           <p className={`shrink-0 font-bold ${t.kind === 'income' ? 'text-ok' : 'text-bad'}`}>
                             {t.kind === 'income' ? '+' : '−'}
@@ -266,13 +366,26 @@ function Money({ membership }: { membership: Membership }) {
         </div>
       )}
 
+      <Modal open={creating || editing !== null} onClose={close} title={editing ? 'Ubah transaksi' : 'Catat transaksi'} variant="sheet">
+        {(creating || editing) && (
+          <TransactionForm key={editing?.id ?? 'new'} transaction={editing} today={today} wallets={formWallets} onSubmit={submit} />
+        )}
+      </Modal>
+
       <Modal
-        open={creating || editing !== null}
-        onClose={close}
-        title={editing ? 'Ubah transaksi' : 'Catat transaksi'}
+        open={walletEdit !== null}
+        onClose={() => setWalletEdit(null)}
+        title={walletEdit === 'new' ? 'Tambah dompet' : 'Ubah dompet'}
         variant="sheet"
       >
-        {(creating || editing) && <TransactionForm key={editing?.id ?? 'new'} transaction={editing} today={today} onSubmit={submit} />}
+        {walletEdit && (
+          <WalletForm
+            key={walletEdit === 'new' ? 'new' : walletEdit.id}
+            wallet={walletEdit === 'new' ? null : walletEdit}
+            onSubmit={submitWallet}
+            onArchive={walletEdit === 'new' ? undefined : () => archiveWallet(walletEdit, true)}
+          />
+        )}
       </Modal>
 
       <ConfirmDialog

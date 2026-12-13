@@ -1,0 +1,93 @@
+import { Pencil, Plus } from 'lucide-react'
+import { useState } from 'react'
+import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
+import { IconButton } from '@/components/ui/IconButton'
+import { WALLET_KIND_LABEL, type Wallet, type WalletTotals } from '@/types/money'
+import { formatRupiah } from '@/utils/format'
+import { balanceOf } from '@/utils/money'
+
+interface Props {
+  wallets: Wallet[]
+  totals: Map<string, WalletTotals>
+  /** Masuk/keluar bulan yang ditampilkan per dompet. */
+  month: Map<string, WalletTotals>
+  onAdd: () => void
+  onEdit: (w: Wallet) => void
+  onRestore: (w: Wallet) => void
+}
+
+export function WalletsSection({ wallets, totals, month, onAdd, onEdit, onRestore }: Props) {
+  const [showArchived, setShowArchived] = useState(false)
+  const active = wallets.filter((w) => !w.archived)
+  const archived = wallets.filter((w) => w.archived)
+  const total = active.reduce((sum, w) => sum + balanceOf(w, totals), 0)
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2>Dompet</h2>
+          {active.length > 0 && (
+            <p className="mt-1 text-sm text-ink-soft">
+              Total saldo <span className="font-bold text-ink">{formatRupiah(total)}</span>
+            </p>
+          )}
+        </div>
+        <Button variant="secondary" onClick={onAdd}>
+          <Plus className="size-4.5" aria-hidden="true" /> Tambah dompet
+        </Button>
+      </div>
+
+      {active.length === 0 ? (
+        <p className="mt-4 text-ink-soft">Belum ada dompet. Tambahkan rekening, tunai, atau e-wallet untuk melacak saldo masing-masing.</p>
+      ) : (
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {active.map((w) => {
+            const m = month.get(w.id) ?? { income: 0, expense: 0 }
+            const balance = balanceOf(w, totals)
+            return (
+              <li key={w.id} className="rounded-2xl border border-line bg-surface-2 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold break-words">{w.name}</p>
+                    <p className="text-xs text-ink-soft">{WALLET_KIND_LABEL[w.kind]}</p>
+                  </div>
+                  <IconButton label={`Ubah dompet ${w.name}`} onClick={() => onEdit(w)}>
+                    <Pencil className="size-4.5" aria-hidden="true" />
+                  </IconButton>
+                </div>
+                <p className={`mt-2 text-xl font-bold break-all ${balance < 0 ? 'text-bad' : ''}`}>{formatRupiah(balance)}</p>
+                <p className="mt-1 text-xs text-ink-soft">
+                  Bulan ini: <span className="text-ok">+{formatRupiah(m.income)}</span> · <span className="text-bad">−{formatRupiah(m.expense)}</span>
+                </p>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {archived.length > 0 && (
+        <div className="mt-4">
+          <Button variant="quiet" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)}>
+            {showArchived ? 'Sembunyikan' : 'Tampilkan'} dompet diarsipkan ({archived.length})
+          </Button>
+          {showArchived && (
+            <ul className="mt-2 space-y-2">
+              {archived.map((w) => (
+                <li key={w.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line p-3 text-ink-soft">
+                  <span className="min-w-0 break-words">
+                    {w.name} · {formatRupiah(balanceOf(w, totals))}
+                  </span>
+                  <Button variant="secondary" onClick={() => onRestore(w)}>
+                    Aktifkan
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </Card>
+  )
+}

@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #35 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #36 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -216,6 +216,12 @@ Tahap 3 — Authentication & dua pengguna.
 - Diskusi 12 Des 2026: user minta saran update lagi. Saran baru (selain cadangan/ekspor, transaksi berulang+anggaran, audit aksesibilitas, lampiran obrolan, push): pencarian global, hitung mundur tanggal penting, daftar belanja/checklist bersama, kunci aplikasi (PIN), pengelolaan akun (keluar dari ruang/hapus akun), pengingat lewat Telegram. Menunggu pilihan user.
 
 - Diskusi 12 Des 2026: user lapor jam di Beranda tidak ikut berjalan tanpa refresh. Penyebab: `useNow` memakai interval 30 dtk sejak mount (menit telat sampai 30 dtk) dan timer ditahan browser saat tab/PWA di latar belakang. Perbaikan `src/hooks/useNow.ts`: tanpa argumen, update tepat saat pergantian menit (setTimeout ke batas menit); `useNow(ms)` tetap interval (obrolan 5 dtk); selalu segarkan seketika saat `visibilitychange`/`focus`/`pageshow`. Berlaku juga untuk Tugas, Kalender, Uang, Target, pengingat (pergantian hari lebih tepat). Uji jam simulasi Playwright: berganti tepat di menit baru tanpa refresh. BELUM: uji di HP asli (buka lagi dari latar belakang).
+
+- Diskusi 12 Des 2026: user minta Keuangan punya beberapa dompet/penyimpanan + rundown metode pembayaran dan pemasukan. Dibuat (Tahap "Money v2"):
+  - SQL `supabase/010_wallets.sql` (WAJIB dijalankan sekali): tabel `wallets` (nama, jenis cash/bank/ewallet/savings/other, saldo awal, `archived`; tanpa hapus, hanya arsip), kolom baru `transactions.wallet_id` (nullable, on delete set null) dan `transactions.method` (teks, maks 30), trigger `check_wallet_workspace`, fungsi `wallet_totals()` (total masuk/keluar per dompet sepanjang waktu, mengikuti RLS), realtime `wallets`. Transaksi lama tetap utuh ("tanpa dompet", metode kosong).
+  - Aplikasi: `WalletsSection.tsx` (kartu dompet: saldo = saldo awal + masuk - keluar, masuk/keluar bulan ini, total saldo, tambah/ubah/arsip/aktifkan kembali), `WalletForm.tsx`, `TransactionForm.tsx` (+ pilih Dompet, + Metode pembayaran dengan saran Tunai/Transfer/QRIS/Kartu debit/Kartu kredit/E-wallet), `MoneyPage.tsx` (kartu "Metode pembayaran" keluar/masuk per metode, kartu "Sumber pemasukan" per kategori pemasukan, baris transaksi memuat dompet & metode), `moneyService.ts`, `utils/money.ts` (`breakdown`, `balanceOf`), `types/money.ts`.
+  - Keputusan: dompet bersama (seperti semua transaksi); saldo awal tidak negatif (saldo bisa negatif bila pengeluaran melebihi); TIDAK ada transfer antar dompet, tanpa kartu kredit/utang khusus, ringkasan metode hanya bulan yang dipilih.
+  - Uji sandbox: typecheck, lint, build lulus; RLS 96/96 (PGlite, termasuk dompet); browser (Supabase tiruan berstatus) 360 & 1280 px: tambah dompet, catat transaksi dengan dompet+metode, saldo/rincian benar, arsip/aktifkan, tanpa overflow, 0 page error. BELUM: Supabase asli (010 belum dijalankan user), realtime dompet antar perangkat, HP asli.
 
 ## J. Instruksi Melanjutkan Project
 1. Baca PROMPT UTAMA DUOSPACE + POINT.md ini.

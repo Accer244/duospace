@@ -83,6 +83,25 @@ check('orang ketiga tidak bisa menghapus pesan bot', !(await as(X, `delete from 
 check('pesan manusia pasangan tidak bisa dihapus', !(await as(B, `delete from messages where not is_bot returning id`)).rows.length)
 check('anggota bisa menghapus pesan bot', (await as(B, `delete from messages where is_bot returning id`)).rows.length === 1)
 
+// --- Dompet & metode pembayaran (010) ---
+const w1 = (await as(A, `insert into wallets (workspace_id,name,kind,opening_balance) values ('${ws}','BCA','bank',100000) returning id`)).rows[0]?.id
+check('anggota membuat dompet', !!w1)
+check('pasangan melihat dompet', (await as(B, 'select * from wallets')).rows.length === 1)
+check('orang luar tidak melihat dompet', (await as(X, 'select * from wallets')).rows.length === 0)
+check('orang luar tidak membuat dompet', (await as(X, `insert into wallets (workspace_id,name) values ('${ws}','x')`)).error)
+check('saldo awal negatif ditolak', (await as(A, `insert into wallets (workspace_id,name,opening_balance) values ('${ws}','y',-1)`)).error)
+check('dompet tidak bisa dihapus', !(await as(A, 'delete from wallets returning id')).rows.length)
+check('transaksi dengan dompet+metode', !(await as(A, `insert into transactions (workspace_id,kind,amount,occurred_on,wallet_id,method) values ('${ws}','income',500000,current_date,'${w1}','Transfer')`)).error)
+await as(A, `insert into transactions (workspace_id,kind,amount,occurred_on,wallet_id,method) values ('${ws}','expense',120000,current_date,'${w1}','QRIS')`)
+const tot = (await as(B, 'select * from wallet_totals()')).rows[0]
+check('wallet_totals benar', tot && Number(tot.income) === 500000 && Number(tot.expense) === 120000)
+check('wallet_totals kosong untuk orang luar', (await as(X, 'select * from wallet_totals()')).rows.length === 0)
+check('anon tidak bisa wallet_totals', (await as('', 'select * from wallet_totals()', 'anon')).error)
+check('dompet palsu ditolak', (await as(A, `insert into transactions (workspace_id,kind,amount,occurred_on,wallet_id) values ('${ws}','expense',1,current_date,'00000000-0000-0000-0000-0000000000ff')`)).error)
+check('metode terlalu panjang ditolak', (await as(A, `insert into transactions (workspace_id,kind,amount,occurred_on,method) values ('${ws}','expense',1,current_date,'${'m'.repeat(31)}')`)).error)
+check('arsipkan dompet', !(await as(B, `update wallets set archived=true where id='${w1}' returning id`)).error)
+check('kolom workspace dompet tidak bisa diubah', (await as(A, `update wallets set workspace_id=gen_random_uuid() where id='${w1}'`)).error)
+
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)

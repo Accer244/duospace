@@ -1,4 +1,4 @@
-import type { Transaction } from '@/types/money'
+import type { Transaction, Wallet, WalletTotals } from '@/types/money'
 
 export interface PersonTotals {
   income: number
@@ -49,3 +49,44 @@ export function summarize(transactions: Transaction[]): MoneySummary {
 
 /** Tanggal 1 pada bulan dari tanggal "YYYY-MM-DD". */
 export const monthOf = (key: string) => `${key.slice(0, 7)}-01`
+
+export const NO_METHOD = 'Tanpa metode'
+
+export interface Breakdown {
+  /** Per metode pembayaran, terbesar dulu (berdasarkan total masuk + keluar). */
+  methods: { name: string; income: number; expense: number }[]
+  /** Pemasukan per sumber (kategori), terbesar dulu. */
+  sources: { name: string; total: number }[]
+  /** Masuk/keluar bulan ini per dompet; kunci "" = tanpa dompet. */
+  wallets: Map<string, PersonTotals>
+}
+
+export function breakdown(transactions: Transaction[]): Breakdown {
+  const methods = new Map<string, PersonTotals>()
+  const sources = new Map<string, number>()
+  const wallets = new Map<string, PersonTotals>()
+  for (const t of transactions) {
+    const add = (map: Map<string, PersonTotals>, key: string) => {
+      const row = map.get(key) ?? { income: 0, expense: 0 }
+      row[t.kind] += t.amount
+      map.set(key, row)
+    }
+    add(methods, t.method.trim() || NO_METHOD)
+    add(wallets, t.wallet_id ?? '')
+    if (t.kind === 'income') {
+      const name = t.category.trim() || UNCATEGORIZED
+      sources.set(name, (sources.get(name) ?? 0) + t.amount)
+    }
+  }
+  return {
+    methods: [...methods].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.income + b.expense - (a.income + a.expense)),
+    sources: [...sources].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total),
+    wallets,
+  }
+}
+
+/** Saldo = saldo awal + total masuk - total keluar (sepanjang waktu). */
+export function balanceOf(wallet: Wallet, totals: Map<string, WalletTotals>): number {
+  const t = totals.get(wallet.id)
+  return wallet.opening_balance + (t?.income ?? 0) - (t?.expense ?? 0)
+}
