@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #37 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #38 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -263,4 +263,11 @@ Tahap 3 — Authentication & dua pengguna.
   - BUG LAMA diperbaiki: `Button` bawaan punya `px-5`; `cn()` hanya clsx (tanpa tailwind-merge) sehingga `px-0` TIDAK menang dan ikon kirim terjepit jadi 4px. Pakai `px-0!` (sintaks important Tailwind v4) bila perlu menimpa padding `Button`.
   - Uji (sandbox, Supabase tiruan): typecheck/lint lulus; tata letak di 360/768/1280/1920 px: halaman tidak ikut scroll, kotak ketik terlihat & tidak tertutup nav, area pesan ≥45-55% tinggi layar, kartu ≥800px di laptop, terbuka di pesan terbaru, 0 page error; interaksi: auto-grow, nav bersembunyi saat mengetik, Tanya bot, tombol Pesan terbaru, pengelompokan; regresi: Target 39/39, Keuangan 37/37, RLS 79/79, bot 32/32. BELUM diuji di HP/laptop asli (terutama keyboard HP: Android Chrome mendukung `resizes-content`; iOS Safari mungkin tetap menimpa).
   - Perlu dari user: salin file, `git add .` (JANGAN ikut `.zip`), `git commit -m`, `git push`, tunggu Actions hijau, uji di HP.
+
+- Diskusi 13 Des 2026: user minta (a) halaman cerita perjalanan sebelum login, (b) transisi halaman dari navbar lebih halus. Dibuat:
+  - HALAMAN CERITA: rute publik `/` (`src/pages/StoryPage.tsx`, lazy). Tamu melihat cerita; anggota yang sudah login langsung dialihkan ke `/dashboard` (rute index lama `/ -> /dashboard` dihapus). Isi: animasi dua lingkaran menyatu, judul, intro, penghitung "sudah bersama N tahun/bulan/hari" (tanggal Jakarta, `useNow`), timeline bab zig-zag di laptop / satu kolom di HP, muncul saat digulir (`useReveal.ts`, IntersectionObserver, hormati reduced-motion), tombol Masuk (header + penutup). Login punya tautan "Cerita kami" kembali ke `/` (`AuthLayout.tsx`).
+  - ISI CERITA ada di `src/data/story.ts` (`title`, `intro`, `since` YYYY-MM-DD, `chapters[{date,title,text,image?}]`, `closing`). Foto opsional di `public/story/` (tulis `image: 'nama.jpg'`). BELUM DIISI user (file bawaan kosong -> halaman menampilkan pesan "Cerita belum ditulis"). Halaman ini PUBLIK (repo & situs publik): jangan tulis hal rahasia. Alasan tidak di database: tamu belum login, dan agar tanpa data dummy.
+  - TRANSISI: `.page-enter` di `index.css` (fade + naik 10px, 320ms) dipasang pada pembungkus `<Outlet/>` di `AppLayout.tsx` dengan `key={pathname}` (diputar ulang tiap pindah rute; untuk /chat pembungkus `flex min-h-0 flex-1 flex-col`); `<ScrollRestoration/>` agar halaman baru mulai dari atas; Sidebar: transisi warna + efek tekan; BottomNav: garis indikator tab aktif yang menggeser skala + efek tekan. Tanpa library, tanpa View Transitions API (tidak merata di semua browser).
+  - Uji sandbox (Supabase tiruan + data cerita uji sementara, TIDAK dikirim): typecheck, lint, build lulus; browser 360 & 1280 px terang/gelap: 3 bab, penghitung, tanpa overflow, 0 page error, klik Masuk -> /login, anggota `/` -> `/dashboard`, animasi `page-in` berjalan & pembungkus diganti saat pindah rute, indikator tab aktif, /chat tanpa overflow. BELUM: HP asli, isi cerita asli user.
+  - Perlu dari user: isi `src/data/story.ts`, `git add .`, `git commit`, `git push`, tunggu Actions hijau.
 

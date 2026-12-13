@@ -6,7 +6,7 @@ import { cn } from '@/utils/cn'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'flex min-h-11 items-center gap-3 rounded-2xl px-3.5 text-[15px] transition-colors',
+    'flex min-h-11 items-center gap-3 rounded-2xl px-3.5 text-[15px] transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.98]',
     isActive ? 'bg-sky/15 font-semibold text-sky-deep' : 'text-ink-soft hover:bg-surface-2 hover:text-ink',
   )
 

@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { createBrowserRouter } from 'react-router-dom'
 import { Spinner } from '@/components/ui/Spinner'
 import { GuestOnly, RequireMember, RequireNoWorkspace } from '@/components/auth/Guards'
 import { AppLayout } from '@/layouts/AppLayout'
@@ -24,6 +24,13 @@ const loading = (
 
 export const router = createBrowserRouter(
   [
+    // Halaman depan: cerita kami untuk tamu; anggota yang sudah masuk dialihkan ke /dashboard.
+    {
+      path: '/',
+      lazy: page(() => import('@/pages/StoryPage'), 'StoryPage'),
+      errorElement: <RouteErrorPage />,
+      hydrateFallbackElement: loading,
+    },
     {
       element: <AuthLayout />,
       errorElement: <RouteErrorPage />,
@@ -45,7 +52,6 @@ export const router = createBrowserRouter(
       errorElement: <RouteErrorPage />,
       hydrateFallbackElement: loading,
       children: [{ element: <AppLayout />, children: [
-        { index: true, element: <Navigate to="/dashboard" replace /> },
         { path: 'dashboard', lazy: page(() => import('@/pages/DashboardPage'), 'DashboardPage') },
         { path: 'tasks', lazy: page(() => import('@/pages/TasksPage'), 'TasksPage') },
         { path: 'calendar', lazy: page(() => import('@/pages/CalendarPage'), 'CalendarPage') },

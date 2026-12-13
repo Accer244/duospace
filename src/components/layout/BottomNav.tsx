@@ -11,8 +11,9 @@ const more = [...NAV_ITEMS.filter((n) => !MOBILE_PRIMARY.includes(n.to)), SETTIN
 
 const tabClass = (active: boolean) =>
   cn(
-    'flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors',
-    active ? 'text-sky-deep' : 'text-ink-soft',
+    'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-[color,transform] duration-200 ease-out active:scale-95',
+    'after:absolute after:top-0 after:h-0.5 after:w-8 after:origin-center after:rounded-full after:bg-sky-deep after:transition-transform after:duration-300 after:ease-out',
+    active ? 'text-sky-deep after:scale-x-100' : 'text-ink-soft after:scale-x-0',
   )
 
 export function BottomNav({ unread = 0 }: { unread?: number }) {
@@ -61,7 +62,7 @@ export function BottomNav({ unread = 0 }: { unread?: number }) {
                 onClick={() => setOpen(false)}
                 className={({ isActive }) =>
                   cn(
-                    'flex min-h-14 items-center gap-3 rounded-2xl border px-4 font-medium',
+                    'flex min-h-14 items-center gap-3 rounded-2xl border px-4 font-medium transition-colors active:scale-[0.98]',
                     isActive ? 'border-sky/40 bg-sky/15 text-sky-deep' : 'border-line hover:bg-surface-2',
                   )
                 }

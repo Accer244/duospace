@@ -1,4 +1,4 @@
-import { Outlet, useLocation } from 'react-router-dom'
+import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import { ReminderWatcher } from '@/components/calendar/ReminderWatcher'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { Header } from '@/components/layout/Header'
@@ -9,7 +9,8 @@ import { cn } from '@/utils/cn'
 export function AppLayout() {
   // Obrolan memakai tinggi layar penuh (seperti aplikasi chat); halaman lain mengalir biasa.
   const unread = useUnreadChat()
-  const chat = useLocation().pathname === '/chat'
+  const { pathname } = useLocation()
+  const chat = pathname === '/chat'
   return (
     <div className={cn('group/app', chat ? 'flex h-dvh overflow-hidden' : 'min-h-dvh lg:flex')}>
       <a
@@ -31,11 +32,15 @@ export function AppLayout() {
               : 'max-w-5xl px-4 pt-8 pb-28 sm:px-6 lg:px-10 lg:pb-12',
           )}
         >
-          <Outlet />
+          {/* key = rute, sehingga animasi masuk diputar ulang tiap pindah halaman. */}
+          <div key={pathname} className={cn('page-enter', chat && 'flex min-h-0 flex-1 flex-col')}>
+            <Outlet />
+          </div>
         </main>
       </div>
       <BottomNav unread={unread} />
       <ReminderWatcher />
+      <ScrollRestoration />
     </div>
   )
 }

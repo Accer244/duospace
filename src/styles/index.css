@@ -91,6 +91,52 @@ dialog[open] {
   }
 }
 
+/* Transisi antarhalaman: halaman baru muncul pelan dari bawah. */
+.page-enter {
+  animation: page-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Halaman cerita (sebelum login). */
+.story-merge-a {
+  animation: merge-a 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.story-merge-b {
+  animation: merge-b 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes merge-a {
+  from {
+    transform: translate(-190%, -50%) scale(0.7);
+    opacity: 0;
+  }
+  to {
+    transform: translate(-80%, -50%);
+  }
+}
+@keyframes merge-b {
+  from {
+    transform: translate(90%, -50%) scale(0.7);
+    opacity: 0;
+  }
+  to {
+    transform: translate(-20%, -50%);
+  }
+}
+.story-rise {
+  animation: rise 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
