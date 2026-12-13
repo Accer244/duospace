@@ -33,6 +33,7 @@ Jangan pernah mengisi service_role / secret key. Aplikasi akan menolak key terse
 | `npm run typecheck` | Pemeriksaan TypeScript |
 | `npm run lint` | ESLint |
 | `npm run build` | Build production ke `dist/` (base `/duospace/`) + `404.html` untuk routing SPA |
+| `npm run test:backup` | Uji cadangan dan ekspor CSV (paginasi, foto, gagal/batal, CSV aman rumus) |
 | `npm run test:upcoming` | Uji hitungan kedekatan agenda/tenggat dan waktu pengingat (zona Asia/Jakarta) |
 | `npm run preview` | Menjalankan hasil build di http://localhost:4173/duospace/ |
 
@@ -89,4 +90,11 @@ Buka alamat Pages di HP. Android (Chrome): menu titik tiga > "Instal aplikasi" /
 - **Beranda:** kartu "Pengingat" di bagian atas muncul saat waktu pengingat tiba (10/30/60 menit atau 1 hari sebelum, atau saat mulai) dan bertahan sampai 5 menit setelah agenda mulai. Kartu "Agenda mendatang" memuat agenda 8 hari ke depan yang belum selesai dengan lencana: Sedang berlangsung, Mulai N menit lagi, Hari ini HH.MM, Besok HH.MM, N hari lagi. Kartu Tugas menampilkan tenggat yang terlambat/hari ini/besok/2 hari lagi.
 - **Notifikasi singkat** (toast, 20 detik) muncul sekali per pengingat selama aplikasi terbuka. Tidak ada push saat aplikasi tertutup (butuh server).
 - **Kalender:** hari ini berlingkar, tiap agenda mendatang punya lencana kedekatan, tampilan mingguan menampilkan agenda ketujuh hari sekaligus.
+
+## Cadangan dan ekspor data
+- **Pengaturan > Cadangan data > Unduh cadangan** membuat satu file `duospace-cadangan-TAHUN-BULAN-TANGGAL.json` berisi dompet, transaksi, transfer, tugas (beserta riwayat), agenda, catatan, wishlist, target (beserta catatannya), obrolan, pengaturan cerita, bab cerita, dan galeri foto. Kotak "Sertakan foto" mematikan semua gambar (galeri, cerita, wishlist, avatar) supaya file kecil.
+- **Ekspor keuangan (CSV)** membuat `duospace-keuangan-....csv` (transaksi + transfer antar dompet, urut tanggal; pemisah `;`, bisa dibuka di Excel/Google Sheets).
+- Semua proses berjalan di browser lewat akun yang sedang login (aturan RLS tetap berlaku): isinya hanya yang bisa dilihat pengguna itu, jadi catatan, agenda, dan target **pribadi pasangan tidak ikut**. Tiap anggota sebaiknya mengunduh cadangannya sendiri. Log aktivitas dan kode undangan tidak disertakan; thumbnail galeri tidak disimpan (dibuat ulang dari foto penuh).
+- Bila satu jenis data gagal diambil, unduhan dibatalkan dengan pesan jelas (tidak pernah memberi file yang diam-diam kurang). Ada tombol Batal; foto diambil 10 per permintaan.
+- File **tidak dienkripsi** dan memuat obrolan serta keuangan: simpan di tempat aman. Field `format` dan `version` ada di awal file agar fitur pemulihan di masa depan tahu cara membacanya. Belum ada tombol "Pulihkan".
 

@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #38 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #39 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -13,7 +13,7 @@
 - Selesai & diuji user: Tahap 1–10 (progres 100%).
 - Live: https://raynanda244.github.io/duospace/ (deploy otomatis tiap push ke `main`).
 - Uji akhir user (12 Des 2026): semua fitur muncul dan berfungsi baik di HP.
-- Ide pengembangan lanjutan (belum dikerjakan): lencana pesan belum dibaca, notifikasi push, lampiran di obrolan, transaksi berulang/anggaran/ekspor, indikator mengetik, audit kontras warna & navigasi keyboard.
+- Ide pengembangan lanjutan (belum dikerjakan): lencana pesan belum dibaca, notifikasi push, lampiran di obrolan, transaksi berulang/anggaran (cadangan & ekspor CSV SUDAH ADA, lihat 13 Des 2026 cadangan), indikator mengetik, audit kontras warna & navigasi keyboard.
 
 ## C. Pekerjaan Terakhir (Tahap 2 — UI/UX & Design System)
 Tahap 3 — Authentication & dua pengguna.
@@ -290,4 +290,12 @@ Tahap 3 — Authentication & dua pengguna.
   - Kalender: angka hari ini berlingkar + aria-label "(hari ini)", lencana kedekatan di tiap agenda, tampilan mingguan kini menampilkan agenda 7 hari sekaligus (bukan hanya hari terpilih).
   - Uji: `npm run test:upcoming` 38/38 (mutation check: perubahan batas 60 menit/5 menit membuat uji gagal). Browser (Playwright `page.clock`, jam simulasi, Supabase tiruan, 360px) semua lolos: 14:00 WIB label benar (berlangsung/25 menit/hari ini/besok/3 hari), agenda selesai & >8 hari tersembunyi, banner + toast hanya untuk pengingat yang jatuh tempo, tidak ada toast untuk agenda tanpa pengingat atau yang sudah lewat, maju ke 17:00 -> pengingat Makan Malam (60 mnt) muncul sekali dan tidak berulang, 18:06 banner hilang, lewat tengah malam "Besok" jadi "Hari ini" dan tenggat tugas bergeser, kalender bulanan/mingguan, tanpa overflow, 0 page error. Skrip browser TIDAK dikirim (Playwright bukan dependensi project).
   - BELUM: Supabase asli, HP asli (tab di latar belakang lalu dibuka kembali; `useNow` menyegarkan saat fokus). Batasan: pengingat tidak muncul saat aplikasi tertutup (tanpa push).
+
+- Diskusi 13 Des 2026 (cadangan & ekspor): user minta tombol "Unduh cadangan" yang menghasilkan satu file untuk disimpan sendiri. Dibuat (TANPA migrasi SQL, tanpa tabel baru, semua lewat query SELECT biasa di bawah RLS):
+  - `src/services/backupService.ts`: `createBackup(membership, {photos}, onProgress, signal)` mengambil 14 jenis data (wallets, transactions, transfers, tasks, task_history, events, notes, goals, goal_logs, messages, story_settings, wishes, story_chapters, memories) halaman demi halaman (`range`, urut `id`, 500 baris/halaman; tabel berfoto 10 baris/halaman), membuang duplikat bila baris bergeser, mengulang sekali bila gagal, lalu merakit file dari potongan teks menjadi satu `Blob` (tidak membuat string raksasa). Susunan file: `{format:'duospace-backup', version:1, app, exported_at, exported_by, workspace, members, includes_photos, notes, data:{...}, counts}`. Kolom foto (`wishes.image`, `story_chapters.image`, `memories.image`, avatar) hanya diminta bila kotak "Sertakan foto" dicentang; `memories.thumb` tidak disimpan (dibuat ulang dari image). `activities` dan `workspace_invites` tidak diekspor. Gagal satu jenis => `BackupError` berlabel ("Gagal mengambil Obrolan") dan TIDAK ada file. `createFinanceCsv` => CSV transaksi + transfer (pemisah `;`, BOM UTF-8, sel yang diawali `= + - @` diberi apostrof anti CSV-injection). Nama file memakai tanggal Jakarta. `saveFile()` memicu unduhan (blob URL).
+  - `src/utils/csv.ts` (`toCsv`, `csvCell`), `src/components/settings/BackupCard.tsx` (kotak foto, tombol Unduh cadangan & Ekspor keuangan (CSV), progres + Batal, ringkasan hasil + tombol "Simpan file" bila unduhan otomatis diblokir, peringatan tidak terenkripsi), dipasang di `SettingsPage.tsx` setelah PartnerCard. Skrip baru `npm run test:backup` (`tests/backup.mjs`).
+  - Batas yang disadari: isi cadangan = apa yang BISA DILIHAT pengguna itu (RLS), jadi catatan/agenda/target pribadi pasangan tidak ikut -> masing-masing anggota mengunduh sendiri. Belum ada fitur Pulihkan/impor (format sudah berversi). Tidak dienkripsi (peringatan di UI). Foto 400 x <=400 KB bisa ratusan MB -> gunakan opsi tanpa foto bila perlu; browser HP memegang file di memori sebelum menyimpan. Unduhan otomatis setelah proses panjang bisa diblokir iOS Safari -> ada tombol "Simpan file".
+  - Uji sandbox: typecheck & lint lulus; `test:backup` 42/42 (paginasi 1234/1500 baris, foto aktif/mati termasuk kolom yang diminta, filter workspace_id, duplikat, ulang sekali, gagal berlabel, batal sebelum/di tengah, ruang kosong, tanggal Jakarta, karakter khusus/emoji, CSV escape/anti-rumus/arah transfer); uji mutasi (6 kerusakan sengaja, semua terdeteksi). Browser 360/768/1280 px terang/gelap dengan Supabase tiruan: file benar-benar diunduh dan di-parse (1200 pesan via 3 halaman, foto ikut/tidak, CSV 30 transaksi + rumus diamankan, gagal tanpa file, batal tanpa error, tanpa overflow, 0 page error). BELUM: Supabase asli, data/foto asli user (ukuran nyata), HP asli (terutama iOS Safari saat menyimpan file besar).
+  - Perlu dari user: salin file, `git add .` (jangan ikut `.zip`), `git commit -m`, `git push`, tunggu Actions hijau, buka Pengaturan > Cadangan data, unduh dan buka file JSON (coba juga tanpa foto). Tidak ada SQL baru.
+- Catatan: draf kartu ubah email buatan sesi lain TIDAK dipakai karena zip terbaru sudah punya `EmailCard.tsx` + fungsi ubah email di `workspaceService.ts`.
 
