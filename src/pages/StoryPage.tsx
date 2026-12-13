@@ -12,6 +12,11 @@ import { cn } from '@/utils/cn'
 import { dateKey, formatDateKey } from '@/utils/jakarta'
 
 const DAY = 86_400_000
+/** Terima "tanggal-bulan-tahun" (14-03-2025, juga 14/03/2025) dan ubah ke "YYYY-MM-DD"; format ISO tetap diterima. */
+function toKey(input: string): string {
+  const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(input.trim())
+  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : input.trim()
+}
 const keyTime = (key: string) => Date.parse(`${key}T00:00:00Z`)
 const validKey = (key: string) => /^\d{4}-\d{2}-\d{2}$/.test(key) && !Number.isNaN(keyTime(key))
 
@@ -41,7 +46,8 @@ function Reveal({ children, className, delay = 0 }: { children: ReactNode; class
   )
 }
 
-function Together({ since }: { since: string }) {
+function Together({ since: rawSince }: { since: string }) {
+  const since = toKey(rawSince)
   const today = dateKey(useNow())
   if (!validKey(since) || today < since) return null
   const s = span(since, today)
@@ -67,8 +73,9 @@ function Together({ since }: { since: string }) {
 }
 
 function Chapter({ item, index }: { item: StoryChapter; index: number }) {
+  const date = toKey(item.date)
   const left = index % 2 === 0
-  const src = item.image ? `${import.meta.env.BASE_URL}${item.image.replace(/^\//, '')}` : null
+  const src = item.image ? `${import.meta.env.BASE_URL}story/${item.image.replace(/^\/?(story\/)?/, '')}` : null
   return (
     <li className="relative pl-10 lg:grid lg:grid-cols-2 lg:gap-16 lg:pl-0">
       <span
@@ -79,9 +86,9 @@ function Chapter({ item, index }: { item: StoryChapter; index: number }) {
         <article className="overflow-hidden rounded-3xl border border-line bg-surface">
           {src && <img src={src} alt="" loading="lazy" className="aspect-3/2 w-full object-cover" />}
           <div className="p-5 sm:p-6">
-            {validKey(item.date) && (
-              <time dateTime={item.date} className="text-sm font-semibold text-lilac-deep">
-                {formatDateKey(item.date, { day: 'numeric', month: 'long', year: 'numeric' })}
+            {validKey(date) && (
+              <time dateTime={date} className="text-sm font-semibold text-lilac-deep">
+                {formatDateKey(date, { day: 'numeric', month: 'long', year: 'numeric' })}
               </time>
             )}
             <h2 className="mt-1 text-xl">{item.title}</h2>
