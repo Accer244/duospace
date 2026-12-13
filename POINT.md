@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #43 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #44 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -316,4 +316,4 @@ Tahap 3 — Authentication & dua pengguna.
 - Diskusi 13 Des 2026: user lapor error cadangan yang sama ("Gagal mengambil Pengaturan cerita...") SETELAH perbaikan `.order` dikirim; belum jelas apakah situs sudah ter-deploy ulang atau ada penyebab lain. `BackupCard.tsx` kini menampilkan "(Detail teknis: <kode> <pesan server>)" di akhir pesan error cadangan agar akar masalah terlihat. Menunggu user: Actions hijau + Ctrl+Shift+R, lalu kirim teks Detail teknis; juga hasil query kolom `story_settings` (information_schema).
 
 - Diskusi 13 Des 2026: cadangan sudah berhasil diunduh (bug `order('id')` untuk `story_settings` terbukti jadi penyebab); user minta file cadangan berbentuk ZIP, bukan JSON. Dibuat: dependensi BARU `fflate` (`package.json` + `package-lock.json`; CI memakai `npm ci`, jadi lock WAJIB ikut di-push). `backupService.createBackup` kini mengompres JSON ke ZIP (`zipText`: `Zip` + `ZipDeflate` level 6, bertahap, jeda ke browser tiap ~2 MB, bisa dibatalkan) -> `duospace-cadangan-YYYY-MM-DD.zip` berisi satu berkas `duospace-cadangan-YYYY-MM-DD.json` (isi & `version: 1` tidak berubah). CSV keuangan tetap `.csv`. `BackupCard` teks "satu file ZIP". `tests/backup.mjs` membuka ZIP dengan `unzipSync`: 45/45 (nama .zip, isi satu .json, awalan PK, lebih kecil dari JSON). Kompresi berjalan di thread utama (bukan Worker); cadangan sangat besar dengan foto bisa terasa berat di HP. Belum ada fitur Pulihkan (impor) -> bila dibuat, baca ZIP lalu JSON di dalamnya. BELUM diuji di browser/HP asli.
-
+- Diskusi 13 Des 2026 (isi ZIP cadangan): user keberatan ZIP masih berisi JSON (tidak bisa dibaca). Diganti: ZIP berisi `BACA-SAYA.txt`, `Lihat-Cadangan.html` (semua data dalam tabel berbahasa Indonesia, nama orang/dompet menggantikan id), dan `foto/*.jpg`. JSON DIHAPUS. File baru `src/utils/backupReport.ts`; diubah `backupService.ts`, `BackupCard.tsx`, `tests/backup.mjs` (ditulis ulang), `README.md`. Tanpa SQL/dependensi baru. Konsekuensi: fitur Pulihkan/impor (belum ada) tidak bisa memakai file ini. Uji sandbox: `test:backup`, typecheck, lint, build lulus. BELUM: dibuka di browser/HP asli, data Supabase asli.

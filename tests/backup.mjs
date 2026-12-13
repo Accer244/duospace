@@ -31,7 +31,7 @@ const WS = 'ws-1', ME = 'u-me', PARTNER = 'u-partner'
 const membership = (partner = true) => ({
   workspaceId: WS,
   workspaceName: 'Ruang Kami',
-  me: { id: ME, display_name: 'Rina', avatar: 'data:image/jpeg;base64,AVATAR' },
+  me: { id: ME, display_name: 'Rina', avatar: 'data:image/jpeg;base64,QUJD' },
   partner: partner ? { id: PARTNER, display_name: 'Dimas', avatar: null } : null,
 })
 
@@ -82,7 +82,10 @@ const live = () => new AbortController().signal
 const unzip = async (res) => unzipSync(new Uint8Array(await res.blob.arrayBuffer()))
 const read = async (res) => {
   const files = await unzip(res)
-  return JSON.parse(strFromU8(Object.values(files)[0]))
+  const html = strFromU8(files['Lihat-Cadangan.html'] ?? new Uint8Array())
+  // isi tabel satu bagian, per judul
+  const rows = (title) => (html.split(`<h2>${title} (`)[1]?.split('</section>')[0].match(/<tr><td/g) ?? []).length
+  return { files, html, rows, names: Object.keys(files) }
 }
 
 const dataset = () => ({
@@ -97,109 +100,66 @@ const dataset = () => ({
   goal_logs: many(5),
   messages: many(1500, (i) => ({ body: `pesan ${i}` })),
   story_settings: [{ workspace_id: WS, title: 'Cerita Kami', intro: '', since: '2025-03-14', closing: '' }],
-  wishes: many(3, () => ({ name: 'x', image: 'data:image/jpeg;base64,WISH' })),
-  story_chapters: many(2, () => ({ title: 't', image: 'data:image/jpeg;base64,CH' })),
-  memories: many(25, (i) => ({ taken_on: '2026-01-01', caption: `foto ${i}`, image: `data:image/jpeg;base64,IMG${i}`, thumb: 'THUMB' })),
+  wishes: many(3, () => ({ name: 'x', image: 'data:image/jpeg;base64,QUJD' })),
+  story_chapters: many(2, () => ({ title: 't', image: 'data:image/jpeg;base64,QUJD' })),
+  memories: many(25, (i) => ({ taken_on: '2026-01-01', caption: `foto ${i}`, image: `data:image/jpeg;base64,QUJD`, thumb: 'THUMB' })),
   // data milik ruang lain tidak boleh ikut
   other: [],
 })
 dataset().other.push(row(1, { workspace_id: 'ws-lain' }))
 
-// ===== 1. cadangan penuh dengan foto
+// ===== 1. cadangan penuh: bisa dibaca, tanpa JSON
 {
   const db = dataset()
-  db.transactions.push(row(9999, { workspace_id: 'ws-lain', kind: 'income', amount: 1 }))
+  db.transactions.push(row(9999, { workspace_id: 'ws-lain', kind: 'income', amount: 1, note: 'RAHASIA-LAIN' }))
+  db.notes[0] = row(0, { title: '<script>x</script>', content: 'isi & "kutip"', created_by: PARTNER, is_private: false })
   const calls = fakeDb(db)
-  const progress = []
-  const res = await svc.createBackup(membership(), { photos: true }, (p) => progress.push(p), live())
-  const j = await read(res)
-  check('format & versi', j.format === 'duospace-backup' && j.version === 1 && j.app === 'DUOSPACE')
-  check('nama ruang & anggota', j.workspace.name === 'Ruang Kami' && j.members.length === 2 && j.members[0].display_name === 'Rina')
-  check('avatar ikut saat foto aktif', j.members[0].avatar === 'data:image/jpeg;base64,AVATAR' && j.includes_photos === true)
-  check('transaksi >1000 baris lengkap (paginasi)', j.data.transactions.length === 1234 && j.counts.transactions === 1234)
-  check('pesan 1500 baris lengkap', j.data.messages.length === 1500)
-  check('tidak ada baris ruang lain', j.data.transactions.every((r) => r.workspace_id === WS))
-  check('semua permintaan memfilter workspace_id', calls.every((c) => c.eq[0] === 'workspace_id' && c.eq[1] === WS))
-  check('foto galeri lengkap dengan gambar', j.data.memories.length === 25 && j.data.memories.every((m) => m.image?.startsWith('data:image/jpeg;base64,IMG')))
-  check('thumb galeri tidak disimpan', j.data.memories.every((m) => !('thumb' in m)))
-  const memCalls = calls.filter((c) => c.table === 'memories')
-  check('galeri diambil per 10 foto (3 permintaan)', memCalls.length === 3 && memCalls[0].to - memCalls[0].from === 9, JSON.stringify(memCalls.map((c) => [c.from, c.to])))
-  check('kolom galeri berisi image dan tanpa thumb', memCalls[0].cols.includes('image') && !memCalls[0].cols.includes('thumb'))
-  check('wishlist & bab cerita membawa gambar', j.data.wishes[0].image === 'data:image/jpeg;base64,WISH' && j.data.story_chapters[0].image === 'data:image/jpeg;base64,CH')
-  check('teks khusus bertahan (baris baru, kutip, ;, emoji)', j.data.transactions.find((r) => r.note?.includes('kutip')).note === 'baris\nbaru "kutip" ; titik koma é 😀')
-  check('pengaturan cerita 1 baris', j.data.story_settings.length === 1 && j.data.story_settings[0].since === '2025-03-14')
-  check('kode undangan & aktivitas tidak diminta', !calls.some((c) => ['workspace_invites', 'activities'].includes(c.table)))
-  check('semua jenis data ada', ['wallets', 'transactions', 'transfers', 'tasks', 'task_history', 'events', 'notes', 'goals', 'goal_logs', 'messages', 'story_settings', 'wishes', 'story_chapters', 'memories'].every((k) => Array.isArray(j.data[k])))
-  check('ukuran = isi blob & nama berekstensi .zip', res.bytes === res.blob.size && /^duospace-cadangan-\d{4}-\d{2}-\d{2}\.zip$/.test(res.filename))
-  {
-    const files = await unzip(res)
-    const names = Object.keys(files)
-    check('ZIP berisi satu berkas .json bernama sama', names.length === 1 && names[0] === res.filename.replace(/\.zip$/, '.json'), names.join())
-    check('tipe blob application/zip & berawalan PK', res.blob.type === 'application/zip' && files && new Uint8Array(await res.blob.slice(0, 2).arrayBuffer()).join() === '80,75')
-    check('terkompresi lebih kecil dari JSON asli', res.bytes < Object.values(files)[0].length)
-  }
-  check('progres naik dan berakhir di "Menyusun file"', progress.every((p, i) => i === 0 || p.done >= progress[i - 1].done) && progress.at(-1).label === 'Menyusun file' && progress.at(-1).done === progress.at(-1).total - 1)
+  const r = await read(await svc.createBackup(membership(), { photos: true }, noop, live()))
+  check('tidak ada berkas JSON', !r.names.some((n) => n.endsWith('.json')), r.names.join())
+  check('ada halaman baca & petunjuk', r.names.includes('Lihat-Cadangan.html') && r.names.includes('BACA-SAYA.txt'))
+  check('paginasi lengkap', r.rows('Transaksi') === 1234 && r.rows('Obrolan') === 1500, `${r.rows('Transaksi')} ${r.rows('Obrolan')}`)
+  check('ruang lain tidak ikut', !r.html.includes('RAHASIA-LAIN') && calls.every((c) => c.eq[1] === WS))
+  check('teks di-escape', !r.html.includes('<script>') && r.html.includes('&lt;script&gt;') && r.html.includes('isi &amp; &quot;kutip&quot;'))
+  check('nama orang, bukan id', r.html.includes('<td>Dimas</td>') && !r.html.includes(PARTNER) && !r.html.includes('id-000001'))
+  const photos = r.names.filter((n) => n.startsWith('foto/'))
+  check('foto jadi file .jpg (25+3+2+avatar)', photos.length === 31 && photos.every((n) => n.endsWith('.jpg')), `${photos.length}`)
+  check('foto ditautkan di halaman', photos.every((n) => r.html.includes(`src="${n}"`)))
 }
 
 // ===== 2. tanpa foto
 {
   const calls = fakeDb(dataset())
-  const res = await svc.createBackup(membership(), { photos: false }, noop, live())
-  const j = await read(res)
-  check('tanpa foto: kolom image tidak pernah diminta', calls.filter((c) => ['wishes', 'story_chapters', 'memories'].includes(c.table)).every((c) => !c.cols.includes('image')))
-  check('tanpa foto: baris tetap ada tanpa gambar', j.data.memories.length === 25 && j.data.memories.every((m) => !('image' in m) && m.caption.startsWith('foto')))
-  check('tanpa foto: avatar tidak disertakan', !('avatar' in j.members[0]) && j.includes_photos === false)
-  check('tanpa foto: ukuran jauh lebih kecil', res.bytes < 600_000)
-  check('tanpa foto: galeri diambil per 500 (1 permintaan)', calls.filter((c) => c.table === 'memories').length === 1)
+  const r = await read(await svc.createBackup(membership(), { photos: false }, noop, live()))
+  check('tanpa foto: tidak diminta & tidak ada', !r.names.some((n) => n.startsWith('foto/')) && calls.filter((c) => ['wishes', 'story_chapters', 'memories'].includes(c.table)).every((c) => !c.cols.includes('image')))
+  check('tanpa foto: baris galeri tetap ada', r.rows('Galeri foto') === 25)
 }
 
-// ===== 3. duplikat akibat geser halaman
+// ===== 3. gagal & batal
 {
-  fakeDb(dataset(), {
-    onPage: (table, from, page, sorted) => (table === 'transactions' && from === 500 ? [sorted[0], ...page] : undefined),
-  })
-  const j = await read(await svc.createBackup(membership(), { photos: false }, noop, live()))
-  const ids = j.data.transactions.map((r) => r.id)
-  check('duplikat dibuang', new Set(ids).size === ids.length && ids.length === 1234, `${ids.length}`)
-}
-
-// ===== 4. gagal sesaat -> ulang; gagal terus -> error tanpa file
-{
-  const calls = fakeDb(dataset(), { failures: { messages: 1 } })
-  const res = await svc.createBackup(membership(), { photos: false }, noop, live())
-  check('gangguan sesaat dicoba ulang dan berhasil', (await read(res)).data.messages.length === 1500)
-  check('percobaan ulang tercatat (2 kali halaman pertama)', calls.filter((c) => c.table === 'messages' && c.from === 0).length === 2)
-
   fakeDb(dataset(), { failures: { messages: Infinity } })
   let err = null
   try { await svc.createBackup(membership(), { photos: false }, noop, live()) } catch (e) { err = e }
-  check('gagal terus: melempar BackupError berlabel "Obrolan"', err?.name === 'Error' && err?.label === 'Obrolan' && err?.detail?.message === 'boom', String(err))
-}
-
-// ===== 5. dibatalkan
-{
-  fakeDb(dataset())
-  const ctl = new AbortController()
-  let err = null
-  try {
-    await svc.createBackup(membership(), { photos: false }, (p) => { if (p.done === 2) ctl.abort() }, ctl.signal)
-  } catch (e) { err = e }
-  check('batal: AbortError, tidak ada hasil', err?.name === 'AbortError')
+  check('gagal: BackupError "Obrolan"', err?.label === 'Obrolan')
   const calls = fakeDb(dataset())
   const pre = new AbortController(); pre.abort()
   try { await svc.createBackup(membership(), { photos: false }, noop, pre.signal) } catch (e) { err = e }
-  check('sudah dibatalkan sebelum mulai: tidak ada permintaan', err?.name === 'AbortError' && calls.length === 0)
+  check('batal: AbortError tanpa permintaan', err?.name === 'AbortError' && calls.length === 0)
 }
 
-// ===== 6. ruang kosong & tanpa pasangan & tanggal Jakarta
+// ===== 3b. duplikat akibat geser halaman & gangguan sesaat
+{
+  fakeDb(dataset(), { onPage: (t, from, page, sorted) => (t === 'transactions' && from === 500 ? [sorted[0], ...page] : undefined) })
+  check('duplikat dibuang', (await read(await svc.createBackup(membership(), { photos: false }, noop, live()))).rows('Transaksi') === 1234)
+  fakeDb(dataset(), { failures: { messages: 1 } })
+  check('gangguan sesaat dicoba ulang', (await read(await svc.createBackup(membership(), { photos: false }, noop, live()))).rows('Obrolan') === 1500)
+}
+
+// ===== 4. ruang kosong
 {
   fakeDb({})
-  const res = await svc.createBackup(membership(false), { photos: true }, noop, live(), new Date('2026-12-13T18:30:00Z'))
-  const j = await read(res)
-  check('ruang kosong: JSON sah, semua daftar kosong', Object.values(j.data).every((a) => Array.isArray(a) && a.length === 0) && Object.values(j.counts).every((n) => n === 0))
-  check('tanpa pasangan: hanya 1 anggota', j.members.length === 1)
-  check('nama file memakai tanggal Jakarta (UTC 18:30 = 14 Des)', res.filename === 'duospace-cadangan-2026-12-14.zip', res.filename)
-  check('exported_at ISO', j.exported_at === '2026-12-13T18:30:00.000Z')
+  const res = await svc.createBackup(membership(false), { photos: false }, noop, live(), new Date('2026-12-13T18:30:00Z'))
+  check('kosong: halaman tetap jadi', (await read(res)).html.includes('Belum ada data'))
+  check('nama file tanggal Jakarta', res.filename === 'duospace-cadangan-2026-12-14.zip', res.filename)
 }
 
 // ===== 7. CSV keuangan

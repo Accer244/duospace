@@ -92,7 +92,7 @@ Buka alamat Pages di HP. Android (Chrome): menu titik tiga > "Instal aplikasi" /
 - **Kalender:** hari ini berlingkar, tiap agenda mendatang punya lencana kedekatan, tampilan mingguan menampilkan agenda ketujuh hari sekaligus.
 
 ## Cadangan dan ekspor data
-- **Pengaturan > Cadangan data > Unduh cadangan** membuat satu file `duospace-cadangan-TAHUN-BULAN-TANGGAL.json` berisi dompet, transaksi, transfer, tugas (beserta riwayat), agenda, catatan, wishlist, target (beserta catatannya), obrolan, pengaturan cerita, bab cerita, dan galeri foto. Kotak "Sertakan foto" mematikan semua gambar (galeri, cerita, wishlist, avatar) supaya file kecil.
+- **Pengaturan > Cadangan data > Unduh cadangan** membuat `duospace-cadangan-TAHUN-BULAN-TANGGAL.zip` berisi `Lihat-Cadangan.html` (semua data dalam tabel, buka di browser setelah diekstrak), `BACA-SAYA.txt`, dan folder `foto/`. Kotak "Sertakan foto" mematikan semua gambar supaya file kecil.
 - **Ekspor keuangan (CSV)** membuat `duospace-keuangan-....csv` (transaksi + transfer antar dompet, urut tanggal; pemisah `;`, bisa dibuka di Excel/Google Sheets).
 - Semua proses berjalan di browser lewat akun yang sedang login (aturan RLS tetap berlaku): isinya hanya yang bisa dilihat pengguna itu, jadi catatan, agenda, dan target **pribadi pasangan tidak ikut**. Tiap anggota sebaiknya mengunduh cadangannya sendiri. Log aktivitas dan kode undangan tidak disertakan; thumbnail galeri tidak disimpan (dibuat ulang dari foto penuh).
 - Bila satu jenis data gagal diambil, unduhan dibatalkan dengan pesan jelas (tidak pernah memberi file yang diam-diam kurang). Ada tombol Batal; foto diambil 10 per permintaan.

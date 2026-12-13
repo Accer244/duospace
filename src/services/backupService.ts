@@ -1,12 +1,9 @@
-import { Zip, ZipDeflate, strToU8 } from 'fflate'
+import { Zip, ZipDeflate, ZipPassThrough, strToU8 } from 'fflate'
 import { getSupabase } from '@/lib/supabase'
 import type { Membership } from '@/types/auth'
+import { buildReport, type Row } from '@/utils/backupReport'
 import { toCsv } from '@/utils/csv'
 import { dateKey } from '@/utils/jakarta'
-
-/** Versi susunan file; naikkan bila bentuknya berubah agar pemulihan di masa depan tahu cara membacanya. */
-export const BACKUP_FORMAT = 'duospace-backup'
-export const BACKUP_VERSION = 1
 
 export interface BackupProgress {
   done: number
@@ -117,88 +114,76 @@ export async function createBackup(
   ]
   const total = jobs.length + 1
   const counts: Record<string, number> = {}
-  // Potongan teks dikumpulkan lalu dijadikan satu Blob: tidak membuat satu string raksasa di memori.
-  const parts: string[] = []
-
-  const members = [membership.me, ...(membership.partner ? [membership.partner] : [])].map((m) => ({
-    id: m.id,
-    display_name: m.display_name,
-    ...(options.photos ? { avatar: m.avatar } : {}),
-  }))
-  parts.push(
-    '{',
-    `"format":${JSON.stringify(BACKUP_FORMAT)},`,
-    `"version":${BACKUP_VERSION},`,
-    `"app":"DUOSPACE",`,
-    `"exported_at":${JSON.stringify(now.toISOString())},`,
-    `"exported_by":${JSON.stringify(membership.me.id)},`,
-    `"workspace":${JSON.stringify({ id: workspaceId, name: membership.workspaceName })},`,
-    `"members":${JSON.stringify(members)},`,
-    `"includes_photos":${options.photos},`,
-    '"notes":' +
-      JSON.stringify([
-        'Berisi data yang dapat dilihat pemilik cadangan; item pribadi pasangan tidak ikut.',
-        'Kolom thumb galeri tidak disimpan; dapat dibuat ulang dari image.',
-        'Log aktivitas dan kode undangan tidak disertakan.',
-      ]) +
-      ',',
-    '"data":{',
-  )
+  const data: Record<string, Row[]> = {}
 
   for (const [i, job] of jobs.entries()) {
     if (signal.aborted) throw aborted()
     onProgress({ done: i, total, label: job.label })
-    parts.push(`${i ? ',' : ''}${JSON.stringify(job.key)}:[`)
-    let count = 0
+    const all: Row[] = []
     try {
       for await (const rows of pages(workspaceId, job.key, job.columns, job.pageSize, signal)) {
-        parts.push((count ? ',' : '') + rows.map((r) => JSON.stringify(r)).join(','))
-        count += rows.length
+        all.push(...rows)
       }
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e
       throw new BackupError(job.label, e)
     }
-    parts.push(']')
-    counts[job.key] = count
+    data[job.key] = all
+    counts[job.key] = all.length
   }
 
   onProgress({ done: jobs.length, total, label: 'Menyusun file' })
-  parts.push('},', `"counts":${JSON.stringify(counts)}`, '}')
-  const name = `duospace-cadangan-${dateKey(now)}`
-  const blob = await zipText(parts, `${name}.json`, now, signal)
-  return { blob, filename: `${name}.zip`, bytes: blob.size, counts }
+  const members = [membership.me, ...(membership.partner ? [membership.partner] : [])].map((m) => ({
+    id: m.id,
+    display_name: m.display_name,
+    avatar: options.photos ? m.avatar : null,
+  }))
+  const report = buildReport({ workspaceName: membership.workspaceName, exportedAt: now, members, data })
+  const readme = [
+    'CADANGAN DUOSPACE',
+    '',
+    '1. Ekstrak dulu file ZIP ini (klik kanan > Extract All, atau "Ekstrak" di HP).',
+    '2. Buka "Lihat-Cadangan.html" dengan Chrome, Edge, atau browser lain. Tidak perlu internet.',
+    ...(options.photos ? ['3. Semua foto juga tersimpan sebagai file biasa di folder "foto".'] : []),
+    '',
+    'Isinya hanya data yang dapat kamu lihat. File tidak dienkripsi, simpan di tempat aman.',
+  ].join('\r\n')
+  const blob = await zipFiles(
+    [
+      { name: 'BACA-SAYA.txt', bytes: strToU8(readme) },
+      { name: 'Lihat-Cadangan.html', bytes: strToU8(report.html) },
+      ...report.photos.map((p) => ({ ...p, stored: true })),
+    ],
+    now,
+    signal,
+  )
+  return { blob, filename: `duospace-cadangan-${dateKey(now)}.zip`, bytes: blob.size, counts }
 }
 
-/**
- * Kompres potongan teks menjadi satu file ZIP berisi satu berkas JSON. Dikerjakan bertahap (jeda ke browser
- * tiap ~2 MB) agar halaman tidak membeku pada cadangan besar, tanpa membuat satu string/array raksasa.
- */
-async function zipText(parts: string[], entry: string, now: Date, signal: AbortSignal): Promise<Blob> {
+/** Susun ZIP bertahap (jeda ke browser tiap ~2 MB). Foto JPEG disimpan apa adanya, tidak dikompres ulang. */
+async function zipFiles(entries: { name: string; bytes: Uint8Array; stored?: boolean }[], now: Date, signal: AbortSignal): Promise<Blob> {
   const out: Uint8Array[] = []
   let failure: Error | null = null
   const zip = new Zip((err, chunk) => {
     if (err) failure = err
     else out.push(chunk)
   })
-  const file = new ZipDeflate(entry, { level: 6 })
-  file.mtime = now
-  zip.add(file)
   let since = 0
-  for (const part of parts) {
+  for (const entry of entries) {
     if (signal.aborted) {
       zip.terminate()
       throw aborted()
     }
-    const bytes = strToU8(part)
-    file.push(bytes)
-    since += bytes.length
+    const file = entry.stored ? new ZipPassThrough(entry.name) : new ZipDeflate(entry.name, { level: 6 })
+    file.mtime = now
+    zip.add(file)
+    file.push(entry.bytes, true)
+    since += entry.bytes.length
     if (since > 2_000_000) {
       since = 0
       await new Promise((resolve) => setTimeout(resolve))
     }
   }
-  file.push(new Uint8Array(0), true)
   zip.end()
   if (failure) throw failure
   return new Blob(out as BlobPart[], { type: 'application/zip' })

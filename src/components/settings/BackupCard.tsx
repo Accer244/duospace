@@ -81,7 +81,7 @@ export function BackupCard({ membership }: { membership: Membership }) {
     <div className="space-y-4">
       <p className="text-sm text-ink-soft">
         Unduh semua data ruang ini (tugas, agenda, catatan, wishlist, keuangan, target, obrolan, cerita, dan foto) sebagai satu file ZIP untuk kamu
-        simpan sendiri.
+        simpan sendiri. Ekstrak, lalu buka Lihat-Cadangan.html di browser.
       </p>
 
       <label className="flex min-h-11 cursor-pointer items-start gap-3">
