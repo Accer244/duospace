@@ -9,6 +9,7 @@ import { IconButton } from '@/components/ui/IconButton'
 import { Modal } from '@/components/ui/Modal'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Skeleton } from '@/components/ui/Skeleton'
+import { UrgencyBadge } from '@/components/ui/UrgencyBadge'
 import { useAuth } from '@/hooks/useAuth'
 import { useLive } from '@/hooks/useLive'
 import { useNow } from '@/hooks/useNow'
@@ -20,6 +21,7 @@ import { authErrorMessage } from '@/utils/authErrors'
 import { cn } from '@/utils/cn'
 import { formatTime } from '@/utils/datetime'
 import { addDays, addMonths, dateKey, formatDateKey, fromLocalInput, weekStart } from '@/utils/jakarta'
+import { countdown } from '@/utils/upcoming'
 
 export function CalendarPage() {
   const { membership } = useAuth()
@@ -28,7 +30,8 @@ export function CalendarPage() {
 
 function Calendar({ membership }: { membership: Membership }) {
   const { workspaceId, me, partner } = membership
-  const today = dateKey(useNow())
+  const now = useNow()
+  const today = dateKey(now)
   const [selected, setSelected] = useState(today)
   const [view, setView] = useState<'month' | 'week'>('month')
 
@@ -81,6 +84,40 @@ function Calendar({ membership }: { membership: Membership }) {
     setRemoving(null)
   }
 
+  const renderEvent = (e: CalendarEvent) => {
+    const when = countdown(e.starts_at, e.ends_at, now)
+    return (
+      <li key={e.id} className="flex items-start gap-2 rounded-2xl border border-line bg-surface p-4">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 font-semibold break-words">
+            {e.is_private && <Lock className="size-4 shrink-0" aria-label="Pribadi" />}
+            {e.title}
+          </p>
+          <p className="text-sm text-ink-soft">
+            {dateKey(e.starts_at) === dateKey(e.ends_at)
+              ? `${formatTime(new Date(e.starts_at))} – ${formatTime(new Date(e.ends_at))} WIB`
+              : `${formatDateKey(dateKey(e.starts_at), { day: 'numeric', month: 'short' })} – ${formatDateKey(dateKey(e.ends_at), { day: 'numeric', month: 'short' })}`}
+          </p>
+          {when && (
+            <p className="mt-1">
+              <UrgencyBadge urgency={when.urgency}>{when.label}</UrgencyBadge>
+            </p>
+          )}
+          <p className="text-sm break-words text-ink-soft">
+            {[e.category, `Dibuat oleh ${nameOf(e.created_by)}`].filter(Boolean).join(' · ')}
+          </p>
+          {e.description && <p className="mt-1 text-sm break-words whitespace-pre-wrap">{e.description}</p>}
+        </div>
+        <IconButton label={`Ubah ${e.title}`} onClick={() => setEditing(e)}>
+          <Pencil className="size-4.5" aria-hidden="true" />
+        </IconButton>
+        <IconButton label={`Hapus ${e.title}`} onClick={() => setRemoving(e)}>
+          <Trash2 className="size-4.5" aria-hidden="true" />
+        </IconButton>
+      </li>
+    )
+  }
+
   return (
     <>
       <PageHeader
@@ -130,15 +167,16 @@ function Calendar({ membership }: { membership: Membership }) {
               type="button"
               onClick={() => setSelected(d)}
               aria-pressed={d === selected}
-              aria-label={`${formatDateKey(d, { day: 'numeric', month: 'long' })}, ${count} agenda`}
+              aria-label={`${formatDateKey(d, { day: 'numeric', month: 'long' })}${d === today ? ' (hari ini)' : ''}, ${count} agenda`}
               className={cn(
                 'flex min-h-12 flex-col items-center justify-center rounded-xl border text-sm',
                 d === selected ? 'border-sky-deep bg-sky/15 font-semibold' : 'border-line bg-surface hover:bg-surface-2',
                 outside && 'opacity-45',
-                d === today && 'text-sky-deep underline underline-offset-4',
               )}
             >
-              {Number(d.slice(8))}
+              <span className={cn('grid size-7 place-items-center rounded-full', d === today && 'bg-sky-deep font-semibold text-on-accent')}>
+                {Number(d.slice(8))}
+              </span>
               <span className="flex h-1.5 gap-0.5" aria-hidden="true">
                 {Array.from({ length: Math.min(count, 3) }, (_, i) => (
                   <span key={i} className="size-1.5 rounded-full bg-sky-deep" />
@@ -149,48 +187,46 @@ function Calendar({ membership }: { membership: Membership }) {
         })}
       </div>
 
-      <section className="mt-6">
-        <h2>{formatDateKey(selected, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
-        {error && (
-          <Card role="alert" className="mt-3">
-            <p className="text-bad">{error}</p>
-            <Button variant="secondary" className="mt-3" onClick={() => void reload()}>Coba lagi</Button>
-          </Card>
-        )}
-        {!data ? (
-          !error && <Skeleton className="mt-3 h-20" />
-        ) : eventsOn(selected).length === 0 ? (
-          <p className="mt-2 text-ink-soft">Belum ada agenda di tanggal ini.</p>
-        ) : (
-          <ul className="mt-3 space-y-3">
-            {eventsOn(selected).map((e) => (
-              <li key={e.id} className="flex items-start gap-2 rounded-2xl border border-line bg-surface p-4">
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1.5 font-semibold break-words">
-                    {e.is_private && <Lock className="size-4 shrink-0" aria-label="Pribadi" />}
-                    {e.title}
-                  </p>
-                  <p className="text-sm text-ink-soft">
-                    {dateKey(e.starts_at) === dateKey(e.ends_at)
-                      ? `${formatTime(new Date(e.starts_at))} – ${formatTime(new Date(e.ends_at))} WIB`
-                      : `${formatDateKey(dateKey(e.starts_at), { day: 'numeric', month: 'short' })} – ${formatDateKey(dateKey(e.ends_at), { day: 'numeric', month: 'short' })}`}
-                  </p>
-                  <p className="text-sm break-words text-ink-soft">
-                    {[e.category, `Dibuat oleh ${nameOf(e.created_by)}`].filter(Boolean).join(' · ')}
-                  </p>
-                  {e.description && <p className="mt-1 text-sm break-words whitespace-pre-wrap">{e.description}</p>}
-                </div>
-                <IconButton label={`Ubah ${e.title}`} onClick={() => setEditing(e)}>
-                  <Pencil className="size-4.5" aria-hidden="true" />
-                </IconButton>
-                <IconButton label={`Hapus ${e.title}`} onClick={() => setRemoving(e)}>
-                  <Trash2 className="size-4.5" aria-hidden="true" />
-                </IconButton>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {view === 'week' ? (
+        <div className="mt-6 space-y-6">
+          {days.map((d) => (
+            <section key={d} aria-label={formatDateKey(d, { weekday: 'long', day: 'numeric', month: 'long' })}>
+              <h2 className={cn(d === today && 'text-sky-deep')}>
+                {formatDateKey(d, { weekday: 'long', day: 'numeric', month: 'long' })}
+                {d === today && <span className="ml-2 text-sm font-medium">hari ini</span>}
+              </h2>
+              {eventsOn(d).length === 0 ? (
+                <p className="mt-1 text-sm text-ink-soft">Tidak ada agenda.</p>
+              ) : (
+                <ul className="mt-2 space-y-3">{eventsOn(d).map(renderEvent)}</ul>
+              )}
+            </section>
+          ))}
+          {error && (
+            <Card role="alert">
+              <p className="text-bad">{error}</p>
+              <Button variant="secondary" className="mt-3" onClick={() => void reload()}>Coba lagi</Button>
+            </Card>
+          )}
+        </div>
+      ) : (
+        <section className="mt-6">
+          <h2>{formatDateKey(selected, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+          {error && (
+            <Card role="alert" className="mt-3">
+              <p className="text-bad">{error}</p>
+              <Button variant="secondary" className="mt-3" onClick={() => void reload()}>Coba lagi</Button>
+            </Card>
+          )}
+          {!data ? (
+            !error && <Skeleton className="mt-3 h-20" />
+          ) : eventsOn(selected).length === 0 ? (
+            <p className="mt-2 text-ink-soft">Belum ada agenda di tanggal ini.</p>
+          ) : (
+            <ul className="mt-3 space-y-3">{eventsOn(selected).map(renderEvent)}</ul>
+          )}
+        </section>
+      )}
 
       <Modal open={creating || editing !== null} onClose={close} title={editing ? 'Ubah agenda' : 'Agenda baru'}>
         {(creating || editing) && (

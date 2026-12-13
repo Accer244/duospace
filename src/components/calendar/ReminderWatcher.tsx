@@ -6,6 +6,7 @@ import { useToast } from '@/hooks/useToast'
 import { listEvents } from '@/services/plannerService'
 import { formatTime } from '@/utils/datetime'
 import { addDays, dateKey, fromLocalInput } from '@/utils/jakarta'
+import { countdown, isReminderDue } from '@/utils/upcoming'
 
 const KEY = 'duospace-reminded'
 
@@ -24,21 +25,23 @@ export function ReminderWatcher() {
 
   useEffect(() => {
     for (const event of data ?? []) {
-      if (event.reminder_minutes === null) continue
+      if (!isReminderDue(event.starts_at, event.reminder_minutes, now)) continue
       const start = Date.parse(event.starts_at)
-      const due = start - event.reminder_minutes * 60_000
-      // Toleransi 5 menit setelah mulai agar pengingat "saat mulai" tidak terlewat.
-      if (now.getTime() < due || now.getTime() > start + 300_000) continue
-      const mark = `${event.id}:${due}`
-      let seen: string[] = []
+      const mark = `${event.id}:${start - (event.reminder_minutes ?? 0) * 60_000}`
       try {
-        seen = JSON.parse(sessionStorage.getItem(KEY) ?? '[]')
+        const seen: string[] = JSON.parse(sessionStorage.getItem(KEY) ?? '[]')
         if (seen.includes(mark)) continue
         sessionStorage.setItem(KEY, JSON.stringify([...seen, mark]))
       } catch {
         /* penyimpanan diblokir: pengingat tetap ditampilkan */
       }
-      toast({ title: `Pengingat: ${event.title}`, description: `Mulai ${formatTime(new Date(start))} WIB.` })
+      const when = countdown(event.starts_at, event.ends_at, now)
+      const label = when?.label ?? 'Sudah dimulai'
+      toast({
+        title: `Pengingat: ${event.title}`,
+        description: when?.urgency === 'live' || when?.urgency === 'soon' ? `${label} · ${formatTime(new Date(start))} WIB` : label,
+        duration: 20_000,
+      })
     }
   }, [data, now, toast])
 

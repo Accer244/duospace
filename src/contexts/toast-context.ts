@@ -6,9 +6,11 @@ export interface ToastInput {
   title: string
   description?: string
   tone?: ToastTone
+  /** Lama tampil (ms); bawaan 4 detik. */
+  duration?: number
 }
 
-export interface ToastItem extends Required<Omit<ToastInput, 'description'>> {
+export interface ToastItem extends Required<Omit<ToastInput, 'description' | 'duration'>> {
   id: number
   description?: string
 }

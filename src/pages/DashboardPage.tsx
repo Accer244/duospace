@@ -2,7 +2,7 @@ import { CalendarPlus, History, ListPlus, Wallet, Settings, UserPlus, UserRound 
 import { Link } from 'react-router-dom'
 import { GoalsSummary } from '@/components/system/GoalsSummary'
 import { MoneySummary } from '@/components/system/MoneySummary'
-import { PlannerSummary } from '@/components/system/PlannerSummary'
+import { PlannerSummary, ReminderBanner } from '@/components/system/PlannerSummary'
 import { WishlistSummary } from '@/components/system/WishlistSummary'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
@@ -61,6 +61,7 @@ function Dashboard({ membership }: { membership: Membership }) {
       </header>
 
       <div className="space-y-6">
+        <ReminderBanner workspaceId={workspaceId} now={now} />
         <nav aria-label="Aksi cepat" className="grid gap-3 sm:grid-cols-2">
           <Link to="/tasks?new=1" className={actionClass}>
             <ListPlus className="size-5 text-sky-deep" aria-hidden="true" />
@@ -99,7 +100,7 @@ function Dashboard({ membership }: { membership: Membership }) {
           </Card>
         )}
 
-        <PlannerSummary workspaceId={workspaceId} userId={me.id} today={dateKey(now)} />
+        <PlannerSummary workspaceId={workspaceId} userId={me.id} now={now} />
         <MoneySummary workspaceId={workspaceId} today={dateKey(now)} />
         <GoalsSummary workspaceId={workspaceId} today={dateKey(now)} />
         <WishlistSummary workspaceId={workspaceId} />

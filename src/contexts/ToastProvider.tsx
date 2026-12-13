@@ -23,10 +23,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const toast = useCallback(
-    ({ title, description, tone = 'info' }: ToastInput) => {
+    ({ title, description, tone = 'info', duration = DURATION }: ToastInput) => {
       const id = nextId.current++
       setItems((list) => [...list.slice(-2), { id, title, description, tone }])
-      timers.current.set(id, window.setTimeout(() => dismiss(id), DURATION))
+      timers.current.set(id, window.setTimeout(() => dismiss(id), duration))
     },
     [dismiss],
   )

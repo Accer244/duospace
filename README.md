@@ -33,6 +33,7 @@ Jangan pernah mengisi service_role / secret key. Aplikasi akan menolak key terse
 | `npm run typecheck` | Pemeriksaan TypeScript |
 | `npm run lint` | ESLint |
 | `npm run build` | Build production ke `dist/` (base `/duospace/`) + `404.html` untuk routing SPA |
+| `npm run test:upcoming` | Uji hitungan kedekatan agenda/tenggat dan waktu pengingat (zona Asia/Jakarta) |
 | `npm run preview` | Menjalankan hasil build di http://localhost:4173/duospace/ |
 
 ## Struktur
@@ -83,4 +84,9 @@ Buka alamat Pages di HP. Android (Chrome): menu titik tiga > "Instal aplikasi" /
 - **Galeri** (menu Galeri): foto bersama dengan tanggal dan keterangan, hanya terlihat kedua anggota. Urutkan menurut tanggal foto (terbaru/terlama, dikelompokkan per bulan) atau waktu ditambahkan. Foto dibuka di penampil layar penuh (panah, geser, Esc). Unggah banyak foto sekaligus (maks 10 per kali).
 - Foto disimpan di database sebagai JPEG (gambar penuh maks 1600 px + gambar kecil 420 px untuk daftar), bukan di Storage. Batas: 400 foto galeri, 60 bab. Perkiraan 100-300 KB per foto; pantau kuota database Supabase (gratis 500 MB).
 - Uji RLS: `npm run test:rls` (mencakup cerita dan galeri).
+
+## Pengingat dan agenda mendekat
+- **Beranda:** kartu "Pengingat" di bagian atas muncul saat waktu pengingat tiba (10/30/60 menit atau 1 hari sebelum, atau saat mulai) dan bertahan sampai 5 menit setelah agenda mulai. Kartu "Agenda mendatang" memuat agenda 8 hari ke depan yang belum selesai dengan lencana: Sedang berlangsung, Mulai N menit lagi, Hari ini HH.MM, Besok HH.MM, N hari lagi. Kartu Tugas menampilkan tenggat yang terlambat/hari ini/besok/2 hari lagi.
+- **Notifikasi singkat** (toast, 20 detik) muncul sekali per pengingat selama aplikasi terbuka. Tidak ada push saat aplikasi tertutup (butuh server).
+- **Kalender:** hari ini berlingkar, tiap agenda mendatang punya lencana kedekatan, tampilan mingguan menampilkan agenda ketujuh hari sekaligus.
 
