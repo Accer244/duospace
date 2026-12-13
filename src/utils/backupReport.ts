@@ -1,4 +1,6 @@
-/** Menyusun isi cadangan menjadi halaman HTML yang bisa dibaca langsung; foto dipisah menjadi file .jpg. */
+import { jsPDF } from 'jspdf'
+import autoTable from 'jspdf-autotable'
+/** Menyusun isi cadangan menjadi dokumen PDF. */
 
 export type Row = Record<string, unknown>
 
@@ -8,9 +10,6 @@ export interface ReportInput {
   members: { id: string; display_name: string; avatar?: string | null }[]
   data: Record<string, Row[]>
 }
-
-const esc = (v: unknown) =>
-  String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string)
 
 const WORDS: Record<string, string> = {
   todo: 'Belum dikerjakan', in_progress: 'Dikerjakan', done: 'Selesai', low: 'Rendah', medium: 'Sedang', high: 'Tinggi',
@@ -41,62 +40,95 @@ const SECTIONS: [key: string, title: string, columns: Column[]][] = [
 const DATE = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'UTC' })
 const TIME = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })
 
-const fromDataUrl = (url: string) => Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0))
+/** Font bawaan PDF hanya mengenal huruf Latin; emoji dan aksara lain diberi penanda. */
+const clean = (v: unknown) =>
+  String(v)
+    .replace(/→/g, '->')
+    .replace(/[\u00a0\u202f]/g, ' ')
+    .replace(/\p{Extended_Pictographic}(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f)*/gu, '[emoji]')
+    .replace(/[^\t\n\r -~¡-ÿ‘’“”–—…•€[\]]/g, '?')
 
-export function buildReport({ workspaceName, exportedAt, members, data }: ReportInput) {
-  const photos: { name: string; bytes: Uint8Array }[] = []
+const BLUE: [number, number, number] = [62, 99, 186]
+const INK: [number, number, number] = [30, 41, 59]
+const MARGIN = 14
+const PHOTO = 28
+
+export function buildReport({ workspaceName, exportedAt, members, data }: ReportInput): ArrayBuffer {
   const lookup = (rows: Row[] | undefined, field: string) => new Map((rows ?? []).map((r) => [r.id, String(r[field])]))
-  const people = new Map<unknown, string>(members.map((m) => [m.id, m.display_name]))
-  const names = { person: people, wallet: lookup(data.wallets, 'name'), task: lookup(data.tasks, 'title'), goal: lookup(data.goals, 'title') }
-
-  const photo = (url: unknown, name: string) => {
-    if (typeof url !== 'string' || !url.startsWith('data:image/jpeg;base64,')) return ''
-    const path = `foto/${name}.jpg`
-    photos.push({ name: path, bytes: fromDataUrl(url) })
-    return `<a href="${path}"><img src="${path}" alt="${esc(name)}" loading="lazy"></a>`
+  const names = {
+    person: new Map<unknown, string>(members.map((m) => [m.id, m.display_name])),
+    wallet: lookup(data.wallets, 'name'),
+    task: lookup(data.tasks, 'title'),
+    goal: lookup(data.goals, 'title'),
   }
 
-  const cell = (row: Row, [field, , kind = 'text']: Column, photoName: string) => {
+  const cell = (row: Row, [field, , kind = 'text']: Column): string => {
     const v = row[field]
-    if (kind === 'photo') return photo(v, photoName)
+    if (kind === 'photo') return ''
     if (kind === 'person' && row.is_bot) return 'Bot'
-    if (v == null || v === '') return ''
+    if (v == null || v === '') return '-'
     if (kind === 'date') return DATE.format(new Date(`${String(v)}T00:00:00Z`))
     if (kind === 'time') return TIME.format(new Date(String(v)))
-    if (kind === 'word') return esc(WORDS[String(v)] ?? v)
+    if (kind === 'word') return WORDS[String(v)] ?? String(v)
     if (kind === 'money') return `Rp ${Number(v).toLocaleString('id-ID')}`
-    if (kind === 'yes') return v ? 'Ya' : ''
-    if (kind === 'text') return esc(v)
-    return esc(names[kind].get(v) ?? '-')
+    if (kind === 'yes') return v ? 'Ya' : '-'
+    if (kind === 'text') return String(v)
+    return names[kind].get(v) ?? '-'
   }
 
-  const avatars = members.map((m, i) => photo(m.avatar, `profil-${i + 1}`)).join(' ')
-  const sections = SECTIONS.map(([key, title, columns], s) => {
-    const rows = [...(data[key] ?? [])]
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true })
+  const width = doc.internal.pageSize.getWidth()
+  const height = doc.internal.pageSize.getHeight()
+  const endY = () => (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY
+  const table = { margin: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN }, theme: 'striped' as const, rowPageBreak: 'avoid' as const, styles: { fontSize: 9, cellPadding: 2.5, textColor: INK, overflow: 'linebreak' as const }, headStyles: { fillColor: BLUE, textColor: 255 } }
+
+  doc.setFillColor(...BLUE).rect(0, 0, width, 34, 'F')
+  doc.setTextColor(255).setFont('helvetica', 'bold').setFontSize(22).text('Cadangan DUOSPACE', MARGIN, 16)
+  doc.setFont('helvetica', 'normal').setFontSize(11)
+  doc.text(clean(`${workspaceName} (${members.map((m) => m.display_name).join(' & ')})`), MARGIN, 24)
+  doc.text(clean(`Dibuat ${TIME.format(exportedAt)} WIB`), MARGIN, 30)
+  autoTable(doc, { ...table, startY: 42, tableWidth: 120, head: [['Bagian', 'Jumlah']], body: SECTIONS.map(([key, title]) => [title, String(data[key]?.length ?? 0)]) })
+
+  const filled = SECTIONS.filter(([key]) => data[key]?.length)
+  let y = height
+  for (const [key, title, columns] of filled) {
+    const rows = [...data[key]]
     const dateField = columns.find((c) => c[2] === 'date' || c[2] === 'time')?.[0]
     if (dateField) rows.sort((a, b) => String(a[dateField]).localeCompare(String(b[dateField])))
-    const body = rows.map((r, i) => `<tr>${columns.map((c) => `<td>${cell(r, c, `${key}-${i + 1}`)}</td>`).join('')}</tr>`)
-    const table = rows.length
-      ? `<div><table><thead><tr>${columns.map((c) => `<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${body.join('\n')}</tbody></table></div>`
-      : '<p>Belum ada data.</p>'
-    return { link: `<a href="#s${s}">${title} (${rows.length})</a>`, html: `<section id="s${s}"><h2>${title} (${rows.length})</h2>${table}</section>` }
-  })
+    const photoAt = columns.findIndex((c) => c[2] === 'photo' && rows.some((r) => r.image))
+    const shown = columns.filter((c, i) => c[2] !== 'photo' || i === photoAt)
+    if (y > height - (photoAt < 0 ? 45 : 70)) {
+      doc.addPage()
+      y = MARGIN
+    }
+    doc.setTextColor(...BLUE).setFont('helvetica', 'bold').setFontSize(14).text(`${title} (${rows.length})`, MARGIN, y + 4)
+    autoTable(doc, {
+      ...table,
+      startY: y + 7,
+      head: [shown.map((c) => c[1])],
+      body: rows.map((r) => shown.map((c) => clean(cell(r, c)))),
+      columnStyles: photoAt < 0 ? {} : { [photoAt]: { cellWidth: PHOTO + 5, minCellHeight: PHOTO + 5 } },
+      didDrawCell: (d) => {
+        if (d.section !== 'body' || d.column.index !== photoAt) return
+        const url = rows[d.row.index].image
+        if (typeof url !== 'string' || !url.startsWith('data:image/jpeg;base64,')) return
+        try {
+          const size = doc.getImageProperties(url)
+          const scale = PHOTO / Math.max(size.width, size.height)
+          doc.addImage(url, 'JPEG', d.cell.x + 2.5, d.cell.y + 2.5, size.width * scale, size.height * scale)
+        } catch {
+          doc.setFontSize(8).text('Foto rusak', d.cell.x + 2.5, d.cell.y + 6)
+        }
+      },
+    })
+    y = endY() + 8
+  }
 
-  const html = `<!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'">
-<title>Cadangan DUOSPACE</title>
-<style>
-:root{color-scheme:light dark}body{font-family:system-ui,sans-serif;margin:0 auto;max-width:70rem;padding:1rem}
-nav{display:flex;flex-wrap:wrap;gap:.5rem 1rem}section>div{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}
-th,td{border:1px solid #8886;padding:.4rem .6rem;text-align:left;vertical-align:top}td{white-space:pre-wrap;min-width:5rem}img{max-width:10rem;max-height:10rem}
-</style></head><body>
-<h1>Cadangan DUOSPACE</h1>
-<p>${esc(workspaceName)} · ${esc(members.map((m) => m.display_name).join(' & '))} · dibuat ${TIME.format(exportedAt)} WIB</p>
-<p>${avatars}</p>
-<nav>${sections.map((s) => s.link).join('')}</nav>
-${sections.map((s) => s.html).join('\n')}
-</body></html>`
-
-  return { html, photos }
+  const pages = doc.getNumberOfPages()
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i)
+    doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(120)
+    doc.text(`Halaman ${i} dari ${pages}`, width - MARGIN, height - 6, { align: 'right' })
+  }
+  return doc.output('arraybuffer')
 }

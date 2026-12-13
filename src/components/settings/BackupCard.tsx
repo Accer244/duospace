@@ -80,15 +80,15 @@ export function BackupCard({ membership }: { membership: Membership }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-ink-soft">
-        Unduh semua data ruang ini (tugas, agenda, catatan, wishlist, keuangan, target, obrolan, cerita, dan foto) sebagai satu file ZIP untuk kamu
-        simpan sendiri. Ekstrak, lalu buka Lihat-Cadangan.html di browser.
+        Unduh semua data ruang ini (tugas, agenda, catatan, wishlist, keuangan, target, obrolan, cerita, dan foto) sebagai satu file PDF untuk kamu
+        simpan sendiri.
       </p>
 
       <label className="flex min-h-11 cursor-pointer items-start gap-3">
         <input type="checkbox" className="mt-0.5 size-5 shrink-0" checked={photos} disabled={running !== null} onChange={(e) => setPhotos(e.target.checked)} />
         <span className="min-w-0">
           Sertakan foto
-          <span className="block text-sm text-ink-soft">Galeri, foto cerita, wishlist, dan avatar. File jauh lebih besar; matikan bila hanya butuh teks dan angka.</span>
+          <span className="block text-sm text-ink-soft">Galeri, foto cerita, dan wishlist. File jauh lebih besar; matikan bila hanya butuh teks dan angka.</span>
         </span>
       </label>
 

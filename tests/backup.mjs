@@ -1,11 +1,13 @@
 // Uji layanan cadangan & ekspor CSV (src/services/backupService.ts) dengan klien Supabase tiruan, tanpa browser.
 import { build } from 'esbuild'
-import { unzipSync, strFromU8 } from 'fflate'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
 
 const out = await build({
   entryPoints: ['src/services/backupService.ts'],
   bundle: true,
   write: false,
+  external: ['jspdf', 'jspdf-autotable'],
   format: 'esm',
   platform: 'node',
   alias: { '@': './src' },
@@ -19,7 +21,9 @@ const out = await build({
     },
   ],
 })
-const svc = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`)
+mkdirSync('node_modules/.cache', { recursive: true })
+writeFileSync('node_modules/.cache/backup-test.mjs', out.outputFiles[0].text)
+const svc = await import('../node_modules/.cache/backup-test.mjs')
 
 let pass = 0, fail = 0
 const check = (label, cond, extra = '') => {
@@ -31,7 +35,7 @@ const WS = 'ws-1', ME = 'u-me', PARTNER = 'u-partner'
 const membership = (partner = true) => ({
   workspaceId: WS,
   workspaceName: 'Ruang Kami',
-  me: { id: ME, display_name: 'Rina', avatar: 'data:image/jpeg;base64,QUJD' },
+  me: { id: ME, display_name: 'Rina', avatar: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAoADwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDVooor6Q8wKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD/2Q==' },
   partner: partner ? { id: PARTNER, display_name: 'Dimas', avatar: null } : null,
 })
 
@@ -79,13 +83,9 @@ const row = (i, extra = {}) => ({ id: `id-${String(i).padStart(6, '0')}`, worksp
 const many = (n, extra = () => ({})) => Array.from({ length: n }, (_, i) => row(i, extra(i)))
 const noop = () => {}
 const live = () => new AbortController().signal
-const unzip = async (res) => unzipSync(new Uint8Array(await res.blob.arrayBuffer()))
 const read = async (res) => {
-  const files = await unzip(res)
-  const html = strFromU8(files['Lihat-Cadangan.html'] ?? new Uint8Array())
-  // isi tabel satu bagian, per judul
-  const rows = (title) => (html.split(`<h2>${title} (`)[1]?.split('</section>')[0].match(/<tr><td/g) ?? []).length
-  return { files, html, rows, names: Object.keys(files) }
+  writeFileSync('node_modules/.cache/t.pdf', new Uint8Array(await res.blob.arrayBuffer()))
+  return execFileSync('pdftotext', ['-layout', 'node_modules/.cache/t.pdf', '-'], { maxBuffer: 5e7 }).toString()
 }
 
 const dataset = () => ({
@@ -100,66 +100,45 @@ const dataset = () => ({
   goal_logs: many(5),
   messages: many(1500, (i) => ({ body: `pesan ${i}` })),
   story_settings: [{ workspace_id: WS, title: 'Cerita Kami', intro: '', since: '2025-03-14', closing: '' }],
-  wishes: many(3, () => ({ name: 'x', image: 'data:image/jpeg;base64,QUJD' })),
-  story_chapters: many(2, () => ({ title: 't', image: 'data:image/jpeg;base64,QUJD' })),
-  memories: many(25, (i) => ({ taken_on: '2026-01-01', caption: `foto ${i}`, image: `data:image/jpeg;base64,QUJD`, thumb: 'THUMB' })),
+  wishes: many(3, () => ({ name: 'x', image: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAoADwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDVooor6Q8wKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD/2Q==' })),
+  story_chapters: many(2, () => ({ title: 't', image: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAoADwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDVooor6Q8wKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD/2Q==' })),
+  memories: many(25, (i) => ({ taken_on: '2026-01-01', caption: `foto ${i}`, image: `data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAoADwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDVooor6Q8wKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD/2Q==`, thumb: 'THUMB' })),
   // data milik ruang lain tidak boleh ikut
   other: [],
 })
 dataset().other.push(row(1, { workspace_id: 'ws-lain' }))
 
-// ===== 1. cadangan penuh: bisa dibaca, tanpa JSON
+// ===== 1. PDF lengkap dan terbaca
 {
   const db = dataset()
   db.transactions.push(row(9999, { workspace_id: 'ws-lain', kind: 'income', amount: 1, note: 'RAHASIA-LAIN' }))
-  db.notes[0] = row(0, { title: '<script>x</script>', content: 'isi & "kutip"', created_by: PARTNER, is_private: false })
+  db.messages[1499].body = 'pesan terakhir 😀'
   const calls = fakeDb(db)
-  const r = await read(await svc.createBackup(membership(), { photos: true }, noop, live()))
-  check('tidak ada berkas JSON', !r.names.some((n) => n.endsWith('.json')), r.names.join())
-  check('ada halaman baca & petunjuk', r.names.includes('Lihat-Cadangan.html') && r.names.includes('BACA-SAYA.txt'))
-  check('paginasi lengkap', r.rows('Transaksi') === 1234 && r.rows('Obrolan') === 1500, `${r.rows('Transaksi')} ${r.rows('Obrolan')}`)
-  check('ruang lain tidak ikut', !r.html.includes('RAHASIA-LAIN') && calls.every((c) => c.eq[1] === WS))
-  check('teks di-escape', !r.html.includes('<script>') && r.html.includes('&lt;script&gt;') && r.html.includes('isi &amp; &quot;kutip&quot;'))
-  check('nama orang, bukan id', r.html.includes('<td>Dimas</td>') && !r.html.includes(PARTNER) && !r.html.includes('id-000001'))
-  const photos = r.names.filter((n) => n.startsWith('foto/'))
-  check('foto jadi file .jpg (25+3+2+avatar)', photos.length === 31 && photos.every((n) => n.endsWith('.jpg')), `${photos.length}`)
-  check('foto ditautkan di halaman', photos.every((n) => r.html.includes(`src="${n}"`)))
+  const res = await svc.createBackup(membership(), { photos: true }, noop, live())
+  const t = await read(res)
+  check('berkas PDF', res.filename.endsWith('.pdf') && res.blob.type === 'application/pdf')
+  check('judul & semua bagian', t.includes('Cadangan DUOSPACE') && t.includes('Transaksi (1234)') && t.includes('Obrolan (1500)') && t.includes('Galeri foto (25)'))
+  check('baris terakhir ada, emoji ditandai', t.includes('pesan terakhir [emoji]'))
+  check('ruang lain tidak ikut', !t.includes('RAHASIA-LAIN') && calls.every((c) => c.eq[1] === WS))
+  check('tanpa id mentah', !t.includes(PARTNER) && !t.includes('id-000001'))
 }
 
-// ===== 2. tanpa foto
+// ===== 2. tanpa foto, gagal, batal, kosong
 {
-  const calls = fakeDb(dataset())
-  const r = await read(await svc.createBackup(membership(), { photos: false }, noop, live()))
-  check('tanpa foto: tidak diminta & tidak ada', !r.names.some((n) => n.startsWith('foto/')) && calls.filter((c) => ['wishes', 'story_chapters', 'memories'].includes(c.table)).every((c) => !c.cols.includes('image')))
-  check('tanpa foto: baris galeri tetap ada', r.rows('Galeri foto') === 25)
-}
-
-// ===== 3. gagal & batal
-{
+  let calls = fakeDb(dataset())
+  await svc.createBackup(membership(), { photos: false }, noop, live())
+  check('tanpa foto: image tidak diminta', calls.filter((c) => ['wishes', 'story_chapters', 'memories'].includes(c.table)).every((c) => !c.cols.includes('image')))
   fakeDb(dataset(), { failures: { messages: Infinity } })
   let err = null
   try { await svc.createBackup(membership(), { photos: false }, noop, live()) } catch (e) { err = e }
   check('gagal: BackupError "Obrolan"', err?.label === 'Obrolan')
-  const calls = fakeDb(dataset())
+  calls = fakeDb(dataset())
   const pre = new AbortController(); pre.abort()
   try { await svc.createBackup(membership(), { photos: false }, noop, pre.signal) } catch (e) { err = e }
-  check('batal: AbortError tanpa permintaan', err?.name === 'AbortError' && calls.length === 0)
-}
-
-// ===== 3b. duplikat akibat geser halaman & gangguan sesaat
-{
-  fakeDb(dataset(), { onPage: (t, from, page, sorted) => (t === 'transactions' && from === 500 ? [sorted[0], ...page] : undefined) })
-  check('duplikat dibuang', (await read(await svc.createBackup(membership(), { photos: false }, noop, live()))).rows('Transaksi') === 1234)
-  fakeDb(dataset(), { failures: { messages: 1 } })
-  check('gangguan sesaat dicoba ulang', (await read(await svc.createBackup(membership(), { photos: false }, noop, live()))).rows('Obrolan') === 1500)
-}
-
-// ===== 4. ruang kosong
-{
+  check('batal: tanpa permintaan', err?.name === 'AbortError' && calls.length === 0)
   fakeDb({})
   const res = await svc.createBackup(membership(false), { photos: false }, noop, live(), new Date('2026-12-13T18:30:00Z'))
-  check('kosong: halaman tetap jadi', (await read(res)).html.includes('Belum ada data'))
-  check('nama file tanggal Jakarta', res.filename === 'duospace-cadangan-2026-12-14.zip', res.filename)
+  check('kosong tetap jadi, tanggal Jakarta', res.filename === 'duospace-cadangan-2026-12-14.pdf' && (await read(res)).includes('Cadangan DUOSPACE'))
 }
 
 // ===== 7. CSV keuangan

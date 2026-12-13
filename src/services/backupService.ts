@@ -1,7 +1,6 @@
-import { Zip, ZipDeflate, ZipPassThrough, strToU8 } from 'fflate'
 import { getSupabase } from '@/lib/supabase'
 import type { Membership } from '@/types/auth'
-import { buildReport, type Row } from '@/utils/backupReport'
+import type { Row } from '@/utils/backupReport'
 import { toCsv } from '@/utils/csv'
 import { dateKey } from '@/utils/jakarta'
 
@@ -133,60 +132,13 @@ export async function createBackup(
   }
 
   onProgress({ done: jobs.length, total, label: 'Menyusun file' })
-  const members = [membership.me, ...(membership.partner ? [membership.partner] : [])].map((m) => ({
-    id: m.id,
-    display_name: m.display_name,
-    avatar: options.photos ? m.avatar : null,
-  }))
-  const report = buildReport({ workspaceName: membership.workspaceName, exportedAt: now, members, data })
-  const readme = [
-    'CADANGAN DUOSPACE',
-    '',
-    '1. Ekstrak dulu file ZIP ini (klik kanan > Extract All, atau "Ekstrak" di HP).',
-    '2. Buka "Lihat-Cadangan.html" dengan Chrome, Edge, atau browser lain. Tidak perlu internet.',
-    ...(options.photos ? ['3. Semua foto juga tersimpan sebagai file biasa di folder "foto".'] : []),
-    '',
-    'Isinya hanya data yang dapat kamu lihat. File tidak dienkripsi, simpan di tempat aman.',
-  ].join('\r\n')
-  const blob = await zipFiles(
-    [
-      { name: 'BACA-SAYA.txt', bytes: strToU8(readme) },
-      { name: 'Lihat-Cadangan.html', bytes: strToU8(report.html) },
-      ...report.photos.map((p) => ({ ...p, stored: true })),
-    ],
-    now,
-    signal,
-  )
-  return { blob, filename: `duospace-cadangan-${dateKey(now)}.zip`, bytes: blob.size, counts }
-}
-
-/** Susun ZIP bertahap (jeda ke browser tiap ~2 MB). Foto JPEG disimpan apa adanya, tidak dikompres ulang. */
-async function zipFiles(entries: { name: string; bytes: Uint8Array; stored?: boolean }[], now: Date, signal: AbortSignal): Promise<Blob> {
-  const out: Uint8Array[] = []
-  let failure: Error | null = null
-  const zip = new Zip((err, chunk) => {
-    if (err) failure = err
-    else out.push(chunk)
-  })
-  let since = 0
-  for (const entry of entries) {
-    if (signal.aborted) {
-      zip.terminate()
-      throw aborted()
-    }
-    const file = entry.stored ? new ZipPassThrough(entry.name) : new ZipDeflate(entry.name, { level: 6 })
-    file.mtime = now
-    zip.add(file)
-    file.push(entry.bytes, true)
-    since += entry.bytes.length
-    if (since > 2_000_000) {
-      since = 0
-      await new Promise((resolve) => setTimeout(resolve))
-    }
-  }
-  zip.end()
-  if (failure) throw failure
-  return new Blob(out as BlobPart[], { type: 'application/zip' })
+  const members = [membership.me, ...(membership.partner ? [membership.partner] : [])].map((m) => ({ id: m.id, display_name: m.display_name }))
+  // Pustaka PDF cukup besar: baru diunduh saat cadangan dibuat.
+  const { buildReport } = await import('@/utils/backupReport')
+  if (signal.aborted) throw aborted()
+  const pdf = buildReport({ workspaceName: membership.workspaceName, exportedAt: now, members, data })
+  const blob = new Blob([pdf], { type: 'application/pdf' })
+  return { blob, filename: `duospace-cadangan-${dateKey(now)}.pdf`, bytes: blob.size, counts }
 }
 
 /** Keuangan (transaksi + transfer antar dompet) sebagai CSV untuk Excel/Google Sheets. */
