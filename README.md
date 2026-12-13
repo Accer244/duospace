@@ -20,7 +20,7 @@ Isi `.env` dari Supabase > Project Settings > API:
 Jangan pernah mengisi service_role / secret key. Aplikasi akan menolak key tersebut.
 
 ## Setup Supabase
-1. SQL Editor: jalankan sekali, berurutan: `supabase/001_auth_workspace.sql`, `002_fix_slot.sql`, `003_dashboard.sql`, `004_tasks_events.sql`, `005_notes_wishlist.sql`, `006_money.sql`, `007_goals_chat.sql`, `008_bot.sql`, `009_bot_grants.sql`, `010_wallets.sql`.
+1. SQL Editor: jalankan sekali, berurutan: `supabase/001_auth_workspace.sql`, `002_fix_slot.sql`, `003_dashboard.sql`, `004_tasks_events.sql`, `005_notes_wishlist.sql`, `006_money.sql`, `007_goals_chat.sql`, `008_bot.sql`, `009_bot_grants.sql`, `010_wallets.sql`, `011_wallets_v2.sql`.
 2. Authentication > Sign In / Providers: matikan **Allow new users to sign up**.
 3. Authentication > Users > Add user > Create new user: buat dua akun, centang **Auto Confirm User**.
 4. Authentication > URL Configuration: Site URL `http://localhost:5173/`, Redirect URLs `http://localhost:5173/reset-password`.

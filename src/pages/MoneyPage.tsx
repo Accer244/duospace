@@ -1,6 +1,8 @@
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Wallet as WalletIcon } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { TransferForm } from '@/components/money/TransferForm'
+import { TransfersCard } from '@/components/money/TransfersCard'
 import { WalletForm } from '@/components/money/WalletForm'
 import { WalletsSection } from '@/components/money/WalletsSection'
 import { TransactionForm } from '@/components/money/TransactionForm'
@@ -17,16 +19,31 @@ import { useLive } from '@/hooks/useLive'
 import { useNow } from '@/hooks/useNow'
 import { useToast } from '@/hooks/useToast'
 import {
+  assignUnassigned,
+  countUnassigned,
   deleteTransaction,
+  deleteTransfer,
+  listBreakdownRows,
   listTransactions,
+  listTransfers,
   listWallets,
   saveTransaction,
+  saveTransfer,
   saveWallet,
   setWalletArchived,
   walletTotals,
 } from '@/services/moneyService'
 import type { Membership } from '@/types/auth'
-import { KIND_LABEL, type Transaction, type TransactionInput, type TransactionKind, type Wallet, type WalletInput } from '@/types/money'
+import {
+  KIND_LABEL,
+  type Transaction,
+  type TransactionInput,
+  type TransactionKind,
+  type Transfer,
+  type TransferInput,
+  type Wallet,
+  type WalletInput,
+} from '@/types/money'
 import { authErrorMessage } from '@/utils/authErrors'
 import { formatRupiah } from '@/utils/format'
 import { addMonths, dateKey, formatDateKey } from '@/utils/jakarta'
@@ -68,6 +85,17 @@ function Money({ membership }: { membership: Membership }) {
   const { data: totals, reload: reloadTotals } = useLive(walletTotals, 'transactions')
   const [walletEdit, setWalletEdit] = useState<Wallet | 'new' | null>(null)
   const bd = useMemo(() => (data ? breakdown(data) : null), [data])
+  const transferFetcher = useCallback(() => listTransfers(workspaceId, month), [workspaceId, month])
+  const { data: transfers, reload: reloadTransfers } = useLive(transferFetcher, 'transfers')
+  const { data: unassigned, reload: reloadUnassigned } = useLive(countUnassigned, 'transactions')
+  const [scope, setScope] = useState<'month' | 'all'>('month')
+  const allFetcher = useCallback(() => (scope === 'all' ? listBreakdownRows(workspaceId) : Promise.resolve([])), [workspaceId, scope])
+  const { data: allRows } = useLive(allFetcher, 'transactions')
+  const rundown = useMemo(() => (scope === 'all' ? (allRows ? breakdown(allRows) : null) : bd), [scope, allRows, bd])
+  const sourcesTotal = rundown?.sources.reduce((sum, s) => sum + s.total, 0) ?? 0
+  const [transferOpen, setTransferOpen] = useState(false)
+  const [removingTransfer, setRemovingTransfer] = useState<Transfer | null>(null)
+  const [assignTo, setAssignTo] = useState<Wallet | null>(null)
   const summary = useMemo(() => (data ? summarize(data) : null), [data])
 
   const creating = params.has('new')
@@ -108,6 +136,39 @@ function Money({ membership }: { membership: Membership }) {
     toast({ tone: 'success', title: walletEdit === 'new' ? 'Dompet ditambahkan' : 'Dompet diperbarui' })
     setWalletEdit(null)
     await reloadWallets()
+  }
+  const submitTransfer = async (input: TransferInput) => {
+    await saveTransfer(workspaceId, input)
+    toast({ tone: 'success', title: 'Transfer dicatat' })
+    setTransferOpen(false)
+    setMonth(monthOf(input.occurred_on))
+    await Promise.all([reloadTransfers(), reloadTotals()])
+  }
+  const removeTransfer = async () => {
+    if (!removingTransfer) return
+    setBusy(true)
+    try {
+      await deleteTransfer(removingTransfer.id)
+      toast({ tone: 'success', title: 'Transfer dihapus' })
+      await Promise.all([reloadTransfers(), reloadTotals()])
+    } catch (e) {
+      toast({ tone: 'error', title: 'Gagal menghapus', description: authErrorMessage(e) })
+    }
+    setBusy(false)
+    setRemovingTransfer(null)
+  }
+  const doAssign = async () => {
+    if (!assignTo) return
+    setBusy(true)
+    try {
+      await assignUnassigned(assignTo.id)
+      toast({ tone: 'success', title: `Transaksi lama dipasang ke ${assignTo.name}` })
+      await Promise.all([reload(), reloadTotals(), reloadUnassigned()])
+    } catch (e) {
+      toast({ tone: 'error', title: 'Gagal memasang dompet', description: authErrorMessage(e) })
+    }
+    setBusy(false)
+    setAssignTo(null)
   }
   const archiveWallet = async (w: Wallet, archived: boolean) => {
     await setWalletArchived(w.id, archived)
@@ -185,10 +246,19 @@ function Money({ membership }: { membership: Membership }) {
             month={bd?.wallets ?? new Map()}
             onAdd={() => setWalletEdit('new')}
             onEdit={setWalletEdit}
+            onTransfer={() => setTransferOpen(true)}
+            unassigned={unassigned ?? 0}
+            onAssign={setAssignTo}
             onRestore={(w) =>
               void archiveWallet(w, false).catch((e) => toast({ tone: 'error', title: 'Gagal', description: authErrorMessage(e) }))
             }
           />
+        </div>
+      )}
+
+      {wallets && transfers && transfers.length > 0 && (
+        <div className="mb-6">
+          <TransfersCard transfers={transfers} wallets={wallets} onRemove={setRemovingTransfer} />
         </div>
       )}
 
@@ -266,47 +336,59 @@ function Money({ membership }: { membership: Membership }) {
             </Card>
           </div>
 
-          {bd && (
-            <div className="grid gap-6 lg:grid-cols-2">
-              <Card>
-                <h2>Metode pembayaran</h2>
-                <ul className="mt-4 space-y-4">
-                  {bd.methods.map((m) => (
-                    <li key={m.name} className="space-y-1.5">
-                      <p className="font-semibold break-words">{m.name}</p>
-                      <Bar
-                        percent={share(m.expense + m.income, bd.methods[0] ? bd.methods[0].expense + bd.methods[0].income : 0)}
-                        tone="sky"
-                      />
-                      <p className="flex flex-wrap justify-between gap-x-4 text-sm text-ink-soft">
-                        <span>Keluar {formatRupiah(m.expense)}</span>
-                        <span>Masuk {formatRupiah(m.income)}</span>
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-              <Card>
-                <h2>Sumber pemasukan</h2>
-                {bd.sources.length === 0 ? (
-                  <p className="mt-3 text-ink-soft">Belum ada pemasukan bulan ini.</p>
-                ) : (
+          {rundown && (
+            <div className="space-y-3">
+              <div role="group" aria-label="Periode rincian" className="flex flex-wrap gap-2">
+                {(['month', 'all'] as const).map((k) => (
+                  <Button key={k} variant={scope === k ? 'primary' : 'secondary'} aria-pressed={scope === k} onClick={() => setScope(k)}>
+                    {k === 'month' ? 'Bulan dipilih' : 'Semua waktu'}
+                  </Button>
+                ))}
+              </div>
+              <div className="grid gap-6 lg:grid-cols-2">
+                <Card>
+                  <h2>Metode pembayaran</h2>
                   <ul className="mt-4 space-y-4">
-                    {bd.sources.map((s) => (
-                      <li key={s.name} className="space-y-1.5">
-                        <p className="flex justify-between gap-3">
-                          <span className="min-w-0 font-semibold break-words">{s.name}</span>
-                          <span className="shrink-0">
-                            {formatRupiah(s.total)}{' '}
-                            <span className="text-sm text-ink-soft">({Math.round((s.total / summary.income) * 100)}%)</span>
-                          </span>
+                    {rundown.methods.map((m) => (
+                      <li key={m.name} className="space-y-1.5">
+                        <p className="font-semibold break-words">{m.name}</p>
+                        <Bar
+                          percent={share(
+                            m.expense + m.income,
+                            rundown.methods[0] ? rundown.methods[0].expense + rundown.methods[0].income : 0,
+                          )}
+                          tone="sky"
+                        />
+                        <p className="flex flex-wrap justify-between gap-x-4 text-sm text-ink-soft">
+                          <span>Keluar {formatRupiah(m.expense)}</span>
+                          <span>Masuk {formatRupiah(m.income)}</span>
                         </p>
-                        <Bar percent={share(s.total, bd.sources[0]?.total ?? 0)} tone="sky" />
                       </li>
                     ))}
                   </ul>
-                )}
-              </Card>
+                </Card>
+                <Card>
+                  <h2>Sumber pemasukan</h2>
+                  {rundown.sources.length === 0 ? (
+                    <p className="mt-3 text-ink-soft">Belum ada pemasukan pada periode ini.</p>
+                  ) : (
+                    <ul className="mt-4 space-y-4">
+                      {rundown.sources.map((s) => (
+                        <li key={s.name} className="space-y-1.5">
+                          <p className="flex justify-between gap-3">
+                            <span className="min-w-0 font-semibold break-words">{s.name}</span>
+                            <span className="shrink-0">
+                              {formatRupiah(s.total)}{' '}
+                              <span className="text-sm text-ink-soft">({Math.round((s.total / sourcesTotal) * 100)}%)</span>
+                            </span>
+                          </p>
+                          <Bar percent={share(s.total, rundown.sources[0]?.total ?? 0)} tone="sky" />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Card>
+              </div>
             </div>
           )}
 
@@ -387,6 +469,35 @@ function Money({ membership }: { membership: Membership }) {
           />
         )}
       </Modal>
+
+      <Modal open={transferOpen} onClose={() => setTransferOpen(false)} title="Transfer antar dompet" variant="sheet">
+        {transferOpen && <TransferForm wallets={(wallets ?? []).filter((w) => !w.archived)} today={today} onSubmit={submitTransfer} />}
+      </Modal>
+
+      <ConfirmDialog
+        open={removingTransfer !== null}
+        title="Hapus transfer ini?"
+        description={
+          removingTransfer
+            ? `Transfer ${formatRupiah(removingTransfer.amount)} akan dihapus dan saldo dompet kembali seperti sebelumnya.`
+            : ''
+        }
+        confirmLabel="Hapus"
+        tone="danger"
+        loading={busy}
+        onCancel={() => setRemovingTransfer(null)}
+        onConfirm={removeTransfer}
+      />
+
+      <ConfirmDialog
+        open={assignTo !== null}
+        title={`Pasang ke ${assignTo?.name ?? ''}?`}
+        description={`Semua transaksi lama tanpa dompet (${unassigned ?? 0}) akan dipasang ke dompet ini dan ikut dihitung di saldonya. Atur saldo awal dompet bila perlu.`}
+        confirmLabel="Pasang"
+        loading={busy}
+        onCancel={() => setAssignTo(null)}
+        onConfirm={doAssign}
+      />
 
       <ConfirmDialog
         open={removing !== null}

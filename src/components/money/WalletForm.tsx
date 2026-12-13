@@ -16,6 +16,7 @@ export function WalletForm({ wallet, onSubmit, onArchive }: Props) {
   const [name, setName] = useState(wallet?.name ?? '')
   const [kind, setKind] = useState<WalletKind>(wallet?.kind ?? 'bank')
   const [opening, setOpening] = useState(wallet ? String(wallet.opening_balance) : '')
+  const [isPrivate, setIsPrivate] = useState(wallet?.is_private ?? false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const balance = Number(opening || '0')
@@ -33,7 +34,7 @@ export function WalletForm({ wallet, onSubmit, onArchive }: Props) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (name.trim()) void run(() => onSubmit({ name: name.trim(), kind, opening_balance: balance }))
+    if (name.trim()) void run(() => onSubmit({ name: name.trim(), kind, opening_balance: balance, is_private: isPrivate }))
   }
 
   return (
@@ -54,6 +55,19 @@ export function WalletForm({ wallet, onSubmit, onArchive }: Props) {
         onChange={(e) => setOpening(e.target.value.replace(/\D/g, '').slice(0, 12))}
         hint={balance > 0 ? formatRupiah(balance) : 'Kosongkan bila mulai dari nol.'}
       />
+      {wallet ? (
+        wallet.is_private && <p className="text-sm text-ink-soft">Dompet pribadi: hanya kamu yang melihat dompet ini dan transaksinya.</p>
+      ) : (
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-1 size-4" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
+          <span>
+            <span className="font-semibold">Dompet pribadi</span>
+            <span className="block text-ink-soft">
+              Hanya kamu yang melihat dompet ini dan transaksinya. Tidak bisa diubah setelah dibuat.
+            </span>
+          </span>
+        </label>
+      )}
       {error && (
         <p role="alert" className="text-sm text-bad">
           {error}

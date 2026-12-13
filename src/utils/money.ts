@@ -61,7 +61,7 @@ export interface Breakdown {
   wallets: Map<string, PersonTotals>
 }
 
-export function breakdown(transactions: Transaction[]): Breakdown {
+export function breakdown(transactions: Pick<Transaction, 'kind' | 'amount' | 'category' | 'method' | 'wallet_id'>[]): Breakdown {
   const methods = new Map<string, PersonTotals>()
   const sources = new Map<string, number>()
   const wallets = new Map<string, PersonTotals>()
@@ -85,8 +85,8 @@ export function breakdown(transactions: Transaction[]): Breakdown {
   }
 }
 
-/** Saldo = saldo awal + total masuk - total keluar (sepanjang waktu). */
+/** Saldo = saldo awal + masuk - keluar + transfer masuk - transfer keluar (sepanjang waktu). */
 export function balanceOf(wallet: Wallet, totals: Map<string, WalletTotals>): number {
   const t = totals.get(wallet.id)
-  return wallet.opening_balance + (t?.income ?? 0) - (t?.expense ?? 0)
+  return wallet.opening_balance + (t?.income ?? 0) - (t?.expense ?? 0) + (t?.transfer_in ?? 0) - (t?.transfer_out ?? 0)
 }

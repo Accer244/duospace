@@ -47,6 +47,8 @@ export interface WalletInput {
   name: string
   kind: WalletKind
   opening_balance: number
+  /** Hanya bisa ditentukan saat dompet dibuat. */
+  is_private: boolean
 }
 
 export interface Wallet extends WalletInput {
@@ -58,4 +60,20 @@ export interface Wallet extends WalletInput {
 export interface WalletTotals {
   income: number
   expense: number
+  transfer_in: number
+  transfer_out: number
+}
+
+export interface TransferInput {
+  from_wallet_id: string
+  to_wallet_id: string
+  amount: number
+  occurred_on: string
+  note: string
+}
+
+export interface Transfer extends TransferInput {
+  id: string
+  created_by: string | null
+  created_at: string
 }

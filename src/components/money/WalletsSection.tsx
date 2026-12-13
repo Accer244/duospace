@@ -1,6 +1,7 @@
-import { Pencil, Plus } from 'lucide-react'
+import { ArrowLeftRight, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { Select } from '@/components/ui/Field'
 import { Card } from '@/components/ui/Card'
 import { IconButton } from '@/components/ui/IconButton'
 import { WALLET_KIND_LABEL, type Wallet, type WalletTotals } from '@/types/money'
@@ -15,12 +16,19 @@ interface Props {
   onAdd: () => void
   onEdit: (w: Wallet) => void
   onRestore: (w: Wallet) => void
+  onTransfer: () => void
+  /** Jumlah transaksi lama tanpa dompet. */
+  unassigned: number
+  onAssign: (w: Wallet) => void
 }
 
-export function WalletsSection({ wallets, totals, month, onAdd, onEdit, onRestore }: Props) {
+export function WalletsSection({ wallets, totals, month, onAdd, onEdit, onRestore, onTransfer, unassigned, onAssign }: Props) {
   const [showArchived, setShowArchived] = useState(false)
+  const [target, setTarget] = useState('')
   const active = wallets.filter((w) => !w.archived)
   const archived = wallets.filter((w) => w.archived)
+  const shared = active.filter((w) => !w.is_private)
+  const chosen = shared.find((w) => w.id === target) ?? shared[0]
   const total = active.reduce((sum, w) => sum + balanceOf(w, totals), 0)
 
   return (
@@ -34,9 +42,14 @@ export function WalletsSection({ wallets, totals, month, onAdd, onEdit, onRestor
             </p>
           )}
         </div>
-        <Button variant="secondary" onClick={onAdd}>
-          <Plus className="size-4.5" aria-hidden="true" /> Tambah dompet
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" disabled={active.length < 2} onClick={onTransfer}>
+            <ArrowLeftRight className="size-4.5" aria-hidden="true" /> Transfer
+          </Button>
+          <Button variant="secondary" onClick={onAdd}>
+            <Plus className="size-4.5" aria-hidden="true" /> Tambah dompet
+          </Button>
+        </div>
       </div>
 
       {active.length === 0 ? (
@@ -51,7 +64,10 @@ export function WalletsSection({ wallets, totals, month, onAdd, onEdit, onRestor
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold break-words">{w.name}</p>
-                    <p className="text-xs text-ink-soft">{WALLET_KIND_LABEL[w.kind]}</p>
+                    <p className="text-xs text-ink-soft">
+                      {WALLET_KIND_LABEL[w.kind]}
+                      {w.is_private ? ' · Pribadi' : ''}
+                    </p>
                   </div>
                   <IconButton label={`Ubah dompet ${w.name}`} onClick={() => onEdit(w)}>
                     <Pencil className="size-4.5" aria-hidden="true" />
@@ -59,12 +75,34 @@ export function WalletsSection({ wallets, totals, month, onAdd, onEdit, onRestor
                 </div>
                 <p className={`mt-2 text-xl font-bold break-all ${balance < 0 ? 'text-bad' : ''}`}>{formatRupiah(balance)}</p>
                 <p className="mt-1 text-xs text-ink-soft">
-                  Bulan ini: <span className="text-ok">+{formatRupiah(m.income)}</span> · <span className="text-bad">−{formatRupiah(m.expense)}</span>
+                  Bulan ini: <span className="text-ok">+{formatRupiah(m.income)}</span> ·{' '}
+                  <span className="text-bad">−{formatRupiah(m.expense)}</span>
                 </p>
               </li>
             )
           })}
         </ul>
+      )}
+
+      {unassigned > 0 && chosen && (
+        <div className="mt-4 rounded-2xl border border-line bg-surface-2 p-4 text-sm">
+          <p>
+            Ada <span className="font-bold">{unassigned}</span> transaksi lama tanpa dompet. Pasang semuanya ke satu dompet bersama agar
+            ikut dihitung di saldo.
+          </p>
+          <div className="mt-3 flex flex-wrap items-end gap-2">
+            <Select label="Pasang ke dompet" value={chosen.id} onChange={(e) => setTarget(e.target.value)}>
+              {shared.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </Select>
+            <Button variant="secondary" onClick={() => onAssign(chosen)}>
+              Pasang
+            </Button>
+          </div>
+        </div>
       )}
 
       {archived.length > 0 && (

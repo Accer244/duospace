@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #36 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #37 — 12 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -222,6 +222,13 @@ Tahap 3 — Authentication & dua pengguna.
   - Aplikasi: `WalletsSection.tsx` (kartu dompet: saldo = saldo awal + masuk - keluar, masuk/keluar bulan ini, total saldo, tambah/ubah/arsip/aktifkan kembali), `WalletForm.tsx`, `TransactionForm.tsx` (+ pilih Dompet, + Metode pembayaran dengan saran Tunai/Transfer/QRIS/Kartu debit/Kartu kredit/E-wallet), `MoneyPage.tsx` (kartu "Metode pembayaran" keluar/masuk per metode, kartu "Sumber pemasukan" per kategori pemasukan, baris transaksi memuat dompet & metode), `moneyService.ts`, `utils/money.ts` (`breakdown`, `balanceOf`), `types/money.ts`.
   - Keputusan: dompet bersama (seperti semua transaksi); saldo awal tidak negatif (saldo bisa negatif bila pengeluaran melebihi); TIDAK ada transfer antar dompet, tanpa kartu kredit/utang khusus, ringkasan metode hanya bulan yang dipilih.
   - Uji sandbox: typecheck, lint, build lulus; RLS 96/96 (PGlite, termasuk dompet); browser (Supabase tiruan berstatus) 360 & 1280 px: tambah dompet, catat transaksi dengan dompet+metode, saldo/rincian benar, arsip/aktifkan, tanpa overflow, 0 page error. BELUM: Supabase asli (010 belum dijalankan user), realtime dompet antar perangkat, HP asli.
+
+- Diskusi 12 Des 2026: user minta 4 batasan Money v2 dikerjakan. Dibuat `supabase/011_wallets_v2.sql` (jalankan SETELAH 010, sekali; WAJIB sebelum memasang kode baru):
+  1. TRANSFER antar dompet: tabel `transfers` (dari, ke, jumlah, tanggal, catatan; bukan pemasukan/pengeluaran; tanpa edit, hanya hapus), trigger `check_transfer` (dua dompet terlihat, satu ruang, sama jenis pribadi/bersama), `wallet_totals()` kini mengembalikan `transfer_in/out`; saldo = saldo awal + masuk - keluar + transfer masuk - transfer keluar. UI: tombol Transfer, `TransferForm.tsx`, `TransfersCard.tsx` (transfer bulan dipilih, bisa dihapus).
+  2. RINCIAN semua waktu: tombol "Bulan dipilih / Semua waktu" di kartu Metode pembayaran & Sumber pemasukan (`listBreakdownRows`, maks 10.000 baris).
+  3. DOMPET PRIBADI: `wallets.is_private` (hanya saat dibuat, tidak bisa diubah); RLS wallets & transactions diganti: dompet pribadi + transaksi di dalamnya hanya terlihat pembuatnya; aktivitas dashboard tidak dibuat untuk dompet pribadi; transfer pribadi<->bersama ditolak. Catatan: transaksi di dompet pribadi juga tidak masuk ringkasan Beranda pasangan.
+  4. PASANG DOMPET ke transaksi lama: banner "Ada N transaksi lama tanpa dompet" + pilih dompet BERSAMA + konfirmasi (`assignUnassigned`, update massal `wallet_id is null`). Dompet pribadi sengaja tidak bisa jadi tujuan (agar transaksi pasangan tidak hilang dari pandangannya).
+  - Uji sandbox: typecheck, lint, build lulus; RLS 124/124 (PGlite); browser berstatus 360 & 1280 px 11/11 (pasang lama, transfer, hapus transfer, semua waktu, dompet pribadi). BELUM: Supabase asli (011 belum dijalankan user), HP asli, dua akun nyata untuk dompet pribadi.
 
 ## J. Instruksi Melanjutkan Project
 1. Baca PROMPT UTAMA DUOSPACE + POINT.md ini.

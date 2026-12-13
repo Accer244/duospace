@@ -102,6 +102,39 @@ check('metode terlalu panjang ditolak', (await as(A, `insert into transactions (
 check('arsipkan dompet', !(await as(B, `update wallets set archived=true where id='${w1}' returning id`)).error)
 check('kolom workspace dompet tidak bisa diubah', (await as(A, `update wallets set workspace_id=gen_random_uuid() where id='${w1}'`)).error)
 
+// --- Dompet v2 (011): pribadi + transfer ---
+const wp = (await as(A, `insert into wallets (workspace_id,name,kind,is_private) values ('${ws}','Pribadi A','bank',true) returning id`)).rows[0]?.id
+const wp2 = (await as(A, `insert into wallets (workspace_id,name,kind,is_private) values ('${ws}','Pribadi A2','cash',true) returning id`)).rows[0]?.id
+const ws2 = (await as(A, `insert into wallets (workspace_id,name,kind) values ('${ws}','Bersama 2','cash') returning id`)).rows[0]?.id
+await as(B, `update wallets set archived=false where id='${w1}'`)
+check('pembuat membuat dompet pribadi', !!wp && !!wp2)
+check('pasangan tidak melihat dompet pribadi', (await as(B, `select * from wallets where is_private`)).rows.length === 0)
+check('pemilik melihat dompet pribadi', (await as(A, `select * from wallets where is_private`)).rows.length === 2)
+check('is_private tidak bisa diubah', (await as(A, `update wallets set is_private=false where id='${wp}'`)).error)
+check('pasangan tidak bisa mengubah dompet pribadi', !(await as(B, `update wallets set name='x' where id='${wp}' returning id`)).rows.length)
+check('transaksi di dompet pribadi dibuat pemilik', !(await as(A, `insert into transactions (workspace_id,kind,amount,occurred_on,wallet_id) values ('${ws}','expense',777,current_date,'${wp}')`)).error)
+check('pasangan tidak melihat transaksi dompet pribadi', (await as(B, `select * from transactions where amount=777`)).rows.length === 0)
+check('pemilik melihat transaksi dompet pribadi', (await as(A, `select * from transactions where amount=777`)).rows.length === 1)
+check('pasangan tidak bisa memakai dompet pribadi', (await as(B, `insert into transactions (workspace_id,kind,amount,occurred_on,wallet_id) values ('${ws}','expense',1,current_date,'${wp}')`)).error)
+check('tidak ada aktivitas dari dompet pribadi', (await db.query(`select count(*)::int n from activities where kind='transaction_created'`)).rows[0].n === 3)
+check('wallet_totals tidak membocorkan dompet pribadi', (await as(B, 'select * from wallet_totals()')).rows.every((r) => r.wallet_id !== wp))
+const tr = (await as(A, `insert into transfers (workspace_id,from_wallet_id,to_wallet_id,amount,occurred_on) values ('${ws}','${w1}','${ws2}',50000,current_date) returning id`))
+check('transfer antar dompet bersama', !tr.error)
+check('pasangan melihat transfer bersama', (await as(B, 'select * from transfers')).rows.length === 1)
+check('transfer ke diri sendiri ditolak', (await as(A, `insert into transfers (workspace_id,from_wallet_id,to_wallet_id,amount,occurred_on) values ('${ws}','${w1}','${w1}',1,current_date)`)).error)
+check('transfer campur pribadi-bersama ditolak', (await as(A, `insert into transfers (workspace_id,from_wallet_id,to_wallet_id,amount,occurred_on) values ('${ws}','${wp}','${w1}',1,current_date)`)).error)
+check('transfer antar dompet pribadi sendiri', !(await as(A, `insert into transfers (workspace_id,from_wallet_id,to_wallet_id,amount,occurred_on) values ('${ws}','${wp}','${wp2}',999,current_date)`)).error)
+check('pasangan tidak melihat transfer pribadi', (await as(B, 'select * from transfers where amount=999')).rows.length === 0)
+check('pasangan tidak bisa transfer dari dompet pribadi', (await as(B, `insert into transfers (workspace_id,from_wallet_id,to_wallet_id,amount,occurred_on) values ('${ws}','${wp}','${wp2}',1,current_date)`)).error)
+check('orang luar tidak melihat transfer', (await as(X, 'select * from transfers')).rows.length === 0)
+check('jumlah transfer nol ditolak', (await as(A, `insert into transfers (workspace_id,from_wallet_id,to_wallet_id,amount,occurred_on) values ('${ws}','${w1}','${ws2}',0,current_date)`)).error)
+const tt = Object.fromEntries((await as(B, 'select * from wallet_totals()')).rows.map((r) => [r.wallet_id, r]))
+check('saldo transfer: keluar dari BCA', Number(tt[w1]?.transfer_out) === 50000 && Number(tt[w1]?.income) === 500000)
+check('saldo transfer: masuk ke dompet tujuan', Number(tt[ws2]?.transfer_in) === 50000)
+check('transfer bisa dihapus peserta', (await as(B, `delete from transfers where id='${tr.rows[0]?.id}' returning id`)).rows.length === 1)
+check('transfer tidak bisa diedit', (await as(A, `update transfers set amount=1`)).error)
+check('anon ditolak transfers', (await as('', 'select * from transfers', 'anon')).error)
+
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
