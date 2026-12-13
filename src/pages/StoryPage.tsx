@@ -1,24 +1,83 @@
-import { ArrowRight, Heart } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Heart } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { BrandMark } from '@/components/system/BrandMark'
 import { Spinner } from '@/components/ui/Spinner'
-import { STORY, type StoryChapter } from '@/data/story'
+import { STORY } from '@/data/story'
 import { useAuth } from '@/hooks/useAuth'
 import { useNow } from '@/hooks/useNow'
 import { useReveal } from '@/hooks/useReveal'
+import { env } from '@/lib/env'
+import { fetchStory } from '@/services/storyService'
 import { cn } from '@/utils/cn'
 import { dateKey, formatDateKey } from '@/utils/jakarta'
 
+/** Bentuk cerita yang siap ditampilkan (tanggal ISO, gambar sudah berupa alamat). */
+interface View {
+  title: string
+  intro: string
+  since: string
+  closing: string
+  chapters: { key: string; date: string; title: string; text: string; src: string | null }[]
+}
+
 const DAY = 86_400_000
+const keyTime = (key: string) => Date.parse(`${key}T00:00:00Z`)
+const validKey = (key: string) => /^\d{4}-\d{2}-\d{2}$/.test(key) && !Number.isNaN(keyTime(key))
+
 /** Terima "tanggal-bulan-tahun" (14-03-2025, juga 14/03/2025) dan ubah ke "YYYY-MM-DD"; format ISO tetap diterima. */
 function toKey(input: string): string {
   const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(input.trim())
   return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : input.trim()
 }
-const keyTime = (key: string) => Date.parse(`${key}T00:00:00Z`)
-const validKey = (key: string) => /^\d{4}-\d{2}-\d{2}$/.test(key) && !Number.isNaN(keyTime(key))
+
+/** Isi bawaan dari src/data/story.ts, dipakai selama cerita di database masih kosong. */
+function fromFile(): View {
+  return {
+    title: STORY.title,
+    intro: STORY.intro,
+    since: toKey(STORY.since),
+    closing: STORY.closing,
+    chapters: STORY.chapters.map((c, i) => ({
+      key: `f${i}`,
+      date: toKey(c.date),
+      title: c.title,
+      text: c.text,
+      src: c.image ? `${import.meta.env.BASE_URL}story/${c.image.replace(/^\/?(story\/)?/, '')}` : null,
+    })),
+  }
+}
+
+/** Memuat cerita dari database; bila kosong atau gagal (mis. migrasi belum dijalankan), pakai isi file. */
+function useStoryView() {
+  const [view, setView] = useState<View | null>(null)
+  useEffect(() => {
+    let alive = true
+    const done = (v: View) => alive && setView(v)
+    if (!env.isSupabaseConfigured) {
+      done(fromFile())
+      return
+    }
+    fetchStory().then(
+      (data) => {
+        if (!data.settings && data.chapters.length === 0) return done(fromFile())
+        done({
+          title: data.settings?.title ?? 'Cerita Kami',
+          intro: data.settings?.intro ?? '',
+          since: data.settings?.since ?? '',
+          closing: data.settings?.closing ?? '',
+          chapters: data.chapters.map((c) => ({ key: c.id, date: c.date, title: c.title, text: c.text, src: c.image })),
+        })
+      },
+      () => done(fromFile()),
+    )
+    return () => {
+      alive = false
+    }
+  }, [])
+  return view
+}
 
 /** Selisih tahun/bulan/hari kalender antara dua tanggal (from <= to). */
 function span(from: string, to: string) {
@@ -46,8 +105,7 @@ function Reveal({ children, className, delay = 0 }: { children: ReactNode; class
   )
 }
 
-function Together({ since: rawSince }: { since: string }) {
-  const since = toKey(rawSince)
+function Together({ since }: { since: string }) {
   const today = dateKey(useNow())
   if (!validKey(since) || today < since) return null
   const s = span(since, today)
@@ -72,10 +130,8 @@ function Together({ since: rawSince }: { since: string }) {
   )
 }
 
-function Chapter({ item, index }: { item: StoryChapter; index: number }) {
-  const date = toKey(item.date)
+function Chapter({ item, index }: { item: View['chapters'][number]; index: number }) {
   const left = index % 2 === 0
-  const src = item.image ? `${import.meta.env.BASE_URL}story/${item.image.replace(/^\/?(story\/)?/, '')}` : null
   return (
     <li className="relative pl-10 lg:grid lg:grid-cols-2 lg:gap-16 lg:pl-0">
       <span
@@ -84,11 +140,11 @@ function Chapter({ item, index }: { item: StoryChapter; index: number }) {
       />
       <Reveal className={cn(left ? 'lg:col-start-1 lg:text-right' : 'lg:col-start-2')}>
         <article className="overflow-hidden rounded-3xl border border-line bg-surface">
-          {src && <img src={src} alt="" loading="lazy" className="aspect-3/2 w-full object-cover" />}
+          {item.src && <img src={item.src} alt="" loading="lazy" className="aspect-3/2 w-full object-cover" />}
           <div className="p-5 sm:p-6">
-            {validKey(date) && (
-              <time dateTime={date} className="text-sm font-semibold text-lilac-deep">
-                {formatDateKey(date, { day: 'numeric', month: 'long', year: 'numeric' })}
+            {validKey(item.date) && (
+              <time dateTime={item.date} className="text-sm font-semibold text-lilac-deep">
+                {formatDateKey(item.date, { day: 'numeric', month: 'long', year: 'numeric' })}
               </time>
             )}
             <h2 className="mt-1 text-xl">{item.title}</h2>
@@ -102,15 +158,18 @@ function Chapter({ item, index }: { item: StoryChapter; index: number }) {
 
 export function StoryPage() {
   const { loading, session } = useAuth()
-  if (loading)
+  const preview = useSearchParams()[0].has('pratinjau')
+  const view = useStoryView()
+  if (loading || !view)
     return (
       <div className="grid min-h-dvh place-items-center">
         <Spinner className="size-8 text-sky-deep" />
       </div>
     )
-  if (session) return <Navigate to="/dashboard" replace />
+  // Anggota yang sudah masuk langsung ke Beranda, kecuali melihat pratinjau dari halaman Cerita.
+  if (session && !preview) return <Navigate to="/dashboard" replace />
 
-  const { title, intro, since, chapters, closing } = STORY
+  const { title, intro, since, chapters, closing } = view
   return (
     <div className="min-h-dvh overflow-x-clip">
       <header className="sticky top-0 z-30 border-b border-line/60 bg-mist/85 backdrop-blur">
@@ -121,14 +180,29 @@ export function StoryPage() {
           </span>
           <div className="flex items-center gap-1">
             <ThemeToggle />
-            <Link
-              to="/login"
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-sky-deep px-5 text-sm font-semibold text-on-accent transition-colors hover:bg-ink"
-            >
-              Masuk
-            </Link>
+            {session ? (
+              <Link
+                to="/cerita"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-sky-deep px-5 text-sm font-semibold text-on-accent transition-colors hover:bg-ink"
+              >
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                Kembali
+              </Link>
+            ) : (
+              <Link
+                to="/login"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-sky-deep px-5 text-sm font-semibold text-on-accent transition-colors hover:bg-ink"
+              >
+                Masuk
+              </Link>
+            )}
           </div>
         </div>
+        {session && (
+          <p className="bg-lilac/20 px-4 py-1.5 text-center text-sm text-lilac-deep">
+            Pratinjau: beginilah tampilan halaman ini untuk tamu yang belum masuk.
+          </p>
+        )}
       </header>
 
       <main>
@@ -153,12 +227,12 @@ export function StoryPage() {
         <section aria-label="Perjalanan kami" className="mx-auto max-w-5xl px-4 pb-16 sm:px-6">
           {chapters.length === 0 ? (
             <p className="mx-auto max-w-md rounded-3xl border border-dashed border-line p-6 text-center text-ink-soft">
-              Cerita belum ditulis. Isi di <code className="rounded bg-surface-2 px-1.5 py-0.5 text-sm">src/data/story.ts</code>.
+              Cerita belum ditulis.
             </p>
           ) : (
             <ol className="relative space-y-8 before:absolute before:top-2 before:bottom-2 before:left-[13px] before:w-px before:bg-line lg:space-y-12 lg:before:left-1/2">
               {chapters.map((c, i) => (
-                <Chapter key={`${c.date}-${i}`} item={c} index={i} />
+                <Chapter key={c.key} item={c} index={i} />
               ))}
             </ol>
           )}
@@ -168,13 +242,15 @@ export function StoryPage() {
           <Reveal>
             <Heart className="mx-auto size-7 text-lilac-deep" aria-hidden="true" />
             {closing && <p className="mt-4 whitespace-pre-line text-lg">{closing}</p>}
-            <Link
-              to="/login"
-              className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-sky-deep px-7 font-semibold text-on-accent transition-colors hover:bg-ink"
-            >
-              Masuk ke ruang kami
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
+            {!session && (
+              <Link
+                to="/login"
+                className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-sky-deep px-7 font-semibold text-on-accent transition-colors hover:bg-ink"
+              >
+                Masuk ke ruang kami
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            )}
           </Reveal>
         </section>
       </main>

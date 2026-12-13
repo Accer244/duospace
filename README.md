@@ -20,7 +20,7 @@ Isi `.env` dari Supabase > Project Settings > API:
 Jangan pernah mengisi service_role / secret key. Aplikasi akan menolak key tersebut.
 
 ## Setup Supabase
-1. SQL Editor: jalankan sekali, berurutan: `supabase/001_auth_workspace.sql`, `002_fix_slot.sql`, `003_dashboard.sql`, `004_tasks_events.sql`, `005_notes_wishlist.sql`, `006_money.sql`, `007_goals_chat.sql`, `008_bot.sql`, `009_bot_grants.sql`, `010_wallets.sql`, `011_wallets_v2.sql`.
+1. SQL Editor: jalankan sekali, berurutan: `supabase/001_auth_workspace.sql`, `002_fix_slot.sql`, `003_dashboard.sql`, `004_tasks_events.sql`, `005_notes_wishlist.sql`, `006_money.sql`, `007_goals_chat.sql`, `008_bot.sql`, `009_bot_grants.sql`, `010_wallets.sql`, `011_wallets_v2.sql`, `012_story_gallery.sql`.
 2. Authentication > Sign In / Providers: matikan **Allow new users to sign up**.
 3. Authentication > Users > Add user > Create new user: buat dua akun, centang **Auto Confirm User**.
 4. Authentication > URL Configuration: Site URL `http://localhost:5173/`, Redirect URLs `http://localhost:5173/reset-password`.
@@ -75,3 +75,12 @@ Batas: 20 balasan bot per jam per ruang. Uji lokal: `npm run test:bot`.
 
 ## Pasang di layar utama (PWA)
 Buka alamat Pages di HP. Android (Chrome): menu titik tiga > "Instal aplikasi" / "Tambahkan ke layar utama". iPhone (Safari): tombol Bagikan > "Tambah ke Layar Utama". Tidak memakai service worker, jadi butuh internet dan selalu memuat versi terbaru.
+
+## Cerita dan galeri
+- **Cerita** (menu Cerita): judul, kalimat pembuka/penutup, tanggal pertama bertemu, dan bab-bab bertanggal dengan foto. Tampil di halaman depan `/` untuk tamu yang belum login; anggota yang sudah login dialihkan ke Beranda. Tombol "Lihat tampilan tamu" membuka pratinjau (`/?pratinjau`). Tanggal ditulis tanggal-bulan-tahun (14-03-2025).
+- **Publik, sengaja:** tamu membaca cerita lewat fungsi `public_story()` (hanya cerita; tabel tetap tertutup, galeri dan data lain tidak terjangkau). Jangan menulis hal rahasia di Cerita.
+- Selama belum ada pengaturan/bab di database (atau migrasi 012 belum dijalankan), halaman depan memakai isi bawaan `src/data/story.ts` dan foto `public/story/`. Setelah bab pertama disimpan lewat menu Cerita, database yang dipakai.
+- **Galeri** (menu Galeri): foto bersama dengan tanggal dan keterangan, hanya terlihat kedua anggota. Urutkan menurut tanggal foto (terbaru/terlama, dikelompokkan per bulan) atau waktu ditambahkan. Foto dibuka di penampil layar penuh (panah, geser, Esc). Unggah banyak foto sekaligus (maks 10 per kali).
+- Foto disimpan di database sebagai JPEG (gambar penuh maks 1600 px + gambar kecil 420 px untuk daftar), bukan di Storage. Batas: 400 foto galeri, 60 bab. Perkiraan 100-300 KB per foto; pantau kuota database Supabase (gratis 500 MB).
+- Uji RLS: `npm run test:rls` (mencakup cerita dan galeri).
+

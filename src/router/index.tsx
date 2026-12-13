@@ -59,6 +59,8 @@ export const router = createBrowserRouter(
         { path: 'wishlist', lazy: page(() => import('@/pages/WishlistPage'), 'WishlistPage') },
         { path: 'money', lazy: page(() => import('@/pages/MoneyPage'), 'MoneyPage') },
         { path: 'goals', lazy: page(() => import('@/pages/GoalsPage'), 'GoalsPage') },
+        { path: 'gallery', lazy: page(() => import('@/pages/GalleryPage'), 'GalleryPage') },
+        { path: 'cerita', lazy: page(() => import('@/pages/StoryEditorPage'), 'StoryEditorPage') },
         { path: 'chat', lazy: page(() => import('@/pages/ChatPage'), 'ChatPage') },
         { path: 'settings', lazy: page(() => import('@/pages/SettingsPage'), 'SettingsPage') },
         { path: '*', element: <NotFoundPage /> },

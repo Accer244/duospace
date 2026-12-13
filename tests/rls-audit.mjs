@@ -135,7 +135,47 @@ check('transfer bisa dihapus peserta', (await as(B, `delete from transfers where
 check('transfer tidak bisa diedit', (await as(A, `update transfers set amount=1`)).error)
 check('anon ditolak transfers', (await as('', 'select * from transfers', 'anon')).error)
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace
+// --- Cerita + galeri (012) ---
+const JPG = 'data:image/jpeg;base64,/9j/4AAQ'
+check('anggota menyimpan pengaturan cerita', !(await as(A, `insert into story_settings (workspace_id,title,since) values ('${ws}','Kita','2025-03-14')`)).error)
+check('pasangan mengubah pengaturan cerita', !(await as(B, `update story_settings set intro='halo' where workspace_id='${ws}' returning workspace_id`)).error)
+check('orang luar tidak bisa menulis pengaturan cerita', !(await as(X, `update story_settings set intro='x' returning workspace_id`)).rows.length)
+check('workspace_id cerita tidak bisa diubah', (await as(A, `update story_settings set workspace_id=gen_random_uuid()`)).error)
+check('bab cerita dibuat anggota', !(await as(A, `insert into story_chapters (workspace_id,chapter_date,title,body,image) values ('${ws}','2025-03-14','Pertama','isi','${JPG}')`)).error)
+check('pasangan melihat bab cerita', (await as(B, 'select * from story_chapters')).rows.length === 1)
+check('orang luar tidak membuat bab cerita', (await as(X, `insert into story_chapters (workspace_id,chapter_date,title) values ('${ws}','2025-01-01','x')`)).error)
+check('gambar bab non-JPEG ditolak', (await as(A, `insert into story_chapters (workspace_id,chapter_date,title,image) values ('${ws}','2025-01-01','x','http://x.id/a.png')`)).error)
+check('judul bab kosong ditolak', (await as(A, `insert into story_chapters (workspace_id,chapter_date,title) values ('${ws}','2025-01-01','  ')`)).error)
+check('tanggal bab tak masuk akal ditolak', (await as(A, `insert into story_chapters (workspace_id,chapter_date,title) values ('${ws}','1800-01-01','x')`)).error)
+check('anon tidak bisa membaca tabel cerita', (await as('', 'select * from story_chapters', 'anon')).error)
+const pub = await as('', 'select public_story() s', 'anon')
+const ps = pub.rows[0]?.s
+check('tamu (anon) bisa memanggil public_story', !pub.error && ps?.chapters?.length === 1 && ps?.settings?.title === 'Kita')
+check('public_story hanya memuat kolom cerita', Object.keys(ps?.chapters?.[0] ?? {}).sort().join() === 'date,id,image,text,title')
+check('public_story tidak membocorkan workspace_id', !('workspace_id' in (ps?.settings ?? {})))
+check('bab bisa diubah pasangan', !(await as(B, `update story_chapters set title='Baru' where title='Pertama' returning id`)).error)
+check('pasangan bisa menghapus bab', (await as(B, `delete from story_chapters returning id`)).rows.length === 1)
+for (let i = 0; i < 60; i++) await db.query(`insert into story_chapters (workspace_id,chapter_date,title) values ('${ws}','2025-01-01','b${i}')`)
+check('bab ke-61 ditolak', (await as(A, `insert into story_chapters (workspace_id,chapter_date,title) values ('${ws}','2025-01-01','lebih')`)).error)
+await db.query('delete from story_chapters')
+
+const mem = (await as(A, `insert into memories (workspace_id,taken_on,caption,thumb,image) values ('${ws}','2025-03-14','pertama','${JPG}','${JPG}') returning id`)).rows[0]?.id
+check('anggota menambah foto galeri', !!mem)
+check('pasangan melihat galeri', (await as(B, 'select id from memories')).rows.length === 1)
+check('orang luar tidak melihat galeri', (await as(X, 'select id from memories')).rows.length === 0)
+check('anon ditolak galeri', (await as('', 'select * from memories', 'anon')).error)
+check('public_story tidak memuat galeri', !JSON.stringify(ps).includes('thumb'))
+check('orang luar tidak menambah foto', (await as(X, `insert into memories (workspace_id,thumb,image) values ('${ws}','${JPG}','${JPG}')`)).error)
+check('foto non-JPEG ditolak', (await as(A, `insert into memories (workspace_id,thumb,image) values ('${ws}','${JPG}','http://x.id/a.png')`)).error)
+check('thumb terlalu besar ditolak', (await as(A, `insert into memories (workspace_id,thumb,image) values ('${ws}','${JPG}${'A'.repeat(60001)}','${JPG}')`)).error)
+check('tanggal & keterangan foto bisa diubah pasangan', !(await as(B, `update memories set caption='baru', taken_on='2025-04-01' where id='${mem}' returning id`)).error)
+check('gambar foto tidak bisa diganti', (await as(A, `update memories set image='${JPG}x' where id='${mem}'`)).error)
+check('pencatat foto tidak bisa dipalsukan', (await as(A, `update memories set created_by='${B}' where id='${mem}'`)).error)
+check('aktivitas foto dicatat (sekali per 10 menit)', (await as(A, `insert into memories (workspace_id,thumb,image) values ('${ws}','${JPG}','${JPG}')`)).rows !== undefined && (await db.query(`select count(*)::int n from activities where kind='memory_created'`)).rows[0].n === 1)
+check('pasangan bisa menghapus foto', !!(await as(B, `delete from memories where id='${mem}' returning id`)).rows.length)
+check('orang luar tidak bisa menghapus foto', !(await as(X, `delete from memories returning id`)).rows.length)
+
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname <> 'public_story'
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 

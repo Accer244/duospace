@@ -11,4 +11,6 @@ union all
 select 'anon bisa menjalankan fungsi', proname::text
 from pg_proc
 where pronamespace = 'public'::regnamespace
-  and has_function_privilege('anon', oid, 'execute');
+  and has_function_privilege('anon', oid, 'execute')
+  -- public_story() sengaja terbuka untuk tamu: halaman cerita sebelum login.
+  and proname <> 'public_story';

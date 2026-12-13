@@ -32,6 +32,7 @@ const ACTIVITY_TEXT: Record<string, string> = {
   transaction_created: 'mencatat transaksi',
   goal_created: 'membuat target',
   goal_achieved: 'mencapai sebuah target',
+  memory_created: 'menambahkan foto ke galeri',
 }
 
 const actionClass =
