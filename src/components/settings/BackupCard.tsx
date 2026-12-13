@@ -58,7 +58,11 @@ export function BackupCard({ membership }: { membership: Membership }) {
       toast({ tone: 'success', title: kind === 'backup' ? 'Cadangan siap' : 'Ekspor keuangan siap', description: made.filename })
     } catch (e) {
       if ((e as Error).name !== 'AbortError') {
-        setError(e instanceof BackupError ? `${e.message}: ${authErrorMessage(e.detail)}` : authErrorMessage(e))
+        // Sertakan pesan asli server (kode + teks) agar penyebab sebenarnya terlihat, bukan hanya pesan umum.
+        const raw = (e instanceof BackupError ? e.detail : e) as { message?: string; code?: string } | null
+        const tech = [raw?.code, raw?.message].filter(Boolean).join(' ')
+        const friendly = e instanceof BackupError ? `${e.message}: ${authErrorMessage(e.detail)}` : authErrorMessage(e)
+        setError(tech ? `${friendly} (Detail teknis: ${tech})` : friendly)
       }
     } finally {
       abort.current = null
@@ -76,8 +80,8 @@ export function BackupCard({ membership }: { membership: Membership }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-ink-soft">
-        Unduh semua data ruang ini (tugas, agenda, catatan, wishlist, keuangan, target, obrolan, cerita, dan foto) sebagai satu file untuk kamu simpan
-        sendiri.
+        Unduh semua data ruang ini (tugas, agenda, catatan, wishlist, keuangan, target, obrolan, cerita, dan foto) sebagai satu file ZIP untuk kamu
+        simpan sendiri.
       </p>
 
       <label className="flex min-h-11 cursor-pointer items-start gap-3">
@@ -119,7 +123,7 @@ export function BackupCard({ membership }: { membership: Membership }) {
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-bad">
+        <p role="alert" className="text-sm break-words text-bad">
           {error}. Tidak ada file yang dibuat; coba lagi.
         </p>
       )}

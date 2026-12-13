@@ -1,3 +1,4 @@
+import { Zip, ZipDeflate, strToU8 } from 'fflate'
 import { getSupabase } from '@/lib/supabase'
 import type { Membership } from '@/types/auth'
 import { toCsv } from '@/utils/csv'
@@ -164,8 +165,43 @@ export async function createBackup(
 
   onProgress({ done: jobs.length, total, label: 'Menyusun file' })
   parts.push('},', `"counts":${JSON.stringify(counts)}`, '}')
-  const blob = new Blob(parts, { type: 'application/json' })
-  return { blob, filename: `duospace-cadangan-${dateKey(now)}.json`, bytes: blob.size, counts }
+  const name = `duospace-cadangan-${dateKey(now)}`
+  const blob = await zipText(parts, `${name}.json`, now, signal)
+  return { blob, filename: `${name}.zip`, bytes: blob.size, counts }
+}
+
+/**
+ * Kompres potongan teks menjadi satu file ZIP berisi satu berkas JSON. Dikerjakan bertahap (jeda ke browser
+ * tiap ~2 MB) agar halaman tidak membeku pada cadangan besar, tanpa membuat satu string/array raksasa.
+ */
+async function zipText(parts: string[], entry: string, now: Date, signal: AbortSignal): Promise<Blob> {
+  const out: Uint8Array[] = []
+  let failure: Error | null = null
+  const zip = new Zip((err, chunk) => {
+    if (err) failure = err
+    else out.push(chunk)
+  })
+  const file = new ZipDeflate(entry, { level: 6 })
+  file.mtime = now
+  zip.add(file)
+  let since = 0
+  for (const part of parts) {
+    if (signal.aborted) {
+      zip.terminate()
+      throw aborted()
+    }
+    const bytes = strToU8(part)
+    file.push(bytes)
+    since += bytes.length
+    if (since > 2_000_000) {
+      since = 0
+      await new Promise((resolve) => setTimeout(resolve))
+    }
+  }
+  file.push(new Uint8Array(0), true)
+  zip.end()
+  if (failure) throw failure
+  return new Blob(out as BlobPart[], { type: 'application/zip' })
 }
 
 /** Keuangan (transaksi + transfer antar dompet) sebagai CSV untuk Excel/Google Sheets. */

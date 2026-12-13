@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #42 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #43 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -312,4 +312,8 @@ Tahap 3 — Authentication & dua pengguna.
 - Uji sandbox: typecheck, lint, build, `test:backup` 42/42 lulus. BELUM dirender/di-screenshot & BELUM di HP asli.
 
 - Diskusi 13 Des 2026 (bug cadangan): user lapor unduh cadangan gagal "Gagal mengambil Pengaturan cerita: Database belum diperbarui". Menjalankan `012_story_gallery.sql` -> `42P07 relation story_settings already exists` (artinya 012 SUDAH berhasil dijalankan sebelumnya; JANGAN dijalankan ulang). AKAR MASALAH: `backupService.pages()` mengurutkan semua tabel dengan `.order('id')`, padahal `story_settings` tidak punya kolom `id` (kuncinya `workspace_id`) -> Postgres "column ... does not exist" -> `authErrors` memetakan semua pesan berisi "does not exist" menjadi "Database belum diperbarui" (menyesatkan). Perbaikan: `.order(table === 'story_settings' ? 'workspace_id' : 'id')`. Klien tiruan `tests/backup.mjs` kini menolak `order('id')` untuk `story_settings` seperti DB asli (sebelumnya mock terlalu longgar sehingga bug lolos). Catatan: pemetaan "does not exist" di `authErrors.ts` terlalu luas; pesan kolom/tabel tidak ada bisa tampil sebagai "Database belum diperbarui".
+
+- Diskusi 13 Des 2026: user lapor error cadangan yang sama ("Gagal mengambil Pengaturan cerita...") SETELAH perbaikan `.order` dikirim; belum jelas apakah situs sudah ter-deploy ulang atau ada penyebab lain. `BackupCard.tsx` kini menampilkan "(Detail teknis: <kode> <pesan server>)" di akhir pesan error cadangan agar akar masalah terlihat. Menunggu user: Actions hijau + Ctrl+Shift+R, lalu kirim teks Detail teknis; juga hasil query kolom `story_settings` (information_schema).
+
+- Diskusi 13 Des 2026: cadangan sudah berhasil diunduh (bug `order('id')` untuk `story_settings` terbukti jadi penyebab); user minta file cadangan berbentuk ZIP, bukan JSON. Dibuat: dependensi BARU `fflate` (`package.json` + `package-lock.json`; CI memakai `npm ci`, jadi lock WAJIB ikut di-push). `backupService.createBackup` kini mengompres JSON ke ZIP (`zipText`: `Zip` + `ZipDeflate` level 6, bertahap, jeda ke browser tiap ~2 MB, bisa dibatalkan) -> `duospace-cadangan-YYYY-MM-DD.zip` berisi satu berkas `duospace-cadangan-YYYY-MM-DD.json` (isi & `version: 1` tidak berubah). CSV keuangan tetap `.csv`. `BackupCard` teks "satu file ZIP". `tests/backup.mjs` membuka ZIP dengan `unzipSync`: 45/45 (nama .zip, isi satu .json, awalan PK, lebih kecil dari JSON). Kompresi berjalan di thread utama (bukan Worker); cadangan sangat besar dengan foto bisa terasa berat di HP. Belum ada fitur Pulihkan (impor) -> bila dibuat, baca ZIP lalu JSON di dalamnya. BELUM diuji di browser/HP asli.
 

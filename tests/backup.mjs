@@ -1,5 +1,6 @@
 // Uji layanan cadangan & ekspor CSV (src/services/backupService.ts) dengan klien Supabase tiruan, tanpa browser.
 import { build } from 'esbuild'
+import { unzipSync, strFromU8 } from 'fflate'
 
 const out = await build({
   entryPoints: ['src/services/backupService.ts'],
@@ -78,7 +79,11 @@ const row = (i, extra = {}) => ({ id: `id-${String(i).padStart(6, '0')}`, worksp
 const many = (n, extra = () => ({})) => Array.from({ length: n }, (_, i) => row(i, extra(i)))
 const noop = () => {}
 const live = () => new AbortController().signal
-const read = async (res) => JSON.parse(await res.blob.text())
+const unzip = async (res) => unzipSync(new Uint8Array(await res.blob.arrayBuffer()))
+const read = async (res) => {
+  const files = await unzip(res)
+  return JSON.parse(strFromU8(Object.values(files)[0]))
+}
 
 const dataset = () => ({
   wallets: many(2, (i) => ({ name: `Dompet ${i}` })),
@@ -125,7 +130,14 @@ dataset().other.push(row(1, { workspace_id: 'ws-lain' }))
   check('pengaturan cerita 1 baris', j.data.story_settings.length === 1 && j.data.story_settings[0].since === '2025-03-14')
   check('kode undangan & aktivitas tidak diminta', !calls.some((c) => ['workspace_invites', 'activities'].includes(c.table)))
   check('semua jenis data ada', ['wallets', 'transactions', 'transfers', 'tasks', 'task_history', 'events', 'notes', 'goals', 'goal_logs', 'messages', 'story_settings', 'wishes', 'story_chapters', 'memories'].every((k) => Array.isArray(j.data[k])))
-  check('ukuran = isi blob & nama berekstensi .json', res.bytes === res.blob.size && /^duospace-cadangan-\d{4}-\d{2}-\d{2}\.json$/.test(res.filename))
+  check('ukuran = isi blob & nama berekstensi .zip', res.bytes === res.blob.size && /^duospace-cadangan-\d{4}-\d{2}-\d{2}\.zip$/.test(res.filename))
+  {
+    const files = await unzip(res)
+    const names = Object.keys(files)
+    check('ZIP berisi satu berkas .json bernama sama', names.length === 1 && names[0] === res.filename.replace(/\.zip$/, '.json'), names.join())
+    check('tipe blob application/zip & berawalan PK', res.blob.type === 'application/zip' && files && new Uint8Array(await res.blob.slice(0, 2).arrayBuffer()).join() === '80,75')
+    check('terkompresi lebih kecil dari JSON asli', res.bytes < Object.values(files)[0].length)
+  }
   check('progres naik dan berakhir di "Menyusun file"', progress.every((p, i) => i === 0 || p.done >= progress[i - 1].done) && progress.at(-1).label === 'Menyusun file' && progress.at(-1).done === progress.at(-1).total - 1)
 }
 
@@ -186,7 +198,7 @@ dataset().other.push(row(1, { workspace_id: 'ws-lain' }))
   const j = await read(res)
   check('ruang kosong: JSON sah, semua daftar kosong', Object.values(j.data).every((a) => Array.isArray(a) && a.length === 0) && Object.values(j.counts).every((n) => n === 0))
   check('tanpa pasangan: hanya 1 anggota', j.members.length === 1)
-  check('nama file memakai tanggal Jakarta (UTC 18:30 = 14 Des)', res.filename === 'duospace-cadangan-2026-12-14.json', res.filename)
+  check('nama file memakai tanggal Jakarta (UTC 18:30 = 14 Des)', res.filename === 'duospace-cadangan-2026-12-14.zip', res.filename)
   check('exported_at ISO', j.exported_at === '2026-12-13T18:30:00.000Z')
 }
 
