@@ -1,6 +1,5 @@
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { SettingsCard } from '@/components/settings/SettingsLayout'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useSupabaseHealth } from '@/hooks/useSupabaseHealth'
 import { env } from '@/lib/env'
@@ -12,18 +11,8 @@ export function SystemStatusCard() {
   const health = useSupabaseHealth()
 
   return (
-    <SettingsCard
-      title="Status sistem"
-      action={
-        env.isSupabaseConfigured && (
-          <Button variant="quiet" onClick={() => void health.recheck()} loading={health.status === 'loading'}>
-            {health.status !== 'loading' && <RefreshCw className="size-4" aria-hidden="true" />}
-            Periksa ulang
-          </Button>
-        )
-      }
-    >
-      <ul className="-my-2 divide-y divide-line">
+    <div>
+      <ul className="-mt-3 divide-y divide-line">
         <StatusRow
           tone={env.isSupabaseConfigured ? 'ok' : 'bad'}
           title="Konfigurasi environment"
@@ -44,6 +33,12 @@ export function SystemStatusCard() {
         />
         <StatusRow tone="neutral" title="Mode build" detail={`${env.mode} · base path ${env.baseUrl}`} />
       </ul>
-    </SettingsCard>
+      {env.isSupabaseConfigured && (
+        <Button variant="secondary" className="mt-2" onClick={() => void health.recheck()} loading={health.status === 'loading'}>
+          {health.status !== 'loading' && <RefreshCw className="size-4" aria-hidden="true" />}
+          Periksa ulang
+        </Button>
+      )}
+    </div>
   )
 }

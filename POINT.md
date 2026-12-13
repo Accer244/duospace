@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #40 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #41 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -306,4 +306,8 @@ Tahap 3 — Authentication & dua pengguna.
   - Uji sandbox: typecheck, lint, build lulus; `test:backup` 42/42. BELUM dirender/di-screenshot di browser (360/768/1280 px terang & gelap) dan BELUM di HP asli -> uji dulu sebelum dianggap selesai.
   - Catatan: `Card` bawaan tidak dipakai di Pengaturan lagi (halaman lain tetap memakainya). `cn()` tanpa tailwind-merge: jangan menimpa padding/ukuran kartu lewat className, ubah `SettingsCard`.
   - Perlu dari user: salin file (daftar di zip), `git add .` (JANGAN ikut `.zip`), `git commit`, `git push`, Actions hijau, cek Pengaturan di HP & laptop.
+
+- Diskusi 13 Des 2026 (Pengaturan, revisi 2): user tidak suka terlalu banyak kartu, minta lebih simpel & tetap sesuai tema. Desain kartu-per-fitur (`SettingsCard`/`SettingsSection`) DIGANTI: `SettingsLayout.tsx` kini berisi `SettingsPanel` (SATU panel `rounded-3xl border bg-surface`, bagian dipisah `divide-y`) dan `SettingsGroup` (judul+deskripsi di kiri >= md, di atas isi di HP). `SettingsPage.tsx`: grup Akun (Profil + Email) / Pasangan / Tampilan / Cadangan / Status sistem. Tema = kontrol segmen pil (3 pilihan, terpilih `bg-sky-deep text-on-accent`). Form Nama & Email: input + tombol sebaris (>= sm), bertumpuk di HP. `ProfileCard`, `EmailCard`, `PartnerCard`, `BackupCard`, `SystemStatusCard` kini hanya isi (tanpa kartu/judul sendiri); `StatusRow` padding py-3.
+- DIHAPUS: tombol "Kembalikan ke bawaan" + ConfirmDialog di Pengaturan (pilihan "Ikuti perangkat" sudah sama fungsinya).
+- Uji sandbox: typecheck, lint, build, `test:backup` 42/42 lulus. BELUM dirender/di-screenshot & BELUM di HP asli.
 

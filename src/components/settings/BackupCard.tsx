@@ -1,7 +1,6 @@
 import { Download, FileSpreadsheet, ShieldAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
-import { SettingsCard } from '@/components/settings/SettingsLayout'
 import { createBackup, createFinanceCsv, saveFile, BackupError, type BackupProgress, type BackupResult } from '@/services/backupService'
 import { useToast } from '@/hooks/useToast'
 import type { Membership } from '@/types/auth'
@@ -75,27 +74,28 @@ export function BackupCard({ membership }: { membership: Membership }) {
     : ''
 
   return (
-    <SettingsCard
-      title="Cadangan data"
-      description="Unduh semua data ruang ini (tugas, agenda, catatan, wishlist, keuangan, target, obrolan, cerita, dan foto) sebagai satu file untuk kamu simpan sendiri."
-      footer={
-        <>
-          <Button variant="secondary" className="max-sm:w-full" onClick={() => void run('csv')} loading={running === 'csv'} disabled={running !== null}>
-            <FileSpreadsheet className="size-4.5" aria-hidden="true" /> Ekspor keuangan (CSV)
-          </Button>
-          <Button className="max-sm:w-full" onClick={() => void run('backup')} loading={running === 'backup'} disabled={running !== null}>
-            <Download className="size-4.5" aria-hidden="true" /> Unduh cadangan
-          </Button>
-        </>
-      }
-    >
-      <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border border-line p-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-sky-deep">
+    <div className="space-y-4">
+      <p className="text-sm text-ink-soft">
+        Unduh semua data ruang ini (tugas, agenda, catatan, wishlist, keuangan, target, obrolan, cerita, dan foto) sebagai satu file untuk kamu simpan
+        sendiri.
+      </p>
+
+      <label className="flex min-h-11 cursor-pointer items-start gap-3">
         <input type="checkbox" className="mt-0.5 size-5 shrink-0" checked={photos} disabled={running !== null} onChange={(e) => setPhotos(e.target.checked)} />
         <span className="min-w-0">
-          Sertakan foto (galeri, foto cerita, wishlist, avatar)
-          <span className="mt-0.5 block text-sm text-ink-soft">File jauh lebih besar dengan foto. Matikan bila hanya butuh teks dan angka.</span>
+          Sertakan foto
+          <span className="block text-sm text-ink-soft">Galeri, foto cerita, wishlist, dan avatar. File jauh lebih besar; matikan bila hanya butuh teks dan angka.</span>
         </span>
       </label>
+
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button onClick={() => void run('backup')} loading={running === 'backup'} disabled={running !== null}>
+          <Download className="size-4.5" aria-hidden="true" /> Unduh cadangan
+        </Button>
+        <Button variant="secondary" onClick={() => void run('csv')} loading={running === 'csv'} disabled={running !== null}>
+          <FileSpreadsheet className="size-4.5" aria-hidden="true" /> Ekspor keuangan (CSV)
+        </Button>
+      </div>
 
       {running && progress && (
         <div className="space-y-2" role="status">
@@ -132,19 +132,19 @@ export function BackupCard({ membership }: { membership: Membership }) {
             {summary && ` · ${summary}`}
           </p>
           <p className="mt-2">Jika unduhan tidak mulai sendiri, tekan tombol di bawah.</p>
-          <Button variant="secondary" className="mt-2 max-sm:w-full" onClick={() => saveFile(result)}>
+          <Button variant="secondary" className="mt-2" onClick={() => saveFile(result)}>
             Simpan file
           </Button>
         </div>
       )}
 
-      <div className="flex gap-3 rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">
+      <p className="flex gap-2 text-sm text-ink-soft">
         <ShieldAlert className="mt-0.5 size-4.5 shrink-0 text-warn" aria-hidden="true" />
-        <p>
-          File tidak dienkripsi dan memuat obrolan serta keuangan kalian. Simpan di tempat aman, jangan dikirim lewat tempat umum. Isinya hanya yang
-          bisa kamu lihat: catatan, agenda, dan target pribadi pasanganmu tidak ikut.
-        </p>
-      </div>
-    </SettingsCard>
+        <span>
+          File tidak dienkripsi dan memuat obrolan serta keuangan kalian; simpan di tempat aman. Isinya hanya yang bisa kamu lihat, jadi catatan, agenda,
+          dan target pribadi pasanganmu tidak ikut.
+        </span>
+      </p>
+    </div>
   )
 }

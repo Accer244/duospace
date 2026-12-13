@@ -1,7 +1,6 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
-import { SettingsCard } from '@/components/settings/SettingsLayout'
 import { Input } from '@/components/ui/Input'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
@@ -47,16 +46,7 @@ export function ProfileCard({ profile }: { profile: Profile }) {
   }
 
   return (
-    <SettingsCard
-      title="Profil"
-      description="Foto dan nama yang dilihat pasanganmu."
-      onSubmit={submit}
-      footer={
-        <Button type="submit" className="max-sm:w-full" loading={busy} disabled={!name.trim() || name.trim() === profile.display_name}>
-          Simpan nama
-        </Button>
-      }
-    >
+    <div className="space-y-4">
       <div className="flex items-center gap-4">
         <Avatar name={profile.display_name} src={profile.avatar} className="size-16 text-lg" />
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={pickAvatar} />
@@ -71,7 +61,14 @@ export function ProfileCard({ profile }: { profile: Profile }) {
           )}
         </div>
       </div>
-      <Input label="Nama" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-    </SettingsCard>
+      <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={submit}>
+        <div className="min-w-0 flex-1">
+          <Input label="Nama" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <Button type="submit" loading={busy} disabled={!name.trim() || name.trim() === profile.display_name}>
+          Simpan nama
+        </Button>
+      </form>
+    </div>
   )
 }

@@ -1,7 +1,5 @@
-import { Info } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
-import { SettingsCard } from '@/components/settings/SettingsLayout'
 import { Input } from '@/components/ui/Input'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
@@ -44,43 +42,36 @@ export function EmailCard() {
   }
 
   return (
-    <SettingsCard
-      title="Email"
-      description="Dipakai untuk masuk."
-      noValidate
-      onSubmit={(e) => void submit(e)}
-      footer={
-        <Button type="submit" className="max-sm:w-full" loading={busy} disabled={!email.trim()}>
-          Ganti email
-        </Button>
-      }
-    >
-      <div>
-        <p className="text-sm font-semibold">Email saat ini</p>
-        <p className="mt-1.5 rounded-2xl bg-surface-2 px-4 py-3 break-all">{user.email}</p>
-      </div>
+    <div className="space-y-3">
+      <p className="text-sm text-ink-soft">
+        Email saat ini: <span className="font-semibold break-all text-ink">{user.email}</span>
+      </p>
       {pending && (
-        <div role="status" className="rounded-2xl border border-line bg-surface-2 p-4 text-sm">
+        <div role="status" className="rounded-2xl bg-surface-2 p-4 text-sm">
           <p>
             Menunggu konfirmasi untuk <span className="font-semibold break-all">{pending}</span>. Email lama tetap dipakai sampai dikonfirmasi.
           </p>
-          <Button variant="secondary" className="mt-3 max-sm:w-full" loading={busy} onClick={() => void run(() => resendEmailChange(pending), 'Tautan dikirim ulang')}>
+          <Button variant="secondary" className="mt-3" loading={busy} onClick={() => void run(() => resendEmailChange(pending), 'Tautan dikirim ulang')}>
             Kirim ulang tautan
           </Button>
         </div>
       )}
-      <div className="space-y-2">
-        <Input label="Email baru" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        {error && (
-          <p role="alert" className="text-sm text-bad">
-            {error}
-          </p>
-        )}
-      </div>
-      <p className="flex gap-2 text-sm text-ink-soft">
-        <Info className="mt-0.5 size-4.5 shrink-0" aria-hidden="true" />
+      <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(e) => void submit(e)} noValidate>
+        <div className="min-w-0 flex-1">
+          <Input label="Email baru" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <Button type="submit" loading={busy} disabled={!email.trim()}>
+          Ganti email
+        </Button>
+      </form>
+      {error && (
+        <p role="alert" className="text-sm text-bad">
+          {error}
+        </p>
+      )}
+      <p className="text-sm text-ink-soft">
         Supabase biasanya meminta konfirmasi dari email lama dan email baru. Buka tautan di keduanya, lalu masuk dengan email baru.
       </p>
-    </SettingsCard>
+    </div>
   )
 }

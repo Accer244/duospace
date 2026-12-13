@@ -13,7 +13,7 @@ const icons: Record<Tone, ReactNode> = {
 
 export function StatusRow({ tone, title, detail }: { tone: Tone; title: string; detail: ReactNode }) {
   return (
-    <li className="flex gap-3 py-4">
+    <li className="flex gap-3 py-3">
       <span className="mt-0.5 shrink-0">{icons[tone]}</span>
       <div className="min-w-0">
         <p className="font-semibold">{title}</p>
