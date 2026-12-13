@@ -30,26 +30,26 @@ export interface Story {
 export const STORY: Story = {
   title: 'Cerita Kami',
   intro: 'Dari satu pertemuan kecil, sampai punya ruang sendiri untuk berdua.',
-  since: '14-03-2025',
+  since: '01-02-2023',
   chapters: [
     {
-      date: '14-03-2025',
-      title: 'Pertama kali bertemu',
-      text: 'Tulis di mana dan bagaimana kalian pertama kali bertemu, apa yang kalian rasakan saat itu.',
+      date: '14-02-2023',
+      title: 'Berfoto dikelas',
+      text: 'Berfoto dikelas saat gabut dikelas tidak ada kegiatan.',
       image: 'foto-1.jpg',
     },
     {
       date: '01-06-2025',
-      title: 'Mulai dekat',
-      text: 'Tulis momen ketika kalian mulai sering bersama, hal kecil yang bikin tertawa atau saling percaya.',
+      title: 'Foto di kebun Raya Bogor',
+      text: 'Lanjut ke foto bersama di Kebun Raya Bogor ahhaa.',
       image: 'foto-2.jpg',
     },
     {
-      date: '20-01-2026',
+      date: '25-11-2026',
       title: 'Sampai hari ini',
-      text: 'Tulis perjalanan setelahnya: hal yang sudah dilewati dan rencana yang ingin diwujudkan berdua.',
+      text: 'Terus bersama sampai detik ini.',
       image: 'foto-3.jpg',
     },
   ],
-  closing: 'Dan cerita ini masih terus ditulis.',
+  closing: 'Dan cerita ini masih terus ditulis dikemudian hari.',
 }
