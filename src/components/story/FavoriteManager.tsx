@@ -1,4 +1,4 @@
-import { Heart, ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Check, Heart, ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -11,7 +11,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useLive } from '@/hooks/useLive'
 import { useToast } from '@/hooks/useToast'
-import { addFavorite, deleteFavorite, getFavoriteSettings, listFavorites, saveFavoriteSettings, updateFavorite } from '@/services/favoriteService'
+import { addFavorite, deleteFavorites, getFavoriteSettings, listFavorites, saveFavoriteSettings, updateFavorite } from '@/services/favoriteService'
 import { DEFAULT_FAVORITE_TITLE, MAX_FAVORITES, type FavoriteRow, type FavoriteSettings } from '@/types/favorites'
 import { authErrorMessage } from '@/utils/authErrors'
 import { toPhotoPair } from '@/utils/image'
@@ -50,7 +50,13 @@ function SettingsForm({ initial, onSubmit }: { initial: FavoriteSettings | null;
   )
 }
 
-function UploadForm({ remaining, onSubmit }: { remaining: number; onSubmit: (files: File[], caption: string, step: (n: number) => void) => Promise<string[]> }) {
+function UploadForm({
+  remaining,
+  onSubmit,
+}: {
+  remaining: number
+  onSubmit: (files: File[], caption: string, step: (n: number) => void) => Promise<string[]>
+}) {
   const [files, setFiles] = useState<File[]>([])
   const [caption, setCaption] = useState('')
   const [progress, setProgress] = useState<number | null>(null)
@@ -75,7 +81,12 @@ function UploadForm({ remaining, onSubmit }: { remaining: number; onSubmit: (fil
         onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, limit))}
         hint={files.length > 0 ? `${files.length} foto dipilih` : 'Foto dikecilkan otomatis agar hemat ruang.'}
       />
-      <Textarea label="Keterangan (opsional, sama untuk semua foto yang dipilih)" maxLength={200} value={caption} onChange={(e) => setCaption(e.target.value)} />
+      <Textarea
+        label="Keterangan (opsional, sama untuk semua foto yang dipilih)"
+        maxLength={200}
+        value={caption}
+        onChange={(e) => setCaption(e.target.value)}
+      />
       {errors.length > 0 && (
         <ul role="alert" className="space-y-1 text-sm text-bad">
           {errors.map((m) => (
@@ -130,11 +141,20 @@ export function FavoriteManager({ workspaceId }: { workspaceId: string }) {
   const settings = useLive(settingsFetcher, 'favorite_settings')
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<FavoriteRow | null>(null)
-  const [removing, setRemoving] = useState<FavoriteRow | null>(null)
+  const [removing, setRemoving] = useState<FavoriteRow[] | null>(null)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [settingsKey, setSettingsKey] = useState(0)
 
   const list = photos.data
+  // Pilihan hanya berlaku untuk foto yang masih ada (daftar bisa berubah lewat realtime).
+  const selected = (list ?? []).filter((p) => picked.has(p.id))
+  const toggle = (id: string) =>
+    setPicked((cur) => {
+      const next = new Set(cur)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
   const remaining = Math.max(0, MAX_FAVORITES - (list?.length ?? 0))
   const error = photos.error ?? settings.error
 
@@ -164,7 +184,8 @@ export function FavoriteManager({ workspaceId }: { workspaceId: string }) {
       <div className="mt-12 border-t border-line pt-8">
         <h2 className="text-2xl">Favorit</h2>
         <p className="mt-1 text-ink-soft">
-          Foto pilihan yang tampil di bagian bawah cerita pada halaman depan. Siapa pun yang membuka alamat situs bisa melihatnya, jadi pilih foto yang memang boleh dilihat orang lain.
+          Foto pilihan yang tampil di bagian bawah cerita pada halaman depan. Siapa pun yang membuka alamat situs bisa melihatnya, jadi pilih foto yang memang
+          boleh dilihat orang lain.
         </p>
       </div>
 
@@ -177,49 +198,83 @@ export function FavoriteManager({ workspaceId }: { workspaceId: string }) {
         </Card>
       )}
 
-      {!list || !settings.data
-        ? !error && <Skeleton className="h-40" aria-busy="true" />
-        : (
-          <div className="mt-6 space-y-6">
-            <Card>
-              <h3 className="text-lg font-semibold">Judul bagian Favorit</h3>
-              <SettingsForm
-                key={settingsKey}
-                initial={settings.data.s}
-                onSubmit={async (s) => {
-                  await saveFavoriteSettings(workspaceId, s)
-                  toast({ tone: 'success', title: 'Pengaturan disimpan' })
-                  await settings.reload()
-                  setSettingsKey((k) => k + 1)
-                }}
-              />
-            </Card>
+      {!list || !settings.data ? (
+        !error && <Skeleton className="h-40" aria-busy="true" />
+      ) : (
+        <div className="mt-6 space-y-6">
+          <Card>
+            <h3 className="text-lg font-semibold">Judul bagian Favorit</h3>
+            <SettingsForm
+              key={settingsKey}
+              initial={settings.data.s}
+              onSubmit={async (s) => {
+                await saveFavoriteSettings(workspaceId, s)
+                toast({ tone: 'success', title: 'Pengaturan disimpan' })
+                await settings.reload()
+                setSettingsKey((k) => k + 1)
+              }}
+            />
+          </Card>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-lg font-semibold">Foto favorit ({list.length})</h3>
-              <Button onClick={() => setAdding(true)} disabled={remaining === 0}>
-                <Plus className="size-4.5" aria-hidden="true" /> Tambah foto
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-lg font-semibold">Foto favorit ({list.length})</h3>
+            <Button onClick={() => setAdding(true)} disabled={remaining === 0}>
+              <Plus className="size-4.5" aria-hidden="true" /> Tambah foto
+            </Button>
+          </div>
+
+          {list.length === 0 ? (
+            <EmptyState
+              icon={Heart}
+              title="Belum ada foto favorit"
+              description="Tambahkan foto pertama. Selama belum ada foto, bagian Favorit tidak tampil di halaman depan."
+            >
+              <Button onClick={() => setAdding(true)}>
+                <ImagePlus className="size-4.5" aria-hidden="true" /> Tambah foto
               </Button>
-            </div>
-
-            {list.length === 0 ? (
-              <EmptyState icon={Heart} title="Belum ada foto favorit" description="Tambahkan foto pertama. Selama belum ada foto, bagian Favorit tidak tampil di halaman depan.">
-                <Button onClick={() => setAdding(true)}>
-                  <ImagePlus className="size-4.5" aria-hidden="true" /> Tambah foto
+            </EmptyState>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Pilih foto">
+                <Button variant="secondary" onClick={() => setPicked(new Set(selected.length === list.length ? [] : list.map((p) => p.id)))}>
+                  {selected.length === list.length ? 'Kosongkan pilihan' : 'Pilih semua'}
                 </Button>
-              </EmptyState>
-            ) : (
+                {selected.length > 0 && (
+                  <>
+                    <span className="text-sm text-ink-soft" aria-live="polite">
+                      {selected.length} dipilih
+                    </span>
+                    <Button variant="danger" onClick={() => setRemoving(selected)}>
+                      <Trash2 className="size-4.5" aria-hidden="true" /> Hapus {selected.length} foto
+                    </Button>
+                  </>
+                )}
+              </div>
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {list.map((p) => (
                   <li key={p.id}>
-                    <Card className="overflow-hidden p-0">
-                      <img src={p.thumb} alt={p.caption || 'Foto favorit'} loading="lazy" className="aspect-square w-full object-cover" />
+                    <Card className={`overflow-hidden p-0 ${picked.has(p.id) ? 'ring-2 ring-sky-deep' : ''}`}>
+                      <div className="relative">
+                        <img src={p.thumb} alt={p.caption || 'Foto favorit'} loading="lazy" className="aspect-square w-full object-cover" />
+                        <label className="absolute top-1 left-1 grid size-11 cursor-pointer place-items-center">
+                          <input
+                            type="checkbox"
+                            className="peer sr-only"
+                            checked={picked.has(p.id)}
+                            onChange={() => toggle(p.id)}
+                            aria-label={`Pilih foto: ${p.caption || 'tanpa keterangan'}`}
+                          />
+                          <span className="grid size-6 place-items-center rounded-md border-2 border-white bg-black/35 text-transparent shadow peer-checked:border-sky-deep peer-checked:bg-sky-deep peer-checked:text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sky-deep">
+                            <Check className="size-4" aria-hidden="true" />
+                          </span>
+                        </label>
+                      </div>
                       <div className="flex items-center gap-1 p-2 pl-3">
                         <p className="min-w-0 flex-1 truncate text-sm text-ink-soft">{p.caption || 'Tanpa keterangan'}</p>
                         <IconButton label="Ubah keterangan" onClick={() => setEditing(p)}>
                           <Pencil className="size-5" aria-hidden="true" />
                         </IconButton>
-                        <IconButton label="Hapus foto" onClick={() => setRemoving(p)}>
+                        <IconButton label="Hapus foto" onClick={() => setRemoving([p])}>
                           <Trash2 className="size-5" aria-hidden="true" />
                         </IconButton>
                       </div>
@@ -227,9 +282,10 @@ export function FavoriteManager({ workspaceId }: { workspaceId: string }) {
                   </li>
                 ))}
               </ul>
-            )}
-          </div>
-        )}
+            </>
+          )}
+        </div>
+      )}
 
       <Modal open={adding} onClose={() => setAdding(false)} title="Tambah foto favorit" description="Foto ini akan tampil publik di halaman depan.">
         {adding && <UploadForm remaining={remaining} onSubmit={upload} />}
@@ -251,8 +307,12 @@ export function FavoriteManager({ workspaceId }: { workspaceId: string }) {
 
       <ConfirmDialog
         open={removing !== null}
-        title="Hapus foto ini?"
-        description="Foto dihapus dari halaman depan dan tidak bisa dikembalikan."
+        title={removing && removing.length > 1 ? `Hapus ${removing.length} foto?` : 'Hapus foto ini?'}
+        description={
+          removing && removing.length > 1
+            ? 'Semua foto yang dipilih dihapus dari halaman depan dan tidak bisa dikembalikan.'
+            : 'Foto dihapus dari halaman depan dan tidak bisa dikembalikan.'
+        }
         confirmLabel="Hapus"
         tone="danger"
         loading={busy}
@@ -261,7 +321,8 @@ export function FavoriteManager({ workspaceId }: { workspaceId: string }) {
           if (!removing) return
           setBusy(true)
           try {
-            await deleteFavorite(removing.id)
+            await deleteFavorites(removing.map((r) => r.id))
+            setPicked((cur) => new Set([...cur].filter((id) => !removing.some((r) => r.id === id))))
             setRemoving(null)
             await photos.reload()
           } catch (e) {

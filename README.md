@@ -88,7 +88,7 @@ Buka alamat Pages di HP. Android (Chrome): menu titik tiga > "Instal aplikasi" /
 
 ## Favorit (foto di bawah cerita)
 - Bagian **Favorit Ray ❤️** tampil di halaman depan `/`, tepat di bawah timeline cerita dan sebelum penutup. Tidak ada halaman atau tab terpisah. Bagian ini hanya muncul bila sudah ada foto.
-- Kelola di menu **Cerita**, bagian "Favorit" di bawah daftar bab: ubah judul dan kalimat pembuka, unggah banyak foto (maks 10 per kali, total maks 60), ubah keterangan, hapus. "Lihat tampilan tamu" membuka `/?pratinjau`.
+- Kelola di menu **Cerita**, bagian "Favorit" di bawah daftar bab: ubah judul dan kalimat pembuka, unggah banyak foto (maks 10 per kali, total maks 60), ubah keterangan, hapus satu per satu atau banyak sekaligus (centang foto, atau "Pilih semua", lalu "Hapus n foto"). "Lihat tampilan tamu" membuka `/?pratinjau`.
 - **Publik, sengaja:** tamu membaca lewat `public_favorites()` (foto kecil) dan `public_favorite_image(id)` (gambar penuh saat dibuka); tabel tetap tertutup. Jangan unggah foto yang tidak boleh dilihat orang lain.
 - Migrasi: jalankan `supabase/015_favorit.sql` sekali SEBELUM memasang kode baru. Tanpa itu bagian Favorit tersembunyi dan cerita tetap normal. Lalu jalankan `supabase/cek_keamanan.sql` (aman = 0 baris).
 - Foto favorit belum ikut cadangan PDF.

@@ -58,6 +58,10 @@ export async function updateFavorite(id: string, caption: string): Promise<void>
   unwrap(await getSupabase().from('favorites').update({ caption }).eq('id', id).select('id').single())
 }
 
-export async function deleteFavorite(id: string): Promise<void> {
-  unwrap(await getSupabase().from('favorites').delete().eq('id', id).select('id').single())
+/** Hapus satu atau banyak foto sekaligus (per 100 id agar URL permintaan tidak kepanjangan). */
+export async function deleteFavorites(ids: string[]): Promise<void> {
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error } = await getSupabase().from('favorites').delete().in('id', ids.slice(i, i + 100))
+    if (error) throw error
+  }
 }
