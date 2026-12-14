@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { cn } from '@/utils/cn'
 import { IconButton } from './IconButton'
 
@@ -18,7 +18,8 @@ export function Modal({ open, onClose, title, description, variant = 'center', c
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
-  useEffect(() => {
+  // Layout effect: tutup sebelum layar digambar, supaya isi yang sudah dikosongkan tidak sempat berkedip.
+  useLayoutEffect(() => {
     const dialog = ref.current
     if (!dialog) return
     if (open && !dialog.open) dialog.showModal()
