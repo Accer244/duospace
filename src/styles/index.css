@@ -81,15 +81,7 @@
   outline-offset: 2px;
 }
 
-dialog[open] {
-  animation: dialog-in 160ms ease-out;
-}
-@keyframes dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
+/* Dialog sengaja tanpa animasi masuk: latar gelap muncul seketika, panel yang menyusul memudar terlihat berkedip dua kali. */
 
 /*
  * Transisi antarhalaman: tiap blok halaman muncul bergantian (naik + memudar),
