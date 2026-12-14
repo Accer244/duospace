@@ -2,13 +2,16 @@ import { ArrowRight, Heart } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { PublicHeader } from '@/components/public/PublicHeader'
+import { PhotoViewer } from '@/components/public/PhotoViewer'
 import { Reveal } from '@/components/public/Reveal'
 import { Spinner } from '@/components/ui/Spinner'
 import { STORY } from '@/data/story'
 import { useAuth } from '@/hooks/useAuth'
 import { useNow } from '@/hooks/useNow'
 import { env } from '@/lib/env'
+import { fetchPublicFavoriteImage, fetchPublicFavorites } from '@/services/favoriteService'
 import { fetchStory } from '@/services/storyService'
+import { DEFAULT_FAVORITE_TITLE, type FavoritesData } from '@/types/favorites'
 import { cn } from '@/utils/cn'
 import { dateKey, formatDateKey } from '@/utils/jakarta'
 
@@ -76,6 +79,23 @@ function useStoryView() {
     }
   }, [])
   return view
+}
+
+/** Favorit dimuat terpisah dan diam-diam: gagal (mis. migrasi 015 belum jalan) atau kosong = bagian disembunyikan. */
+function useFavorites(enabled: boolean) {
+  const [data, setData] = useState<FavoritesData | null>(null)
+  useEffect(() => {
+    if (!enabled || !env.isSupabaseConfigured) return
+    let alive = true
+    fetchPublicFavorites().then(
+      (d) => alive && setData(d),
+      () => undefined,
+    )
+    return () => {
+      alive = false
+    }
+  }, [enabled])
+  return data
 }
 
 /** Selisih tahun/bulan/hari kalender antara dua tanggal (from <= to). */
@@ -146,6 +166,8 @@ export function StoryPage() {
   const { loading, session } = useAuth()
   const preview = useSearchParams()[0].has('pratinjau')
   const view = useStoryView()
+  const favorites = useFavorites(!loading)
+  const [open, setOpen] = useState<number | null>(null)
   if (loading || !view)
     return (
       <div className="grid min-h-dvh place-items-center">
@@ -156,9 +178,10 @@ export function StoryPage() {
   if (session && !preview) return <Navigate to="/dashboard" replace />
 
   const { title, intro, since, chapters, closing } = view
+  const photos = favorites?.photos ?? []
   return (
     <div className="min-h-dvh overflow-x-clip">
-      <PublicHeader active="cerita" member={!!session} backTo="/cerita" />
+      <PublicHeader member={!!session} backTo="/cerita" />
 
       <main>
         <section className="mx-auto flex max-w-3xl flex-col items-center px-4 pt-14 pb-16 text-center sm:px-6 sm:pt-20">
@@ -193,16 +216,47 @@ export function StoryPage() {
           )}
         </section>
 
-        <section className="mx-auto max-w-2xl px-4 pb-24 text-center sm:px-6">
+        {photos.length > 0 && (
+          <section aria-labelledby="favorit-judul" className="border-t border-line/60 bg-surface-2/40 px-4 py-16 sm:px-6">
+            <div className="mx-auto max-w-5xl">
+              <Reveal className="mx-auto mb-10 flex max-w-2xl flex-col items-center text-center">
+                <span aria-hidden="true" className="fav-beat grid size-16 place-items-center rounded-full bg-lilac/25 text-lilac-deep">
+                  <Heart className="size-7 fill-current" />
+                </span>
+                <h2 id="favorit-judul" className="mt-5 text-3xl sm:text-4xl">
+                  {favorites?.settings?.title ?? DEFAULT_FAVORITE_TITLE}
+                </h2>
+                {favorites?.settings?.intro && <p className="mt-3 whitespace-pre-line text-lg text-ink-soft">{favorites.settings.intro}</p>}
+              </Reveal>
+              <ul className="columns-2 gap-3 sm:columns-3 sm:gap-4">
+                {photos.map((p, i) => (
+                  <li key={p.id} className="mb-3 break-inside-avoid sm:mb-4">
+                    <Reveal delay={(i % 3) * 80}>
+                      <button
+                        type="button"
+                        onClick={() => setOpen(i)}
+                        aria-label={`Buka foto ${i + 1}${p.caption ? `: ${p.caption}` : ''}`}
+                        className="group relative block w-full overflow-hidden rounded-2xl bg-surface-2"
+                      >
+                        <img src={p.thumb} alt="" loading="lazy" className="w-full transition-transform duration-500 group-hover:scale-105" />
+                        {p.caption && (
+                          <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/65 to-transparent px-3 pt-8 pb-2.5 text-left text-sm font-medium text-white">
+                            {p.caption}
+                          </span>
+                        )}
+                      </button>
+                    </Reveal>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
+
+        <section className="mx-auto max-w-2xl px-4 pt-16 pb-24 text-center sm:px-6">
           <Reveal>
             <Heart className="mx-auto size-7 text-lilac-deep" aria-hidden="true" />
             {closing && <p className="mt-4 whitespace-pre-line text-lg">{closing}</p>}
-            <Link
-              to={session ? '/favorit?pratinjau' : '/favorit'}
-              className="mt-6 mr-3 inline-flex min-h-12 items-center gap-2 rounded-full border border-line bg-surface px-6 font-semibold transition-colors hover:bg-surface-2"
-            >
-              Favorit Ray ❤️
-            </Link>
             {!session && (
               <Link
                 to="/login"
@@ -215,6 +269,7 @@ export function StoryPage() {
           </Reveal>
         </section>
       </main>
+      <PhotoViewer items={photos} index={open} load={fetchPublicFavoriteImage} onIndex={setOpen} onClose={() => setOpen(null)} />
     </div>
   )
 }

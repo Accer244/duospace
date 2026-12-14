@@ -32,12 +32,6 @@ export const router = createBrowserRouter(
       hydrateFallbackElement: loading,
     },
     {
-      path: '/favorit',
-      lazy: page(() => import('@/pages/FavoritePage'), 'FavoritePage'),
-      errorElement: <RouteErrorPage />,
-      hydrateFallbackElement: loading,
-    },
-    {
       element: <AuthLayout />,
       errorElement: <RouteErrorPage />,
       hydrateFallbackElement: loading,
@@ -67,7 +61,6 @@ export const router = createBrowserRouter(
         { path: 'goals', lazy: page(() => import('@/pages/GoalsPage'), 'GoalsPage') },
         { path: 'gallery', lazy: page(() => import('@/pages/GalleryPage'), 'GalleryPage') },
         { path: 'cerita', lazy: page(() => import('@/pages/StoryEditorPage'), 'StoryEditorPage') },
-        { path: 'favorit-kelola', lazy: page(() => import('@/pages/FavoriteEditorPage'), 'FavoriteEditorPage') },
         { path: 'chat', lazy: page(() => import('@/pages/ChatPage'), 'ChatPage') },
         { path: 'settings', lazy: page(() => import('@/pages/SettingsPage'), 'SettingsPage') },
         { path: '*', element: <NotFoundPage /> },

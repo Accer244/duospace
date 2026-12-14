@@ -5,7 +5,6 @@ import {
   House,
   Images,
   BookHeart,
-  Heart,
   MessagesSquare,
   NotebookPen,
   Settings,
@@ -106,15 +105,6 @@ export const NAV_ITEMS: NavItem[] = [
     stage: 12,
     emptyTitle: 'Belum ada cerita',
     emptyDescription: 'Bab-bab perjalanan kalian akan tampil di halaman depan sebelum login.',
-  },
-  {
-    to: '/favorit-kelola',
-    label: 'Favorit',
-    icon: Heart,
-    description: 'Foto pilihan yang tampil di halaman depan sebelum login.',
-    stage: 13,
-    emptyTitle: 'Belum ada foto favorit',
-    emptyDescription: 'Foto yang kamu tambahkan akan tampil di halaman Favorit sebelum login.',
   },
   {
     to: '/chat',
