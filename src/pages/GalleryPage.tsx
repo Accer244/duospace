@@ -295,7 +295,6 @@ function Gallery({ workspaceId }: { workspaceId: string }) {
           setBusy(true)
           try {
             await deleteMemory(removing.id)
-            toast({ tone: 'success', title: 'Foto dihapus' })
             setRemoving(null)
             // Tetap di penampil jika masih ada foto; indeks digeser agar tidak melewati batas.
             if (open !== null && current?.id === removing.id) setOpen(items.length <= 1 ? null : Math.min(open, items.length - 2))

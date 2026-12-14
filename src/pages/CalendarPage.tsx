@@ -75,7 +75,6 @@ function Calendar({ membership }: { membership: Membership }) {
     setBusy(true)
     try {
       await deleteEvent(removing!.id)
-      toast({ tone: 'success', title: 'Agenda dihapus' })
       await reload()
     } catch (e) {
       toast({ tone: 'error', title: 'Gagal menghapus', description: authErrorMessage(e) })

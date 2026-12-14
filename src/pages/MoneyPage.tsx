@@ -20,6 +20,7 @@ import { useNow } from '@/hooks/useNow'
 import { useToast } from '@/hooks/useToast'
 import {
   assignUnassigned,
+  deleteWallet,
   countUnassigned,
   deleteTransaction,
   deleteTransfer,
@@ -96,6 +97,7 @@ function Money({ membership }: { membership: Membership }) {
   const [transferOpen, setTransferOpen] = useState(false)
   const [removingTransfer, setRemovingTransfer] = useState<Transfer | null>(null)
   const [assignTo, setAssignTo] = useState<Wallet | null>(null)
+  const [removingWallet, setRemovingWallet] = useState<Wallet | null>(null)
   const summary = useMemo(() => (data ? summarize(data) : null), [data])
 
   const creating = params.has('new')
@@ -122,7 +124,6 @@ function Money({ membership }: { membership: Membership }) {
     setBusy(true)
     try {
       await deleteTransaction(removing.id)
-      toast({ tone: 'success', title: 'Transaksi dihapus' })
       await Promise.all([reload(), reloadTotals()])
     } catch (e) {
       toast({ tone: 'error', title: 'Gagal menghapus', description: authErrorMessage(e) })
@@ -149,7 +150,6 @@ function Money({ membership }: { membership: Membership }) {
     setBusy(true)
     try {
       await deleteTransfer(removingTransfer.id)
-      toast({ tone: 'success', title: 'Transfer dihapus' })
       await Promise.all([reloadTransfers(), reloadTotals()])
     } catch (e) {
       toast({ tone: 'error', title: 'Gagal menghapus', description: authErrorMessage(e) })
@@ -175,6 +175,18 @@ function Money({ membership }: { membership: Membership }) {
     toast({ tone: 'success', title: archived ? 'Dompet diarsipkan' : 'Dompet diaktifkan kembali' })
     setWalletEdit(null)
     await reloadWallets()
+  }
+  const removeWallet = async () => {
+    if (!removingWallet) return
+    setBusy(true)
+    try {
+      await deleteWallet(removingWallet.id)
+      await Promise.all([reload(), reloadWallets(), reloadTransfers(), reloadTotals(), reloadUnassigned()])
+    } catch (e) {
+      toast({ tone: 'error', title: 'Gagal menghapus', description: authErrorMessage(e) })
+    }
+    setBusy(false)
+    setRemovingWallet(null)
   }
   const formWallets = (wallets ?? []).filter((w) => !w.archived || w.id === editing?.wallet_id)
 
@@ -249,6 +261,7 @@ function Money({ membership }: { membership: Membership }) {
             onTransfer={() => setTransferOpen(true)}
             unassigned={unassigned ?? 0}
             onAssign={setAssignTo}
+            onDelete={setRemovingWallet}
             onRestore={(w) =>
               void archiveWallet(w, false).catch((e) => toast({ tone: 'error', title: 'Gagal', description: authErrorMessage(e) }))
             }
@@ -465,6 +478,14 @@ function Money({ membership }: { membership: Membership }) {
             key={walletEdit === 'new' ? 'new' : walletEdit.id}
             wallet={walletEdit === 'new' ? null : walletEdit}
             onSubmit={submitWallet}
+            onDelete={
+              walletEdit === 'new'
+                ? undefined
+                : () => {
+                    setRemovingWallet(walletEdit)
+                    setWalletEdit(null)
+                  }
+            }
             onArchive={walletEdit === 'new' ? undefined : () => archiveWallet(walletEdit, true)}
           />
         )}
@@ -487,6 +508,17 @@ function Money({ membership }: { membership: Membership }) {
         loading={busy}
         onCancel={() => setRemovingTransfer(null)}
         onConfirm={removeTransfer}
+      />
+
+      <ConfirmDialog
+        open={removingWallet !== null}
+        title={`Hapus dompet ${removingWallet?.name ?? ''}?`}
+        description="Dompet beserta SEMUA transaksi dan transfernya dihapus permanen. Saldo dompet lain yang pernah transfer dengannya ikut berubah. Kalau riwayatnya masih diperlukan, arsipkan saja."
+        confirmLabel="Hapus permanen"
+        tone="danger"
+        loading={busy}
+        onCancel={() => setRemovingWallet(null)}
+        onConfirm={removeWallet}
       />
 
       <ConfirmDialog

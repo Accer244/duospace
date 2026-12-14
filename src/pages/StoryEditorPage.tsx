@@ -261,7 +261,6 @@ function StoryEditor({ workspaceId }: { workspaceId: string }) {
           setBusy(true)
           try {
             await deleteChapter(removing.id)
-            toast({ tone: 'success', title: 'Bab dihapus' })
             setRemoving(null)
             await reload()
           } catch (e) {

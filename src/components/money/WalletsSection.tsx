@@ -16,13 +16,14 @@ interface Props {
   onAdd: () => void
   onEdit: (w: Wallet) => void
   onRestore: (w: Wallet) => void
+  onDelete: (w: Wallet) => void
   onTransfer: () => void
   /** Jumlah transaksi lama tanpa dompet. */
   unassigned: number
   onAssign: (w: Wallet) => void
 }
 
-export function WalletsSection({ wallets, totals, month, onAdd, onEdit, onRestore, onTransfer, unassigned, onAssign }: Props) {
+export function WalletsSection({ wallets, totals, month, onAdd, onEdit, onRestore, onDelete, onTransfer, unassigned, onAssign }: Props) {
   const [showArchived, setShowArchived] = useState(false)
   const [target, setTarget] = useState('')
   const active = wallets.filter((w) => !w.archived)
@@ -117,9 +118,14 @@ export function WalletsSection({ wallets, totals, month, onAdd, onEdit, onRestor
                   <span className="min-w-0 break-words">
                     {w.name} · {formatRupiah(balanceOf(w, totals))}
                   </span>
-                  <Button variant="secondary" onClick={() => onRestore(w)}>
-                    Aktifkan
-                  </Button>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button variant="secondary" onClick={() => onRestore(w)}>
+                      Aktifkan
+                    </Button>
+                    <Button variant="danger" onClick={() => onDelete(w)}>
+                      Hapus
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>

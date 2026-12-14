@@ -49,6 +49,12 @@ export async function setWalletArchived(id: string, archived: boolean): Promise<
   unwrap(await getSupabase().from('wallets').update({ archived }).eq('id', id).select('id').single())
 }
 
+/** Hapus permanen dompet beserta transaksi dan transfernya (supabase/013_delete_wallet.sql). */
+export async function deleteWallet(id: string): Promise<void> {
+  const { error } = await getSupabase().rpc('delete_wallet', { p_wallet_id: id })
+  if (error) throw error
+}
+
 /** Total masuk/keluar sepanjang waktu per dompet. */
 export async function walletTotals(): Promise<Map<string, WalletTotals>> {
   type Row = { wallet_id: string; income: number | string; expense: number | string; transfer_in: number | string; transfer_out: number | string }

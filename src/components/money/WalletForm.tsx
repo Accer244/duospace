@@ -10,9 +10,10 @@ interface Props {
   wallet: Wallet | null
   onSubmit: (input: WalletInput) => Promise<void>
   onArchive?: () => Promise<void>
+  onDelete?: () => void
 }
 
-export function WalletForm({ wallet, onSubmit, onArchive }: Props) {
+export function WalletForm({ wallet, onSubmit, onArchive, onDelete }: Props) {
   const [name, setName] = useState(wallet?.name ?? '')
   const [kind, setKind] = useState<WalletKind>(wallet?.kind ?? 'bank')
   const [opening, setOpening] = useState(wallet ? String(wallet.opening_balance) : '')
@@ -79,6 +80,11 @@ export function WalletForm({ wallet, onSubmit, onArchive }: Props) {
       {wallet && onArchive && (
         <Button variant="secondary" className="w-full" disabled={busy} onClick={() => void run(onArchive)}>
           Arsipkan dompet
+        </Button>
+      )}
+      {wallet && onDelete && (
+        <Button variant="danger" className="w-full" disabled={busy} onClick={onDelete}>
+          Hapus dompet
         </Button>
       )}
     </form>

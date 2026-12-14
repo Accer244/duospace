@@ -243,7 +243,7 @@ function Goals({ membership }: { membership: Membership }) {
         onCancel={() => setRemoving(null)}
         onConfirm={async () => {
           setBusy(true)
-          await run(() => deleteGoal(removing!.id), 'Target dihapus')
+          await run(() => deleteGoal(removing!.id))
           setBusy(false)
           setRemoving(null)
         }}

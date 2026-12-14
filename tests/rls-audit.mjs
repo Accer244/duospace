@@ -135,6 +135,18 @@ check('transfer bisa dihapus peserta', (await as(B, `delete from transfers where
 check('transfer tidak bisa diedit', (await as(A, `update transfers set amount=1`)).error)
 check('anon ditolak transfers', (await as('', 'select * from transfers', 'anon')).error)
 
+// --- Hapus dompet (013) ---
+{
+  const mk = async (name, priv) => (await as(A, `insert into wallets (workspace_id,name,is_private) values ('${ws}','${name}',${priv}) returning id`)).rows[0].id
+  const p = await mk('hapus-pribadi', true)
+  await as(A, `insert into transactions (workspace_id,kind,amount,occurred_on,wallet_id) values ('${ws}','income',7,current_date,'${p}')`)
+  check('pasangan tidak bisa hapus dompet pribadi', (await as(B, `select delete_wallet('${p}')`)).error)
+  check('orang luar tidak bisa hapus', (await as(X, `select delete_wallet('${p}')`)).error)
+  check('anon ditolak delete_wallet', (await as('', `select delete_wallet('${p}')`, 'anon')).error)
+  check('pemilik bisa hapus', !(await as(A, `select delete_wallet('${p}')`)).error)
+  check('transaksinya ikut hilang, tidak jadi tanpa dompet', (await db.query('select 1 from transactions where amount = 7')).rows.length === 0)
+}
+
 // --- Cerita + galeri (012) ---
 const JPG = 'data:image/jpeg;base64,/9j/4AAQ'
 check('anggota menyimpan pengaturan cerita', !(await as(A, `insert into story_settings (workspace_id,title,since) values ('${ws}','Kita','2025-03-14')`)).error)

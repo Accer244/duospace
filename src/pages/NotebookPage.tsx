@@ -36,10 +36,10 @@ function Notebook({ membership }: { membership: Membership }) {
   const [scope, setScope] = useState('all')
   const now = new Date()
 
-  const run = async (action: () => Promise<void>, success: string) => {
+  const run = async (action: () => Promise<void>, success?: string) => {
     try {
       await action()
-      toast({ tone: 'success', title: success })
+      if (success) toast({ tone: 'success', title: success })
       await reload()
     } catch (e) {
       toast({ tone: 'error', title: 'Gagal', description: authErrorMessage(e) })
@@ -141,7 +141,7 @@ function Notebook({ membership }: { membership: Membership }) {
         onCancel={() => setRemoving(null)}
         onConfirm={async () => {
           setBusy(true)
-          await run(() => deleteNote(removing!.id), 'Catatan dihapus')
+          await run(() => deleteNote(removing!.id))
           setBusy(false)
           setRemoving(null)
         }}

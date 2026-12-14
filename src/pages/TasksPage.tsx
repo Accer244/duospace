@@ -53,10 +53,10 @@ function Tasks({ membership }: { membership: Membership }) {
   }
 
   /** Menjalankan aksi, memberi tahu hasilnya, lalu memuat ulang daftar. */
-  const run = async (action: () => Promise<void>, success: string) => {
+  const run = async (action: () => Promise<void>, success?: string) => {
     try {
       await action()
-      toast({ tone: 'success', title: success })
+      if (success) toast({ tone: 'success', title: success })
       await reload()
     } catch (e) {
       toast({ tone: 'error', title: 'Gagal menyimpan', description: authErrorMessage(e) })
@@ -200,7 +200,7 @@ function Tasks({ membership }: { membership: Membership }) {
         onCancel={() => setRemoving(null)}
         onConfirm={async () => {
           setBusy(true)
-          await run(() => deleteTask(removing!.id), 'Tugas dihapus')
+          await run(() => deleteTask(removing!.id))
           setBusy(false)
           setRemoving(null)
         }}

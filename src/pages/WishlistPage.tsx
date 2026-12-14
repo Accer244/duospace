@@ -106,10 +106,10 @@ function Wishlist({ workspaceId }: { workspaceId: string }) {
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState<'open' | 'done'>('open')
 
-  const run = async (action: () => Promise<void>, success: string) => {
+  const run = async (action: () => Promise<void>, success?: string) => {
     try {
       await action()
-      toast({ tone: 'success', title: success })
+      if (success) toast({ tone: 'success', title: success })
       await reload()
     } catch (e) {
       toast({ tone: 'error', title: 'Gagal', description: authErrorMessage(e) })
@@ -215,7 +215,7 @@ function Wishlist({ workspaceId }: { workspaceId: string }) {
         onCancel={() => setRemoving(null)}
         onConfirm={async () => {
           setBusy(true)
-          await run(() => deleteWish(removing!.id), 'Wishlist dihapus')
+          await run(() => deleteWish(removing!.id))
           setBusy(false)
           setRemoving(null)
         }}
