@@ -2,6 +2,7 @@ import { Monitor, Moon, Sun } from 'lucide-react'
 import { BackupCard } from '@/components/settings/BackupCard'
 import { EmailCard } from '@/components/settings/EmailCard'
 import { PartnerCard } from '@/components/settings/PartnerCard'
+import { PushCard } from '@/components/settings/PushCard'
 import { ProfileCard } from '@/components/settings/ProfileCard'
 import { SettingsGroup, SettingsPanel } from '@/components/settings/SettingsLayout'
 import { SystemStatusCard } from '@/components/system/SystemStatusCard'
@@ -45,6 +46,12 @@ export function SettingsPage() {
               <PartnerCard membership={membership} />
             </SettingsGroup>
           </>
+        )}
+
+        {membership && (
+          <SettingsGroup id="notifikasi" title="Notifikasi" description="Pengingat di HP atau komputer ini.">
+            <PushCard workspaceId={membership.workspaceId} />
+          </SettingsGroup>
         )}
 
         <SettingsGroup id="tampilan" title="Tampilan" description="Disimpan di perangkat ini saja.">

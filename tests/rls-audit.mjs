@@ -212,6 +212,58 @@ check('favorit ke-61 ditolak', !!(await as(A, `insert into favorites (workspace_
 check('orang luar tidak menghapus favorit', !(await as(X, `delete from favorites returning id`)).rows.length)
 check('pasangan menghapus favorit', !!(await as(B, `delete from favorites where id='${fav}' returning id`)).rows.length)
 
+// ---- Notifikasi push ----
+await db.query(`insert into profiles (id, display_name) values ('${A}','Rina'), ('${B}','Dimas') on conflict (id) do update set display_name = excluded.display_name`)
+const EP = (n) => `https://push.example.com/send/${'x'.repeat(30)}${n}`
+const sub = (uid, n) => as(uid, `insert into push_subscriptions (workspace_id,endpoint,p256dh,auth_key) values ('${ws}','${EP(n)}','${'p'.repeat(40)}','${'a'.repeat(16)}')`)
+check('anggota mendaftarkan perangkat', !(await sub(A, 'a1')).error && !(await sub(A, 'a2')).error)
+check('orang luar tidak mendaftar ke ruang ini', !!(await sub(X, 'x1')).error)
+check('endpoint non-https ditolak', !!(await as(A, `insert into push_subscriptions (workspace_id,endpoint,p256dh,auth_key) values ('${ws}','http://x.id/${'x'.repeat(30)}','${'p'.repeat(40)}','${'a'.repeat(16)}')`)).error)
+check('pasangan tidak melihat perangkat orang lain', (await as(B, 'select id from push_subscriptions')).rows.length === 0)
+check('pemakai tidak menyetel user_id milik orang lain', (await as(B, `insert into push_subscriptions (user_id,workspace_id,endpoint,p256dh,auth_key) values ('${A}','${ws}','${EP('b0')}','${'p'.repeat(40)}','${'a'.repeat(16)}')`)).error)
+check('pemakai tidak membaca push_log', !!(await as(A, 'select * from push_log')).error)
+check('browser tidak bisa memanggil claim_notifications', !!(await as(A, 'select * from claim_notifications()')).error && !!(await as('', 'select * from claim_notifications()', 'anon')).error)
+check('batas 10 perangkat', await (async () => { for (let i = 0; i < 8; i++) await sub(A, 'f' + i); return !!(await sub(A, 'f9')).error })())
+await db.query(`delete from push_subscriptions where endpoint not like '%a1' and endpoint not like '%a2'`)
+const claim = async (iso) => (await db.query('select * from claim_notifications($1)', [iso])).rows
+await db.exec(`delete from events; delete from tasks; delete from messages; delete from push_log`)
+// B belum punya perangkat: tidak ada yang dikirim ke B dan tidak "hangus".
+const T0 = '2026-12-15T03:00:00Z' // 10.00 WIB
+await db.query(`insert into events (workspace_id,title,starts_at,ends_at,reminder_minutes,is_private,created_by) values
+  ('${ws}','Makan malam','${T0}','${T0}',10,false,'${A}'), ('${ws}','Rahasia','${T0}','${T0}',10,true,'${A}')`)
+check('agenda belum waktunya: kosong', (await claim('2026-12-15T02:49:00Z')).length === 0)
+const ev = await claim('2026-12-15T02:50:30Z')
+check('agenda jatuh tempo: 2 perangkat A x 2 agenda, B tanpa perangkat tidak dapat', ev.length === 4 && ev.every((r) => r.n_user === A), `ev=${ev.length}`)
+check('isi notifikasi agenda benar', ev.some((r) => r.n_title === 'Agenda: Makan malam' && r.n_body === 'Mulai 10:00 (10 menit lagi)' && r.n_path === 'calendar'), JSON.stringify(ev[0]))
+check('klaim kedua tidak mengirim ulang', (await claim('2026-12-15T02:51:30Z')).length === 0)
+check('setelah lewat 5 menit tidak ada lagi', (await claim('2026-12-15T03:06:00Z')).length === 0)
+await sub(B, 'b1')
+await db.exec(`delete from push_log; update events set title = 'Makan malam' where not is_private`)
+const ev2 = await claim('2026-12-15T02:55:00Z')
+check('B mulai dapat agenda bersama, agenda pribadi A tidak bocor', ev2.filter((r) => r.n_user === B).length === 1 && !ev2.some((r) => r.n_user === B && r.n_title.includes('Rahasia')))
+await db.exec(`delete from events; delete from push_log`)
+// Tugas
+await db.query(`insert into tasks (workspace_id,title,status,due_date,assignee_id) values
+  ('${ws}','Bayar listrik','todo','2026-12-15','${B}'), ('${ws}','Belanja','todo','2026-12-15',null),
+  ('${ws}','Selesai','done','2026-12-15','${B}'), ('${ws}','Besok','todo','2026-12-16','${A}')`)
+check('tugas sebelum 08.00 WIB: kosong', (await claim('2026-12-14T23:59:00Z')).length === 0) // 06.59 WIB
+const tk = await claim('2026-12-15T01:05:00Z') // 08.05 WIB
+check('tugas hari ini: yang ditugaskan saja, tugas tanpa penanggung jawab ke semua, selesai dilewati', tk.filter((r) => r.n_title === 'Tugas: Bayar listrik').every((r) => r.n_user === B) && tk.filter((r) => r.n_title === 'Tugas: Belanja').map((r) => r.n_user).includes(A) && !tk.some((r) => r.n_title === 'Tugas: Selesai') && !tk.some((r) => r.n_title === 'Tugas: Besok'), `n=${tk.length}`)
+const eve = await claim('2026-12-15T10:05:00Z') // 17.05 WIB
+check('tenggat besok mulai 17.00 WIB, hanya untuk penanggung jawab', eve.length === 2 && eve.every((r) => r.n_user === A && r.n_body === 'Tenggat besok'), `n=${eve.length}`)
+// Obrolan
+await db.exec(`delete from tasks; delete from push_log`)
+await db.query(`insert into messages (workspace_id,sender_id,body,created_at) values ('${ws}','${A}','sayang, sudah makan?','2026-12-15T05:00:30Z'), ('${ws}','${A}','lama','2026-12-15T04:00:00Z')`)
+await db.query(`insert into messages (workspace_id,sender_id,body,is_bot,created_at) values ('${ws}',null,'jawaban bot',true,'2026-12-15T05:00:40Z')`)
+const ch = await claim('2026-12-15T05:01:00Z')
+check('obrolan: hanya pasangan, pesan lama & bot tidak', ch.length === 1 && ch[0].n_user === B && ch[0].n_title === 'Rina' && ch[0].n_body === 'sayang, sudah makan?' && ch[0].n_path === 'chat', JSON.stringify(ch))
+check('obrolan tidak dikirim ulang', (await claim('2026-12-15T05:01:30Z')).length === 0)
+await db.exec(`delete from messages; delete from push_log`)
+await db.query(`insert into push_log (kind,ref,user_id,sent_at) values ('chat','lama','${A}','2020-01-01')`)
+await claim('2026-12-15T05:00:00Z')
+check('catatan lama (>3 hari) dibersihkan', (await db.query(`select 1 from push_log where ref='lama'`)).rows.length === 0)
+await db.exec(`delete from push_subscriptions; delete from push_log`)
+
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)

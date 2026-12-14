@@ -93,6 +93,12 @@ Buka alamat Pages di HP. Android (Chrome): menu titik tiga > "Instal aplikasi" /
 - Migrasi: jalankan `supabase/015_favorit.sql` sekali SEBELUM memasang kode baru. Tanpa itu bagian Favorit tersembunyi dan cerita tetap normal. Lalu jalankan `supabase/cek_keamanan.sql` (aman = 0 baris).
 - Foto favorit belum ikut cadangan PDF.
 
+## Notifikasi push (gratis)
+- Pengingat agenda, tenggat tugas (08.00 WIB hari-H dan 17.00 WIB sehari sebelumnya), dan pesan baru dari pasangan tampil sebagai notifikasi di HP atau komputer walau situs tertutup. Aktifkan per perangkat di Pengaturan > Notifikasi.
+- Cara kerja: `public/sw.js` (service worker, hanya untuk push) menerima pesan; `supabase/016_push.sql` menyimpan langganan perangkat dan fungsi `claim_notifications()` yang memilih notifikasi jatuh tempo tanpa ganda; Edge Function `supabase/functions/kirim-notifikasi` mengirim Web Push; `pg_cron` memanggilnya tiap menit (`supabase/016b_push_jadwal.sql`).
+- Langkah pemasangan lengkap, cara memeriksa bila tidak muncul, dan batasnya: lihat `PANDUAN-NOTIFIKASI.md`. Kunci VAPID privat dan `CRON_SECRET` hanya ada sebagai secret Edge Function, tidak pernah di kode atau GitHub. Hanya kunci publik (`VITE_VAPID_PUBLIC_KEY`) yang masuk ke build.
+- Tes: `npm run test:rls` memeriksa logika pemilihan notifikasi (waktu, penerima, anti-ganda, privasi).
+
 ## Pengingat dan agenda mendekat
 - **Beranda:** kartu "Pengingat" di bagian atas muncul saat waktu pengingat tiba (10/30/60 menit atau 1 hari sebelum, atau saat mulai) dan bertahan sampai 5 menit setelah agenda mulai. Kartu "Agenda mendatang" memuat agenda 8 hari ke depan yang belum selesai dengan lencana: Sedang berlangsung, Mulai N menit lagi, Hari ini HH.MM, Besok HH.MM, N hari lagi. Kartu Tugas menampilkan tenggat yang terlambat/hari ini/besok/2 hari lagi.
 - **Notifikasi singkat** (toast, 20 detik) muncul sekali per pengingat selama aplikasi terbuka. Tidak ada push saat aplikasi tertutup (butuh server).
