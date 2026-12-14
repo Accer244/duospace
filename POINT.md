@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #46 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #51 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -320,3 +320,10 @@ Tahap 3 — Authentication & dua pengguna.
 - Diskusi 13 Des 2026 (cadangan PDF): user minta HTML/ZIP diganti PDF agar rapi. Kini "Unduh cadangan" menghasilkan SATU file PDF (A4 lanskap, ringkasan + tabel per bagian + foto). Dependensi: `jspdf`, `jspdf-autotable` ditambah; `fflate` dihapus (`package.json` + lock WAJIB di-push). Emoji ditulis [emoji] (font PDF bawaan). `tests/backup.mjs` butuh `pdftotext`. BELUM: browser/HP asli, data Supabase asli.
 - Diskusi 13 Des 2026 (hapus): (1) "notif 2x" = toast sukses muncul selagi dialog konfirmasi masih terbuka; toast sukses setelah konfirmasi hapus dibuang di semua halaman (toast gagal tetap). (2) Dompet bisa dihapus permanen (dari daftar arsip atau formulir ubah), transaksi + transfernya ikut terhapus. SQL BARU `supabase/013_delete_wallet.sql` WAJIB dijalankan. BELUM: uji di Supabase asli/browser.
 
+- Diskusi (kedipan saat hapus): dugaan sebab = isi dialog dikosongkan dan sempat tergambar sebelum ditutup. `src/components/ui/Modal.tsx` pakai useLayoutEffect. Build lulus, BELUM dicek di browser. Menunggu penjelasan user soal "notifikasi hapus" yang masih muncul (dialog konfirmasi atau toast).
+- Diskusi (kedipan edit/hapus): di uji Chromium terisolasi dialog hanya dibuka 1x dan animasi 1x; dugaan = latar gelap muncul seketika lalu panel memudar. Animasi `dialog-in` dihapus di `src/styles/index.css`. Belum dikonfirmasi user; bila masih kedip, minta rekaman layar.
+- User konfirmasi: kedipan dialog sudah hilang setelah animasi `dialog-in` dihapus. Hapus dompet juga sudah berfungsi.
+- Diskusi (video & unduh galeri): galeri kini menerima video MP4/WebM/MOV maks 50 MB (Supabase Storage bucket privat `gallery`; kuota gratis total 1 GB), foto & video bisa diunduh dari penampil. Foto yang terunduh = versi yang sudah dikecilkan, bukan asli. SQL BARU `supabase/014_gallery_video.sql` WAJIB dijalankan SEBELUM push. Cadangan PDF hanya memuat sampul video, bukan videonya. BELUM diuji di Supabase asli/browser.
+
+- Galeri: video batal (user tidak mau, agar tidak besar). Ditambah tombol Unduh foto di `src/components/gallery/Lightbox.tsx`. Build lulus, belum diuji di browser/HP.
+- Galeri: mode "Pilih" (pilih semua, unduh banyak foto satu per satu otomatis, hapus banyak sekaligus). Diubah `GalleryPage.tsx`, `galleryService.ts`; tanpa SQL. Build lulus, belum diuji di browser/HP.

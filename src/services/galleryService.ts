@@ -38,6 +38,14 @@ export async function updateMemory(id: string, input: MemoryInput): Promise<void
   unwrap(await getSupabase().from('memories').update(input).eq('id', id).select('id').single())
 }
 
+/** Hapus banyak foto, per 100 agar alamat permintaan tidak terlalu panjang. */
+export async function deleteMemories(ids: string[]): Promise<void> {
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error } = await getSupabase().from('memories').delete().in('id', ids.slice(i, i + 100))
+    if (error) throw error
+  }
+}
+
 export async function deleteMemory(id: string): Promise<void> {
   unwrap(await getSupabase().from('memories').delete().eq('id', id).select('id').single())
 }

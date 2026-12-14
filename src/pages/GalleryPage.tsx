@@ -1,4 +1,4 @@
-import { ImagePlus, Images, Plus } from 'lucide-react'
+import { Check, Download, ImagePlus, Images, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { Lightbox } from '@/components/gallery/Lightbox'
 import { Button } from '@/components/ui/Button'
@@ -14,7 +14,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useLive } from '@/hooks/useLive'
 import { useNow } from '@/hooks/useNow'
 import { useToast } from '@/hooks/useToast'
-import { addMemory, deleteMemory, listMemories, MAX_MEMORIES, updateMemory } from '@/services/galleryService'
+import { addMemory, deleteMemories, deleteMemory, fetchMemoryImage, listMemories, MAX_MEMORIES, updateMemory } from '@/services/galleryService'
 import type { Memory, MemorySort } from '@/types/memories'
 import { authErrorMessage } from '@/utils/authErrors'
 import { toPhotoPair } from '@/utils/image'
@@ -132,6 +132,38 @@ function Gallery({ workspaceId }: { workspaceId: string }) {
   const [open, setOpen] = useState<number | null>(null)
 
   const items = useMemo(() => sortMemories(data ?? [], sort), [data, sort])
+
+  // null = mode biasa; Set = mode pilih.
+  const [picked, setPicked] = useState<Set<string> | null>(null)
+  const [downloading, setDownloading] = useState<number | null>(null)
+  const [removingMany, setRemovingMany] = useState(false)
+  // Foto yang sudah dihapus pasangan tidak ikut dihitung.
+  const chosen = useMemo(() => items.filter((m) => picked?.has(m.id)), [items, picked])
+  const toggle = (id: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+
+  const downloadChosen = async () => {
+    let failed = 0
+    for (const [n, m] of chosen.entries()) {
+      setDownloading(n)
+      try {
+        const link = document.createElement('a')
+        link.href = await fetchMemoryImage(m.id)
+        link.download = `duospace-${m.taken_on}-${m.id.slice(0, 8)}.jpg`
+        link.click()
+        // Jeda agar browser tidak membuang unduhan yang berdekatan.
+        await new Promise((resolve) => setTimeout(resolve, 400))
+      } catch {
+        failed++
+      }
+    }
+    setDownloading(null)
+    if (failed > 0) toast({ tone: 'error', title: `${failed} foto gagal diunduh`, description: 'Coba lagi.' })
+  }
   const names = useMemo(() => {
     const map: Record<string, string> = {}
     if (membership) {
@@ -216,7 +248,32 @@ function Gallery({ workspaceId }: { workspaceId: string }) {
       ) : (
         <>
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-            <p className="text-ink-soft">{data.length} foto</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="mr-2 text-ink-soft" aria-live="polite">
+                {picked ? `${chosen.length} dipilih` : `${data.length} foto`}
+              </p>
+              {picked ? (
+                <>
+                  <Button variant="secondary" disabled={downloading !== null} onClick={() => setPicked(new Set(chosen.length === items.length ? [] : items.map((m) => m.id)))}>
+                    {chosen.length === items.length ? 'Kosongkan' : 'Pilih semua'}
+                  </Button>
+                  <Button disabled={chosen.length === 0} loading={downloading !== null} onClick={() => void downloadChosen()}>
+                    <Download className="size-4.5" aria-hidden="true" />
+                    {downloading === null ? 'Unduh' : `${downloading + 1} dari ${chosen.length}`}
+                  </Button>
+                  <Button variant="danger" disabled={chosen.length === 0 || downloading !== null} onClick={() => setRemovingMany(true)}>
+                    <Trash2 className="size-4.5" aria-hidden="true" /> Hapus
+                  </Button>
+                  <Button variant="quiet" disabled={downloading !== null} onClick={() => setPicked(null)}>
+                    Selesai
+                  </Button>
+                </>
+              ) : (
+                <Button variant="secondary" onClick={() => setPicked(new Set())}>
+                  <Check className="size-4.5" aria-hidden="true" /> Pilih
+                </Button>
+              )}
+            </div>
             <div className="w-full sm:w-64">
               <Select label="Urutkan" value={sort} onChange={(e) => setSort(e.target.value as MemorySort)}>
                 {Object.entries(SORT_LABEL).map(([v, l]) => (
@@ -236,11 +293,20 @@ function Gallery({ workspaceId }: { workspaceId: string }) {
                     <li key={m.id}>
                       <button
                         type="button"
-                        onClick={() => setOpen(i)}
+                        onClick={() => (picked ? toggle(m.id) : setOpen(i))}
+                        aria-pressed={picked ? picked.has(m.id) : undefined}
                         className="group relative block aspect-square w-full overflow-hidden rounded-2xl bg-surface-2"
-                        aria-label={`Buka foto ${formatDateKey(m.taken_on, { day: 'numeric', month: 'long', year: 'numeric' })}${m.caption ? `: ${m.caption}` : ''}`}
+                        aria-label={`${picked ? 'Pilih' : 'Buka'} foto ${formatDateKey(m.taken_on, { day: 'numeric', month: 'long', year: 'numeric' })}${m.caption ? `: ${m.caption}` : ''}`}
                       >
                         <img src={m.thumb} alt="" loading="lazy" className="size-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                        {picked && (
+                          <span
+                            aria-hidden="true"
+                            className={`absolute top-2 right-2 z-10 grid size-7 place-items-center rounded-full border-2 border-white ${picked.has(m.id) ? 'bg-sky-deep text-on-accent' : 'bg-black/40'}`}
+                          >
+                            {picked.has(m.id) && <Check className="size-4" />}
+                          </span>
+                        )}
                         <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/60 to-transparent px-2.5 pt-6 pb-2 text-left text-xs font-medium text-white">
                           {formatDateKey(m.taken_on, { day: 'numeric', month: 'short', year: 'numeric' })}
                         </span>
@@ -281,6 +347,28 @@ function Gallery({ workspaceId }: { workspaceId: string }) {
           />
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={removingMany}
+        title={`Hapus ${chosen.length} foto?`}
+        description="Foto dihapus dari galeri untuk kalian berdua dan tidak bisa dikembalikan."
+        confirmLabel="Hapus"
+        tone="danger"
+        loading={busy}
+        onCancel={() => setRemovingMany(false)}
+        onConfirm={async () => {
+          setBusy(true)
+          try {
+            await deleteMemories(chosen.map((m) => m.id))
+            setPicked(null)
+          } catch (e) {
+            toast({ tone: 'error', title: 'Gagal menghapus', description: authErrorMessage(e) })
+          }
+          await reload()
+          setRemovingMany(false)
+          setBusy(false)
+        }}
+      />
 
       <ConfirmDialog
         open={removing !== null}
