@@ -86,6 +86,13 @@ Buka alamat Pages di HP. Android (Chrome): menu titik tiga > "Instal aplikasi" /
 - Foto disimpan di database sebagai JPEG (gambar penuh maks 1600 px + gambar kecil 420 px untuk daftar), bukan di Storage. Batas: 400 foto galeri, 60 bab. Perkiraan 100-300 KB per foto; pantau kuota database Supabase (gratis 500 MB).
 - Uji RLS: `npm run test:rls` (mencakup cerita dan galeri).
 
+## Favorit (foto publik sebelum login)
+- Bagian terpisah dari Cerita: halaman `/favorit` ("Favorit Ray ❤️") berisi foto pilihan dalam grid rapi, dibuka ke penampil layar penuh. Di halaman depan ada dua tab: "Cerita kami" dan "Favorit Ray ❤️"; halaman login juga punya tautan ke Favorit.
+- Kelola lewat menu **Favorit** (`/favorit-kelola`): ubah judul dan kalimat pembuka, unggah banyak foto (maks 10 per kali, total maks 60), ubah keterangan, hapus. "Lihat tampilan tamu" membuka pratinjau (`/favorit?pratinjau`). Anggota yang sudah login yang membuka `/favorit` dialihkan ke Beranda, kecuali memakai `?pratinjau`.
+- **Publik, sengaja:** tamu membaca lewat fungsi `public_favorites()` (daftar foto kecil) dan `public_favorite_image(id)` (gambar penuh satu foto saat dibuka). Tabel tetap tertutup untuk anon. Siapa pun yang tahu alamat situs bisa melihat foto ini; jangan unggah foto yang tidak boleh dilihat orang lain.
+- Migrasi: jalankan `supabase/015_favorit.sql` sekali di SQL Editor SEBELUM memasang kode baru. Tanpa itu halaman Favorit menampilkan "Foto belum bisa dimuat" dan halaman lain tetap normal. Setelahnya jalankan `supabase/cek_keamanan.sql` (aman = 0 baris).
+- Foto favorit belum ikut cadangan PDF.
+
 ## Pengingat dan agenda mendekat
 - **Beranda:** kartu "Pengingat" di bagian atas muncul saat waktu pengingat tiba (10/30/60 menit atau 1 hari sebelum, atau saat mulai) dan bertahan sampai 5 menit setelah agenda mulai. Kartu "Agenda mendatang" memuat agenda 8 hari ke depan yang belum selesai dengan lencana: Sedang berlangsung, Mulai N menit lagi, Hari ini HH.MM, Besok HH.MM, N hari lagi. Kartu Tugas menampilkan tenggat yang terlambat/hari ini/besok/2 hari lagi.
 - **Notifikasi singkat** (toast, 20 detik) muncul sekali per pengingat selama aplikasi terbuka. Tidak ada push saat aplikasi tertutup (butuh server).

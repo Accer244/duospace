@@ -1,6 +1,6 @@
 # DUOSPACE — PROJECT PROGRESS
 
-> Checkpoint #51 — 13 Desember 2026 — Tahap 1–10 selesai, live di GitHub Pages, diuji user di HP
+> Checkpoint #52 — 14 Desember 2026 — Tahap 1–13 (Favorit publik ditambahkan; 015 belum dijalankan user)
 
 ## A. Informasi Project
 - Nama project: DUOSPACE — Your Private Shared Space.
@@ -327,3 +327,12 @@ Tahap 3 — Authentication & dua pengguna.
 
 - Galeri: video batal (user tidak mau, agar tidak besar). Ditambah tombol Unduh foto di `src/components/gallery/Lightbox.tsx`. Build lulus, belum diuji di browser/HP.
 - Galeri: mode "Pilih" (pilih semua, unduh banyak foto satu per satu otomatis, hapus banyak sekaligus). Diubah `GalleryPage.tsx`, `galleryService.ts`; tanpa SQL. Build lulus, belum diuji di browser/HP.
+
+- Diskusi 14 Des 2026: user minta bagian "Favorit Ray ❤️" (foto-foto pasangan) tampil PUBLIK sebelum login, terpisah rapi dari "Cerita kami". Dibuat (Tahap 13):
+  - SQL BARU `supabase/015_favorit.sql` (WAJIB dijalankan sekali, SEBELUM push; nomor 014 dilewati karena rencana video dibatalkan): tabel `favorite_settings` (judul bawaan "Favorit Ray ❤️", intro) dan `favorites` (caption <=200, thumb <=60k, image <=400k, maks 60 foto lewat trigger). RLS anggota penuh; anon TIDAK punya akses tabel. Tamu lewat `public_favorites()` (id, caption, thumb saja) dan `public_favorite_image(uuid)` (satu gambar penuh). `cek_keamanan.sql` dan `tests/rls-audit.mjs` mengecualikan ketiga fungsi `public_*`. Realtime `favorites` aktif.
+  - HALAMAN PUBLIK `/favorit` (`src/pages/FavoritePage.tsx`, lazy): hero hati berdenyut (`.fav-beat`, mati saat reduced-motion), judul + intro, grid masonry 2/3 kolom, muncul saat digulir, penampil layar penuh `components/public/PhotoViewer.tsx` (panah, geser, Esc, gambar penuh via RPC + prefetch tetangga). Kosong/gagal: pesan, TANPA data contoh. Anggota login dialihkan ke /dashboard kecuali `?pratinjau`.
+  - Pemisahan dari Cerita: `components/public/PublicHeader.tsx` (dipakai StoryPage dan FavoritePage) berisi tab "Cerita kami" | "Favorit Ray ❤️" (label tab tetap, tidak ikut judul yang diubah); `components/public/Reveal.tsx` dipindah dari StoryPage; penutup Cerita punya tombol ke Favorit; AuthLayout (login) punya tautan "Favorit Ray ❤️".
+  - KELOLA `/favorit-kelola` (`FavoriteEditorPage.tsx`, menu "Favorit" ikon Heart, `lib/navigation.ts`): pengaturan judul/intro, unggah banyak foto (maks 10/kali, `toPhotoPair`), ubah keterangan, hapus, "Lihat tampilan tamu". Service `services/favoriteService.ts`, tipe `types/favorites.ts`.
+  - Uji sandbox: typecheck, lint, build lulus; `npm run test:rls` 193/193 (29 cek baru: akses anggota/orang luar/anon, RPC publik hanya id+caption+thumb, tanpa workspace_id, batas 60, JPEG saja, hanya caption bisa diubah); browser Playwright (Supabase tiruan berstatus) 2x lolos: tamu kosong, 7 foto di 360 px terang & 1280 px gelap tanpa overflow, penampil + Esc + panah, tab pindah, login -> Favorit, anggota dialihkan/pratinjau, editor simpan pengaturan (insert lalu update), unggah 2 foto (JPEG dalam batas), ubah keterangan, hapus, 0 page error. Skrip browser TIDAK dikirim (Playwright bukan dependensi).
+  - BELUM: Supabase asli (015 belum dijalankan user), foto HP asli, uji di dua perangkat. Batas: urutan foto = terbaru dulu (tanpa urutan manual), tanpa album; foto favorit BELUM ikut cadangan PDF; foto bisa dilihat siapa pun yang tahu alamat situs.
+  - Perlu dari user: jalankan `supabase/015_favorit.sql`, salin file, `git add .`, `git commit`, `git push`, Actions hijau, lalu isi lewat menu Favorit. Jalankan `cek_keamanan.sql` (aman = 0 baris).

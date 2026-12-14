@@ -187,7 +187,32 @@ check('aktivitas foto dicatat (sekali per 10 menit)', (await as(A, `insert into 
 check('pasangan bisa menghapus foto', !!(await as(B, `delete from memories where id='${mem}' returning id`)).rows.length)
 check('orang luar tidak bisa menghapus foto', !(await as(X, `delete from memories returning id`)).rows.length)
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname <> 'public_story'
+// ---- Favorit (foto publik di halaman depan) ----
+check('anggota menyimpan pengaturan favorit', !(await as(A, `insert into favorite_settings (workspace_id,title,intro) values ('${ws}','Favorit Ray ❤️','cantik')`)).error)
+check('orang luar tidak mengubah pengaturan favorit', !(await as(X, `update favorite_settings set intro='x' returning workspace_id`)).rows.length)
+const fav = (await as(A, `insert into favorites (workspace_id,caption,thumb,image) values ('${ws}','senyum','${JPG}','${JPG}') returning id`)).rows[0]?.id
+check('anggota menambah foto favorit', !!fav)
+check('pasangan melihat favorit', (await as(B, 'select id from favorites')).rows.length === 1)
+check('orang luar tidak melihat/menambah favorit', (await as(X, 'select id from favorites')).rows.length === 0 && !!(await as(X, `insert into favorites (workspace_id,thumb,image) values ('${ws}','${JPG}','${JPG}')`)).error)
+check('anon ditolak tabel favorit', !!(await as('', 'select * from favorites', 'anon')).error && !!(await as('', 'select * from favorite_settings', 'anon')).error)
+const pf = (await as('', 'select public_favorites() s', 'anon'))
+const pfs = pf.rows?.[0]?.s
+check('tamu memanggil public_favorites', !pf.error && pfs?.photos?.length === 1 && pfs?.settings?.title === 'Favorit Ray ❤️')
+check('public_favorites hanya id, caption, thumb (tanpa gambar penuh)', Object.keys(pfs?.photos?.[0] ?? {}).sort().join() === 'caption,id,thumb')
+check('public_favorites tanpa workspace_id/pencatat', !JSON.stringify(pfs).includes('workspace_id') && !JSON.stringify(pfs).includes('created_by'))
+const pi = await as('', `select public_favorite_image('${fav}') s`, 'anon')
+check('tamu mengambil gambar penuh satu foto', !pi.error && pi.rows[0]?.s === JPG)
+check('id tak dikenal -> kosong', (await as('', `select public_favorite_image(gen_random_uuid()) s`, 'anon')).rows[0]?.s === null)
+check('public_favorites tidak memuat galeri/cerita', !JSON.stringify(pfs).includes('pertama'))
+check('gambar favorit non-JPEG ditolak', !!(await as(A, `insert into favorites (workspace_id,thumb,image) values ('${ws}','${JPG}','http://x.id/a.png')`)).error)
+check('keterangan favorit >200 ditolak', !!(await as(A, `insert into favorites (workspace_id,caption,thumb,image) values ('${ws}','${'k'.repeat(201)}','${JPG}','${JPG}')`)).error)
+check('hanya keterangan favorit yang bisa diubah', !(await as(B, `update favorites set caption='baru' where id='${fav}' returning id`)).error && !!(await as(A, `update favorites set image='${JPG}x' where id='${fav}'`)).error)
+for (let i = 0; i < 59; i++) await db.query(`insert into favorites (workspace_id,thumb,image) values ('${ws}','${JPG}','${JPG}')`)
+check('favorit ke-61 ditolak', !!(await as(A, `insert into favorites (workspace_id,thumb,image) values ('${ws}','${JPG}','${JPG}')`)).error)
+check('orang luar tidak menghapus favorit', !(await as(X, `delete from favorites returning id`)).rows.length)
+check('pasangan menghapus favorit', !!(await as(B, `delete from favorites where id='${fav}' returning id`)).rows.length)
+
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 

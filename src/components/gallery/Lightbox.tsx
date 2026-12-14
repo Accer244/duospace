@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Pencil, Trash2, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Pencil, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type TouchEvent } from 'react'
 import { fetchMemoryImage } from '@/services/galleryService'
 import type { Memory } from '@/types/memories'
@@ -91,6 +91,12 @@ export function Lightbox({ items, index, nameOf, onIndex, onClose, onEdit, onDel
               {index + 1} / {items.length}
             </p>
             <div className="flex items-center gap-2">
+              {/* Muncul setelah gambar penuh termuat, supaya yang terunduh bukan gambar kecil. */}
+              {full && (
+                <a href={full} download={`duospace-${item.taken_on}-${item.id.slice(0, 8)}.jpg`} aria-label="Unduh foto" className={btn}>
+                  <Download className="size-5" aria-hidden="true" />
+                </a>
+              )}
               <button type="button" aria-label="Ubah tanggal dan keterangan" className={btn} onClick={() => onEdit(item)}>
                 <Pencil className="size-5" aria-hidden="true" />
               </button>

@@ -11,7 +11,12 @@ export function AuthLayout() {
           <ArrowLeft className="size-4" aria-hidden="true" />
           Cerita kami
         </Link>
-        <ThemeToggle />
+        <div className="flex items-center gap-1">
+          <Link to="/favorit" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-sky-deep hover:underline">
+            Favorit Ray ❤️
+          </Link>
+          <ThemeToggle />
+        </div>
       </div>
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
         <div className="mb-8 flex items-center gap-3">
