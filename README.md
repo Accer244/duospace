@@ -95,9 +95,9 @@ Buka alamat Pages di HP. Android (Chrome): menu titik tiga > "Instal aplikasi" /
 
 ## Akses tombol Masuk (PIN)
 - Di menu **Cerita**, bagian "Akses halaman depan", tombol Masuk di halaman depan bisa diatur: **tampil biasa**, **minta PIN** (klik Masuk membuka kotak PIN dulu, benar baru ke halaman masuk), atau **disembunyikan** (tidak ada tombol; ketuk logo DUOSPACE 5 kali dalam 3 detik untuk membukanya, minta PIN bila ada).
-- PIN 4 sampai 8 angka disimpan sebagai hash bcrypt di database dan diperiksa di server (`check_access_pin`), tidak pernah ada di kode situs. Setelah 5 kali salah, pemeriksaan PIN terkunci 10 menit untuk semua orang. Memilih "tampil biasa" menghapus PIN.
+- PIN 4 sampai 8 angka disimpan sebagai hash bcrypt di database dan diperiksa di server (`check_access_pin`), tidak pernah ada di kode situs. Tiga kali salah dalam 5 jam mengunci pemeriksaan PIN sampai 5 jam setelah percobaan salah terakhir, untuk semua orang (termasuk kamu). Untuk membukanya sendiri: `delete from public.access_attempts where id > 0;` di SQL Editor. Memilih "tampil biasa" menghapus PIN.
 - **Ini menyembunyikan pintu, bukan mengunci rumah:** alamat `/login` tetap bisa dibuka langsung, dan kunci yang sebenarnya tetap email dan kata sandi Supabase.
-- Migrasi: jalankan `supabase/017_akses_masuk.sql` sekali SEBELUM memasang kode baru. Tanpa itu tombol Masuk tampil biasa (tidak terkunci). Lalu jalankan `supabase/cek_keamanan.sql` (aman = 0 baris).
+- Migrasi: jalankan `supabase/017_akses_masuk.sql` lalu `supabase/018_akses_perbaikan.sql` sekali SEBELUM memasang kode baru (bila 017 sudah pernah dijalankan, cukup 018). Tanpa itu tombol Masuk tampil biasa (tidak terkunci). Lalu jalankan `supabase/cek_keamanan.sql` (aman = 0 baris).
 - Bila lupa PIN dan tombol disembunyikan: buka `/login` langsung di alamat situs, lalu ubah di menu Cerita.
 
 ## Notifikasi push (gratis)

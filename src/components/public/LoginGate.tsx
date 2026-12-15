@@ -7,10 +7,16 @@ import { useAccess } from '@/hooks/useAccess'
 import { checkPin } from '@/services/accessService'
 
 const MESSAGE = {
-  wrong: 'PIN salah.',
-  locked: 'Terlalu banyak percobaan. Coba lagi sekitar 10 menit lagi.',
+  wrong: 'PIN salah. Tiga kali salah mengunci selama 5 jam.',
   error: 'Tidak bisa memeriksa PIN sekarang. Coba lagi.',
 } as const
+
+function lockedMessage(seconds: number): string {
+  const h = Math.floor(seconds / 3600)
+  const m = Math.ceil((seconds % 3600) / 60)
+  const left = h > 0 ? `${h} jam${m > 0 ? ` ${m} menit` : ''}` : `${Math.max(1, m)} menit`
+  return `Terlalu banyak PIN salah. Coba lagi dalam ${left}.`
+}
 
 export function PinDialog({ open, onClose, onOk }: { open: boolean; onClose: () => void; onOk: () => void }) {
   const [pin, setPin] = useState('')
@@ -30,7 +36,7 @@ export function PinDialog({ open, onClose, onOk }: { open: boolean; onClose: () 
       const r = await checkPin(pin)
       if (r === 'ok') onOk()
       else {
-        setError(MESSAGE[r])
+        setError(r === 'wrong' ? MESSAGE.wrong : lockedMessage(r.locked))
         setPin('')
       }
     } catch {

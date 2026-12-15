@@ -22,12 +22,13 @@ export function fetchPublicAccess(): Promise<PublicAccess> {
   return cached
 }
 
-export type PinResult = 'ok' | 'wrong' | 'locked'
+export type PinResult = 'ok' | 'wrong' | { locked: number }
 
 export async function checkPin(pin: string): Promise<PinResult> {
   const { data, error } = await getSupabase().rpc('check_access_pin', { p_pin: pin })
   if (error) {
-    if (/terkunci/.test(error.message)) return 'locked'
+    const m = /terkunci:(\d+)/.exec(error.message)
+    if (m) return { locked: Number(m[1]) }
     throw error
   }
   return data === true ? 'ok' : 'wrong'

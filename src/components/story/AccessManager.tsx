@@ -91,7 +91,7 @@ export function AccessManager() {
                 maxLength={8}
                 value={pin}
                 onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-                hint="PIN disimpan terenkripsi di database dan hanya diperiksa di server. Setelah 5 kali salah, pemeriksaan PIN terkunci 10 menit."
+                hint="PIN disimpan terenkripsi di database dan hanya diperiksa di server. Tiga kali salah mengunci pemeriksaan PIN selama 5 jam, untuk semua orang termasuk kamu."
               />
             )}
             {mode === 'open' && state.has_pin && <p className="text-sm text-ink-soft">Memilih "Tampil biasa" menghapus PIN yang tersimpan.</p>}
