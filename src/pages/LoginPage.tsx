@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
+import { playLoginTransition } from '@/lib/loginTransition'
 import { env } from '@/lib/env'
 import { getSupabase } from '@/lib/supabase'
 import { authErrorMessage } from '@/utils/authErrors'
@@ -20,7 +21,8 @@ export function LoginPage() {
     try {
       const { error } = await getSupabase().auth.signInWithPassword({ email: email.trim(), password })
       if (error) throw error
-      // Pengalihan ditangani GuestOnly setelah sesi tersimpan.
+      // Animasi sukses diputar di lapisan global, karena GuestOnly segera melepas halaman ini.
+      playLoginTransition()
     } catch (err) {
       setError(authErrorMessage(err))
       setBusy(false)
@@ -29,6 +31,7 @@ export function LoginPage() {
 
   return (
     <Card>
+      {busy && <div aria-hidden="true" className="login-bar fixed inset-x-0 top-0 z-[70] h-1 bg-sky-deep" />}
       <h1 className="text-2xl sm:text-2xl">Masuk</h1>
       <p className="mt-1 text-ink-soft">Gunakan akun yang terdaftar di ruang kalian.</p>
 
@@ -47,8 +50,8 @@ export function LoginPage() {
             {error}
           </p>
         )}
-        <Button type="submit" className="w-full" loading={busy} disabled={!env.isSupabaseConfigured}>
-          Masuk
+        <Button type="submit" className="w-full" loading={busy} sweep disabled={!env.isSupabaseConfigured}>
+          {busy ? 'Memeriksa…' : 'Masuk'}
         </Button>
       </form>
 
