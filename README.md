@@ -93,6 +93,13 @@ Buka alamat Pages di HP. Android (Chrome): menu titik tiga > "Instal aplikasi" /
 - Migrasi: jalankan `supabase/015_favorit.sql` sekali SEBELUM memasang kode baru. Tanpa itu bagian Favorit tersembunyi dan cerita tetap normal. Lalu jalankan `supabase/cek_keamanan.sql` (aman = 0 baris).
 - Foto favorit belum ikut cadangan PDF.
 
+## Akses tombol Masuk (PIN)
+- Di menu **Cerita**, bagian "Akses halaman depan", tombol Masuk di halaman depan bisa diatur: **tampil biasa**, **minta PIN** (klik Masuk membuka kotak PIN dulu, benar baru ke halaman masuk), atau **disembunyikan** (tidak ada tombol; ketuk logo DUOSPACE 5 kali dalam 3 detik untuk membukanya, minta PIN bila ada).
+- PIN 4 sampai 8 angka disimpan sebagai hash bcrypt di database dan diperiksa di server (`check_access_pin`), tidak pernah ada di kode situs. Setelah 5 kali salah, pemeriksaan PIN terkunci 10 menit untuk semua orang. Memilih "tampil biasa" menghapus PIN.
+- **Ini menyembunyikan pintu, bukan mengunci rumah:** alamat `/login` tetap bisa dibuka langsung, dan kunci yang sebenarnya tetap email dan kata sandi Supabase.
+- Migrasi: jalankan `supabase/017_akses_masuk.sql` sekali SEBELUM memasang kode baru. Tanpa itu tombol Masuk tampil biasa (tidak terkunci). Lalu jalankan `supabase/cek_keamanan.sql` (aman = 0 baris).
+- Bila lupa PIN dan tombol disembunyikan: buka `/login` langsung di alamat situs, lalu ubah di menu Cerita.
+
 ## Notifikasi push (gratis)
 - Pengingat agenda, tenggat tugas (08.00 WIB hari-H dan 17.00 WIB sehari sebelumnya), dan pesan baru dari pasangan tampil sebagai notifikasi di HP atau komputer walau situs tertutup. Aktifkan per perangkat di Pengaturan > Notifikasi.
 - Cara kerja: `public/sw.js` (service worker, hanya untuk push) menerima pesan; `supabase/016_push.sql` menyimpan langganan perangkat dan fungsi `claim_notifications()` yang memilih notifikasi jatuh tempo tanpa ganda; Edge Function `supabase/functions/kirim-notifikasi` mengirim Web Push; `pg_cron` memanggilnya tiap menit (`supabase/016b_push_jadwal.sql`).

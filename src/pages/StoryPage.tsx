@@ -1,7 +1,8 @@
 import { ArrowRight, Heart } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { PublicHeader } from '@/components/public/PublicHeader'
+import { LoginLink } from '@/components/public/LoginGate'
 import { PhotoViewer } from '@/components/public/PhotoViewer'
 import { Reveal } from '@/components/public/Reveal'
 import { Spinner } from '@/components/ui/Spinner'
@@ -258,13 +259,12 @@ export function StoryPage() {
             <Heart className="mx-auto size-7 text-lilac-deep" aria-hidden="true" />
             {closing && <p className="mt-4 whitespace-pre-line text-lg">{closing}</p>}
             {!session && (
-              <Link
-                to="/login"
-                className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-sky-deep px-7 font-semibold text-on-accent transition-colors hover:bg-ink"
-              >
-                Masuk ke ruang kami
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
+              <div className="mt-6">
+                <LoginLink className="inline-flex min-h-12 items-center gap-2 rounded-full bg-sky-deep px-7 font-semibold text-on-accent transition-colors hover:bg-ink">
+                  Masuk ke ruang kami
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </LoginLink>
+              </div>
             )}
           </Reveal>
         </section>

@@ -1,11 +1,12 @@
 // Audit RLS lokal: jalankan semua migrasi di PGlite dengan skema auth tiruan.
 import { PGlite } from '@electric-sql/pglite'
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
 import { readdirSync, readFileSync } from 'node:fs'
 
-const db = new PGlite()
+const db = new PGlite({ extensions: { pgcrypto } })
 await db.exec(`
   create role anon; create role authenticated; create role service_role bypassrls;
-  create schema auth;
+  create schema auth; create schema extensions;
   create table auth.users (id uuid primary key, email text);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
@@ -264,7 +265,38 @@ await claim('2026-12-15T05:00:00Z')
 check('catatan lama (>3 hari) dibersihkan', (await db.query(`select 1 from push_log where ref='lama'`)).rows.length === 0)
 await db.exec(`delete from push_subscriptions; delete from push_log`)
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image')
+// ---- Akses tombol Masuk (PIN) ----
+const pa = async () => (await as('', 'select public_access() s', 'anon')).rows[0]?.s
+check('bawaan: mode open tanpa PIN', (await pa())?.mode === 'open' && (await pa())?.pin === false)
+check('pemeriksaan PIN tanpa PIN terpasang = lolos', (await as('', `select check_access_pin('') ok`, 'anon')).rows[0]?.ok === true)
+check('orang luar tidak mengatur akses', !!(await as(X, `select set_access('open')`)).error && !!(await as(X, 'select get_access()')).error)
+check('tamu tidak mengatur/membaca pengaturan akses', !!(await as('', `select set_access('open')`, 'anon')).error && !!(await as('', 'select get_access()', 'anon')).error)
+check('PIN bukan angka / terlalu pendek ditolak', !!(await as(A, `select set_access('pin','12ab')`)).error && !!(await as(A, `select set_access('pin','123')`)).error && !!(await as(A, `select set_access('pin','123456789')`)).error)
+check('mode pin tanpa PIN ditolak', !!(await as(A, `select set_access('pin')`)).error)
+check('mode tak dikenal ditolak', !!(await as(A, `select set_access('x','1234')`)).error)
+check('anggota memasang PIN', !(await as(A, `select set_access('pin','2468')`)).error)
+check('public_access: mode pin, ada PIN, tanpa PIN-nya', (await pa())?.mode === 'pin' && (await pa())?.pin === true && !JSON.stringify(await pa()).includes('2468'))
+check('PIN tersimpan sebagai hash bcrypt, bukan teks', (await db.query('select pin_hash h from access_settings')).rows[0].h.startsWith('$2a$') && !(await db.query('select pin_hash h from access_settings')).rows[0].h.includes('2468'))
+check('pasangan bisa membaca status (has_pin) tanpa PIN', (await as(B, 'select get_access() s')).rows[0]?.s?.has_pin === true && !JSON.stringify((await as(B, 'select get_access() s')).rows[0]).includes('$2'))
+check('tabel pengaturan akses tertutup untuk semua pemakai', !!(await as(A, 'select * from access_settings')).error && !!(await as('', 'select * from access_settings', 'anon')).error && !!(await as(A, 'select * from access_attempts')).error)
+const pin = async (v) => (await as('', `select check_access_pin('${v}') ok`, 'anon'))
+check('PIN benar lolos', (await pin('2468')).rows[0]?.ok === true)
+check('PIN salah ditolak', (await pin('1111')).rows[0]?.ok === false)
+check('p_pin kosong/terlalu panjang ditolak', (await pin('')).rows[0]?.ok === false && (await pin('9'.repeat(40))).rows[0]?.ok === false)
+await db.exec('delete from access_attempts')
+for (let i = 0; i < 5; i++) await pin('0000')
+const locked = await pin('2468')
+check('5 percobaan salah: terkunci, bahkan PIN benar ditolak', /terkunci/.test(locked.error ?? ''))
+await db.exec(`update access_attempts set at = now() - interval '11 minutes'`)
+check('setelah 10 menit kunci terbuka', (await pin('2468')).rows[0]?.ok === true)
+check('PIN benar mereset hitungan salah', (await db.query('select count(*)::int n from access_attempts')).rows[0].n === 0)
+check('mengganti mode tanpa PIN baru mempertahankan PIN lama', !(await as(A, `select set_access('hidden')`)).error && (await pa())?.mode === 'hidden' && (await pa())?.pin === true && (await pin('2468')).rows[0]?.ok === true)
+check('PIN baru mengganti yang lama', !(await as(A, `select set_access('hidden','1357')`)).error && (await pin('2468')).rows[0]?.ok === false && (await pin('1357')).rows[0]?.ok === true)
+await db.exec('delete from access_attempts')
+check('mode open menghapus PIN', !(await as(A, `select set_access('open')`)).error && (await pa())?.pin === false && (await pa())?.mode === 'open')
+await db.exec('delete from access_settings; delete from access_attempts')
+
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 
