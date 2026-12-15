@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { useAccess } from '@/hooks/useAccess'
+import { grantLoginPass } from '@/lib/loginPass'
 import { checkPin } from '@/services/accessService'
 
 const MESSAGE = {
@@ -34,7 +35,10 @@ export function PinDialog({ open, onClose, onOk }: { open: boolean; onClose: () 
     setError(null)
     try {
       const r = await checkPin(pin)
-      if (r === 'ok') onOk()
+      if (r === 'ok') {
+        grantLoginPass()
+        onOk()
+      }
       else {
         setError(r === 'wrong' ? MESSAGE.wrong : lockedMessage(r.locked))
         setPin('')

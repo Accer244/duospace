@@ -5,6 +5,7 @@ import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { LoginLink, PinDialog } from '@/components/public/LoginGate'
 import { BrandMark } from '@/components/system/BrandMark'
 import { useAccess, useSecretTaps } from '@/hooks/useAccess'
+import { grantLoginPass } from '@/lib/loginPass'
 
 interface Props {
   /** Anggota yang sedang melihat pratinjau; tamu = false. */
@@ -19,7 +20,13 @@ export function PublicHeader({ member, backTo }: Props) {
   const navigate = useNavigate()
   const [asking, setAsking] = useState(false)
   // Tombol Masuk disembunyikan: pintunya ketuk logo 5 kali (minta PIN bila ada).
-  const tap = useSecretTaps(() => (access?.pin ? setAsking(true) : navigate('/login')), !member && access?.mode === 'hidden')
+  const tap = useSecretTaps(() => {
+    if (access?.pin) setAsking(true)
+    else {
+      grantLoginPass()
+      navigate('/login')
+    }
+  }, !member && access?.mode === 'hidden')
   return (
     <header className="sticky top-0 z-30 border-b border-line/60 bg-mist/85 backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">

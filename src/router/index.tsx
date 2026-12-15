@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { Spinner } from '@/components/ui/Spinner'
+import { LoginAreaGuard } from '@/components/auth/LoginAreaGuard'
 import { GuestOnly, RequireMember, RequireNoWorkspace } from '@/components/auth/Guards'
 import { AppLayout } from '@/layouts/AppLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
@@ -39,8 +40,13 @@ export const router = createBrowserRouter(
         {
           element: <GuestOnly />,
           children: [
-            { path: 'login', element: <LoginPage /> },
-            { path: 'forgot-password', lazy: page(() => import('@/pages/ForgotPasswordPage'), 'ForgotPasswordPage') },
+            {
+              element: <LoginAreaGuard />,
+              children: [
+                { path: 'login', element: <LoginPage /> },
+                { path: 'forgot-password', lazy: page(() => import('@/pages/ForgotPasswordPage'), 'ForgotPasswordPage') },
+              ],
+            },
           ],
         },
         { path: 'reset-password', lazy: page(() => import('@/pages/ResetPasswordPage'), 'ResetPasswordPage') },

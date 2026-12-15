@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { clearLoginPass } from '@/lib/loginPass'
 import { supabase } from '@/lib/supabase'
 import { fetchMembership } from '@/services/workspaceService'
 import type { Membership } from '@/types/auth'
@@ -61,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     const { error } = (await supabase?.auth.signOut({ scope: 'local' })) ?? { error: null }
     if (error) throw error
+    clearLoginPass()
   }, [])
 
   const current = loaded && loaded.userId === userId ? loaded : null
