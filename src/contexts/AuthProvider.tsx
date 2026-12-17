@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { clearLoginPass } from '@/lib/loginPass'
+import { retry } from '@/lib/resilience'
 import { supabase } from '@/lib/supabase'
 import { fetchMembership } from '@/services/workspaceService'
 import type { Membership } from '@/types/auth'
@@ -33,7 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const load = useCallback(async (id: string) => {
     let result: Loaded
     try {
-      result = { userId: id, membership: await fetchMembership(id), error: null }
+      result = { userId: id, membership: await retry(() => fetchMembership(id), 3, 700), error: null }
     } catch (e) {
       result = { userId: id, membership: null, error: authErrorMessage(e) }
     }
@@ -52,7 +53,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Muat ulang saat kembali ke tab, agar pasangan yang baru bergabung terlihat.
     const onFocus = () => void load(userId)
     window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
+    // Sinyal kembali setelah putus: ambil ulang tanpa menunggu pengguna menekan apa pun.
+    window.addEventListener('online', onFocus)
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('online', onFocus)
+    }
   }, [userId, load])
 
   const refresh = useCallback(async () => {

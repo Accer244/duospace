@@ -39,9 +39,13 @@ export function useLive<T>(fetcher: () => Promise<T>, table: string, pollMs = 0)
     const timer = pollMs ? window.setInterval(() => document.visibilityState === 'visible' && void reload(), pollMs) : 0
     const onVisible = () => document.visibilityState === 'visible' && void reload()
     document.addEventListener('visibilitychange', onVisible)
+    // Sinyal HP kembali setelah putus: muat ulang segera.
+    const onOnline = () => void reload()
+    window.addEventListener('online', onOnline)
     return () => {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onOnline)
       void db.removeChannel(channel)
     }
   }, [reload, table, channelId, pollMs])

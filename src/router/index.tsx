@@ -8,13 +8,23 @@ import { AuthLayout } from '@/layouts/AuthLayout'
 import { LoginPage } from '@/pages/LoginPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { RouteErrorPage } from '@/pages/RouteErrorPage'
+import { reloadOnceForNewVersion, retry } from '@/lib/resilience'
 
 // basename mengikuti base Vite ("/" saat dev, "/duospace/" saat build).
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
 
 // Halaman dimuat saat dibuka agar unduhan awal lebih kecil.
 function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
-  return async () => ({ Component: (await load())[name] })
+  return async () => {
+    try {
+      // Jaringan HP sering putus sesaat: coba lagi dulu sebelum menyerah.
+      return { Component: (await retry(load, 3, 400))[name] }
+    } catch (e) {
+      // Masih gagal: kemungkinan versi baru sudah terpasang dan berkas lama hilang; muat ulang sekali.
+      if (reloadOnceForNewVersion()) return new Promise<never>(() => undefined)
+      throw e
+    }
+  }
 }
 
 const loading = (
