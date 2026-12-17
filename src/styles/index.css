@@ -299,3 +299,101 @@
     animation: none;
   }
 }
+
+/* Panel seni halaman masuk: dua lingkaran bertemu. */
+.auth-art {
+  background: linear-gradient(135deg, #e6ecf8, #ece6f8);
+}
+.dark .auth-art {
+  background: radial-gradient(120% 80% at 50% 0%, #2a3358 0%, #151a24 62%);
+}
+.auth-orb {
+  position: absolute;
+  border-radius: 50%;
+  width: min(34vw, 30rem);
+  aspect-ratio: 1;
+  top: 50%;
+  animation: auth-float 9s ease-in-out infinite;
+}
+.auth-orb-a {
+  left: 18%;
+  transform: translateY(-50%);
+  background: radial-gradient(circle at 35% 30%, #a9c1ec, #7c9bd6);
+}
+.auth-orb-b {
+  left: 38%;
+  margin-top: 4rem;
+  transform: translateY(-50%);
+  background: radial-gradient(circle at 60% 30%, #cfc4f2, #ae9fe0);
+  mix-blend-mode: multiply;
+  opacity: 0.9;
+  animation-delay: -4s;
+}
+.dark .auth-orb-a {
+  box-shadow: 0 0 60px 8px rgb(124 155 214 / 0.45);
+}
+.dark .auth-orb-b {
+  mix-blend-mode: screen;
+  opacity: 0.85;
+  box-shadow: 0 0 60px 8px rgb(174 159 224 / 0.4);
+}
+.auth-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px solid rgb(79 111 174 / 0.22);
+  left: -8%;
+  top: 8%;
+  width: 90%;
+  aspect-ratio: 1;
+}
+.auth-ring-b {
+  left: 4%;
+  top: 18%;
+  width: 70%;
+  border-color: rgb(122 104 191 / 0.2);
+}
+.dark .auth-ring {
+  border: 1px dashed rgb(255 255 255 / 0.14);
+}
+.auth-stars {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background-image: radial-gradient(2px 2px at 12% 18%, #fff, transparent), radial-gradient(1.5px 1.5px at 82% 24%, #fff, transparent),
+    radial-gradient(2px 2px at 70% 70%, #fff, transparent), radial-gradient(1.5px 1.5px at 24% 76%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 90% 52%, #fff, transparent), radial-gradient(1.5px 1.5px at 8% 48%, #fff, transparent);
+}
+.dark .auth-stars {
+  opacity: 0.75;
+}
+@keyframes auth-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -10px;
+  }
+}
+/* Versi ringkas di atas form pada layar kecil. */
+.auth-art.h-44 .auth-orb {
+  width: 7rem;
+  left: calc(50% - 5.5rem);
+  margin: 0;
+}
+.auth-art.h-44 .auth-orb-b {
+  left: calc(50% - 1.5rem);
+}
+.auth-art.h-44 .auth-ring {
+  left: 12%;
+  top: -40%;
+  width: 76%;
+}
+.auth-art.h-44 .auth-ring-b {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-orb {
+    animation: none;
+  }
+}
