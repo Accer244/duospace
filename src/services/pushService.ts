@@ -4,6 +4,11 @@ import { getSupabase } from '@/lib/supabase'
 /** Kunci publik VAPID (aman di browser). Kosong = fitur belum dikonfigurasi. */
 const VAPID_PUBLIC_KEY = (import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '').trim()
 
+/** Galat dengan pesan yang sudah ramah pengguna; ditampilkan apa adanya di kartu Notifikasi. */
+export class PushError extends Error {
+  override name = 'PushError'
+}
+
 export type PushState =
   | 'unsupported' // browser tidak mendukung
   | 'ios-install' // iPhone/iPad: harus dipasang ke Layar Utama dulu
@@ -46,7 +51,7 @@ interface Keys {
 
 function keysOf(sub: PushSubscription): Keys {
   const j = sub.toJSON()
-  if (!j.endpoint || !j.keys?.p256dh || !j.keys.auth) throw new Error('Langganan notifikasi tidak lengkap.')
+  if (!j.endpoint || !j.keys?.p256dh || !j.keys.auth) throw new PushError('Langganan notifikasi tidak lengkap.')
   return { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }
 }
 
@@ -55,13 +60,13 @@ async function saveSubscription(workspaceId: string, k: Keys): Promise<void> {
   // Perangkat yang sama bisa sudah terdaftar (milik sendiri): ganti agar kuncinya segar.
   await table.delete().eq('endpoint', k.endpoint)
   const { error } = await table.insert({ workspace_id: workspaceId, endpoint: k.endpoint, p256dh: k.p256dh, auth_key: k.auth })
-  if (error?.code === '23505') throw new Error('Perangkat ini masih terdaftar di akun lain. Matikan notifikasi di akun itu dulu.')
+  if (error?.code === '23505') throw new PushError('Perangkat ini masih terdaftar di akun lain. Matikan notifikasi di akun itu dulu.')
   if (error) throw error
 }
 
 export async function enablePush(workspaceId: string): Promise<void> {
   const permission = await Notification.requestPermission()
-  if (permission !== 'granted') throw new Error('Izin notifikasi tidak diberikan.')
+  if (permission !== 'granted') throw new PushError('Izin notifikasi tidak diberikan.')
   const reg = await registration()
   const sub =
     (await reg.pushManager.getSubscription()) ??
@@ -97,4 +102,23 @@ export async function showTestNotification(): Promise<void> {
     tag: 'tes',
     data: { path: 'settings' },
   })
+}
+
+/** Tes ujung ke ujung: perangkat meminta Edge Function mengirim push sungguhan lewat FCM/Apple, sama seperti pengingat asli. */
+export async function sendServerTest(): Promise<void> {
+  const { data, error } = await getSupabase().functions.invoke('kirim-notifikasi', { body: { tes: true } })
+  if (error) {
+    const res = (error as { context?: Response }).context
+    const status = res?.status
+    if (status === 404) {
+      const detail = await res?.json().catch(() => null)
+      if (detail?.error === 'belum ada perangkat terdaftar') throw new PushError('Perangkat ini belum terdaftar di server. Matikan lalu aktifkan notifikasi lagi.')
+      throw new PushError('Edge Function "kirim-notifikasi" belum dibuat di Supabase.')
+    }
+    if (status === 403) throw new PushError('Ditolak server. Pastikan Edge Function versi terbaru sudah ditempel dan Verify JWT dimatikan.')
+    if (status === 500) throw new PushError('Edge Function belum lengkap (cek secret VAPID) atau gagal. Lihat Logs di Supabase.')
+    throw new PushError('Tidak bisa menghubungi Edge Function.')
+  }
+  const r = data as { sent?: number; failed?: number }
+  if (!r?.sent) throw new PushError('Server menolak mengirim ke perangkat ini. Matikan lalu aktifkan notifikasi lagi.')
 }

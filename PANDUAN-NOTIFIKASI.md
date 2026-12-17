@@ -50,10 +50,14 @@ Di SQL Editor:
     select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;
     select status_code, content from net._http_response order by created desc limit 5;
 
+- `status_code 404`: alamat di jadwal salah. Harus berbentuk `https://PROJECT_REF.supabase.co/functions/v1/kirim-notifikasi`. Tanpa `/functions/v1/kirim-notifikasi` di belakangnya, pengingat tidak pernah terkirim walau tombol "Tes di perangkat ini" berhasil.
 - `status_code 403`: `CRON_SECRET` di jadwal tidak sama dengan secret di Edge Function.
 - `status_code 500` dan pesan "secret belum lengkap": ada secret VAPID yang belum diisi.
 - `status_code 200` dan `{"sent":0,...}`: tidak ada yang jatuh tempo saat itu. Itu normal.
 - Edge Functions > kirim-notifikasi > Logs: kesalahan lain muncul di sini.
+
+## Tes berhasil tapi pengingat tidak muncul
+"Tes di perangkat ini" hanya menampilkan notifikasi dari HP sendiri, tanpa server. Untuk menguji jalur lengkap, tekan "Tes lewat server" di Pengaturan > Notifikasi (perlu kode Edge Function versi terbaru). Notifikasi akan muncul walau aplikasi ditutup. Bila tombol itu gagal, pesannya menunjukkan bagian yang bermasalah. Untuk pemeriksaan lengkap jalankan `supabase/cek_push.sql` di SQL Editor.
 
 ## Kapan notifikasi dikirim
 - **Agenda:** sejak waktu pengingat yang dipilih di agenda sampai 5 menit setelah mulai. Agenda pribadi hanya untuk pembuatnya.

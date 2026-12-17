@@ -2,7 +2,7 @@ import { Bell, BellOff } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { useToast } from '@/hooks/useToast'
-import { disablePush, enablePush, getPushState, showTestNotification, syncPush, type PushState } from '@/services/pushService'
+import { disablePush, enablePush, getPushState, PushError, sendServerTest, showTestNotification, syncPush, type PushState } from '@/services/pushService'
 import { authErrorMessage } from '@/utils/authErrors'
 
 const HINT: Partial<Record<PushState, string>> = {
@@ -38,7 +38,7 @@ export function PushCard({ workspaceId }: { workspaceId: string }) {
       await action()
       toast({ tone: 'success', title: ok })
     } catch (e) {
-      setError(authErrorMessage(e))
+      setError(e instanceof PushError ? e.message : authErrorMessage(e))
     }
     await refresh()
     setBusy(false)
@@ -74,6 +74,9 @@ export function PushCard({ workspaceId }: { workspaceId: string }) {
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" loading={busy} onClick={() => run(showTestNotification, 'Notifikasi tes ditampilkan')}>
               Tes di perangkat ini
+            </Button>
+            <Button variant="secondary" loading={busy} onClick={() => run(sendServerTest, 'Tes dikirim lewat server: tutup aplikasi, notifikasi akan muncul')}>
+              Tes lewat server
             </Button>
             <Button variant="secondary" loading={busy} onClick={() => run(disablePush, 'Notifikasi dimatikan di perangkat ini')}>
               <BellOff className="size-4.5" aria-hidden="true" /> Matikan
