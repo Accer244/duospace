@@ -359,7 +359,7 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
           <MessageCircle className="size-6" aria-hidden="true" />
           {unread > 0 && (
             <span className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full border-2 border-mist bg-bad px-1 text-[0.65rem] leading-4 font-bold text-white">
-              {unread > 9 ? '9+' : unread}
+              {unread > 99 ? '99+' : unread}
             </span>
           )}
         </button>

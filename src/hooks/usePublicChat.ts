@@ -14,6 +14,25 @@ import { authErrorMessage } from '@/utils/authErrors'
 const OPEN_MS = 5_000
 const CLOSED_MS = 30_000
 const FULL_EVERY = 6
+const SEEN_KEY = 'duospace-chat-seen'
+
+/** Pesan terakhir yang sudah dilihat di perangkat ini, agar lencana tetap menghitung pesan yang masuk saat halaman ditutup. */
+function readSeen(): { has: boolean; id: number; rem: number } {
+  try {
+    const j = JSON.parse(localStorage.getItem(SEEN_KEY) ?? 'null') as { id?: unknown; rem?: unknown } | null
+    if (j && typeof j === 'object') return { has: true, id: Number(j.id) || 0, rem: Number(j.rem) || 0 }
+  } catch {
+    /* penyimpanan tidak tersedia: anggap pengunjung baru */
+  }
+  return { has: false, id: 0, rem: 0 }
+}
+function writeSeen(id: number, rem: number): void {
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify({ id, rem }))
+  } catch {
+    /* tidak masalah; lencana hanya tidak bertahan setelah muat ulang */
+  }
+}
 
 /**
  * Nama samaran perangkat ini. Nama dibuat dan dikunci oleh server; di sini hanya meminta tawaran acak dan memilih salah satunya.
@@ -80,6 +99,7 @@ export function usePublicChat(open: boolean) {
       setUnread(0)
       seenRem.current = latestRem.current
       setUnreadRem(0)
+      writeSeen(seenId.current, seenRem.current)
     }
   }, [open])
 
@@ -105,18 +125,28 @@ export function usePublicChat(open: boolean) {
       setReminders(snap.reminders)
       const newestRem = snap.reminders.reduce((a, r) => Math.max(a, Date.parse(r.at)), 0)
       latestRem.current = newestRem
-      // Pengingat yang sudah ada saat halaman dibuka bukan "pesan baru".
-      if (openRef.current || !remBaseline.current) {
+      if (openRef.current) {
         seenRem.current = newestRem
         setUnreadRem(0)
+      } else if (!remBaseline.current) {
+        // Dibuka lagi setelah pergi: hitung pengingat yang muncul sejak terakhir dilihat. Pengunjung baru: tidak ada yang baru.
+        const st = readSeen()
+        seenRem.current = st.has && st.rem > 0 ? st.rem : newestRem
+        setUnreadRem(snap.reminders.filter((r) => Date.parse(r.at) > seenRem.current).length)
       } else setUnreadRem(snap.reminders.filter((r) => Date.parse(r.at) > seenRem.current).length)
       remBaseline.current = true
     }
     const newest = snap.messages.reduce((a, m) => Math.max(a, m.id), full ? 0 : lastId.current)
     lastId.current = Math.max(newest, full ? newest : lastId.current)
-    // Pesan yang sudah ada saat halaman dibuka bukan "pesan baru".
-    if (openRef.current || firstLoad) seenId.current = lastId.current
-    else {
+    if (openRef.current) {
+      seenId.current = lastId.current
+      writeSeen(seenId.current, seenRem.current)
+    } else if (firstLoad) {
+      // Dibuka lagi setelah pergi: hitung pesan sejak terakhir dilihat (bukan milik sendiri). Pengunjung baru: tidak ada yang baru.
+      const st = readSeen()
+      seenId.current = st.has ? Math.min(st.id, lastId.current) : lastId.current
+      setUnread(snap.messages.filter((m) => m.id > seenId.current && !m.mine).length)
+    } else {
       const fresh = snap.messages.filter((m) => m.id > seenId.current && !m.mine).length
       setUnread((u) => (full ? fresh : u + fresh))
     }
