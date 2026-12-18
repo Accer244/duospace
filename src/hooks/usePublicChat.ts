@@ -1,42 +1,55 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { fetchChat, type ChatMe, type ChatMessage, type ChatReminder } from '@/services/publicChatService'
+import {
+  ChatError,
+  fetchChat,
+  pickChatName,
+  rollChatName,
+  type ChatMe,
+  type ChatMessage,
+  type ChatNameState,
+  type ChatReminder,
+} from '@/services/publicChatService'
+import { authErrorMessage } from '@/utils/authErrors'
 
 const OPEN_MS = 5_000
 const CLOSED_MS = 30_000
 const FULL_EVERY = 6
-const ALIAS_KEY = 'duospace-chat-alias'
-const ALIASES = [
-  'Kunang-kunang', 'Bintang Malam', 'Senja', 'Pelangi', 'Embun Pagi', 'Camar', 'Lentera', 'Rembulan', 'Fajar', 'Angin Laut',
-  'Merpati', 'Jingga', 'Cahaya', 'Daun Jatuh', 'Ombak', 'Teduh', 'Kabut Tipis', 'Layang-layang', 'Gerimis', 'Sabit',
-]
 
-export function randomAlias(): string {
-  return ALIASES[Math.floor(Math.random() * ALIASES.length)]!
-}
-
-/** Nama samaran: diingat di perangkat ini saja (bukan di server). */
-export function useAlias(me: ChatMe | null, receivedAt: number) {
-  const [alias, setAliasState] = useState(() => {
-    try {
-      const saved = localStorage.getItem(ALIAS_KEY)
-      if (saved && saved.length >= 2 && saved.length <= 24) return saved
-    } catch {
-      /* penyimpanan tidak tersedia: pakai nama acak */
-    }
-    return randomAlias()
-  })
-  const setAlias = useCallback((next: string) => {
-    setAliasState(next)
-    try {
-      localStorage.setItem(ALIAS_KEY, next)
-    } catch {
-      /* abaikan */
-    }
-  }, [])
-  // Setelah pesan pertama, nama terikat ke perangkat selama 24 jam: tampilkan nama dari server dan hentikan perubahan.
+/**
+ * Nama samaran perangkat ini. Nama dibuat dan dikunci oleh server; di sini hanya meminta tawaran acak dan memilih salah satunya.
+ * Perangkat tanpa nama otomatis diberi satu saat panel dibuka.
+ */
+export function useChatName(me: ChatMe | null, receivedAt: number, open: boolean) {
+  const [local, setLocal] = useState<ChatNameState | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const auto = useRef(false)
+  // Kunci mulai saat pesan pertama dikirim dan dipaksa di server; di sini hanya untuk menyembunyikan tombol dan menampilkan sisa waktu.
   const lockedUntil = me && me.locked_seconds > 0 ? receivedAt + me.locked_seconds * 1000 : 0
   const locked = lockedUntil > Date.now()
-  return { alias: locked && me ? me.name : alias, setAlias, locked, lockedUntil }
+  const name = locked && me ? me.name : (local?.name ?? me?.name ?? null)
+
+  const run = useCallback(async (job: () => Promise<ChatNameState>) => {
+    setBusy(true)
+    setError(null)
+    try {
+      setLocal(await job())
+    } catch (err) {
+      setError(err instanceof ChatError ? err.message : authErrorMessage(err))
+    }
+    setBusy(false)
+  }, [])
+  const roll = useCallback(() => run(rollChatName), [run])
+  const pick = useCallback((n: string) => run(async () => ({ name: await pickChatName(n), options: [] })), [run])
+
+  useEffect(() => {
+    if (open && receivedAt > 0 && !me?.name && !auto.current) {
+      auto.current = true
+      void roll()
+    }
+  }, [open, receivedAt, me, roll])
+
+  return { name, options: local?.options ?? [], locked, lockedUntil, busy, error, roll, pick }
 }
 
 /**

@@ -305,8 +305,12 @@ check('mode open menghapus PIN', !(await as(A, `select set_access('open')`)).err
 await db.exec('delete from access_settings; delete from access_attempts')
 
 // ---- Obrolan umum (tamu) ----
-const ip = (v) => db.query(`select set_config('request.headers', '${JSON.stringify({ 'x-forwarded-for': v })}', false)`)
-const send = async (n, b) => (await as('', `select public_chat_send('${n}', '${b}') id`, 'anon'))
+let curIp = '0.0.0.0'
+const ip = (v) => { curIp = v; return db.query(`select set_config('request.headers', '${JSON.stringify({ 'x-forwarded-for': v })}', false)`) }
+// Nama kini hanya dari server. Uji lama memasang nama langsung di tabel tawaran (setara "sudah dipilih"); aturan nama diuji di bagian khusus.
+const seedName = (dev, n) => db.query(`insert into public_chat_offers (device_hash, name, options) values (md5('d:' || $1::text), $2::text, array[$2::text]) on conflict (device_hash) do update set name = $2::text, options = array[$2::text]`, [dev, n])
+const S = async (n, b, dev, reply = null) => { await seedName(dev, n); return as('', `select public_chat_send('${b}', '${dev}', ${reply ?? 'null'}) id`, 'anon') }
+const send = async (n, b, dev = `ipdev-${curIp.replace(/\./g, '-')}`) => S(n, b, dev)
 const list = async (after = 0) => (await as('', `select public_chat_list(${after}) s`, 'anon')).rows[0]?.s
 await ip('10.0.0.1')
 check('obrolan: pesan sah terkirim', !(await send('Kunang', 'Halo semua')).error)
@@ -320,8 +324,6 @@ await ip('10.0.0.2')
 check('obrolan: pengunjung lain tidak terkena batas orang pertama', !(await send('Bintang', 'Salam kenal')).error)
 check('obrolan: tanpa kode perangkat tidak ada pesan bertanda mine', (await list()).messages.filter((m) => m.mine).length === 0)
 for (const [n, b, re, label] of [
-  ['A', 'oke', /nama-tidak-valid/, 'nama 1 huruf'],
-  ['N'.repeat(25), 'oke', /nama-tidak-valid/, 'nama 25 huruf'],
   ['Budi', '', /pesan-tidak-valid/, 'pesan kosong'],
   ['Budi', 'x'.repeat(301), /pesan-tidak-valid/, 'pesan 301 huruf'],
   ['Budi', 'cek https://situs.xyz', /tautan-dilarang/, 'tautan http'],
@@ -339,7 +341,7 @@ await ip('10.0.0.4')
 check('obrolan: kata terlarang ditolak', /kata-terlarang/.test((await send('Budi', 'ini TerlarangX ya')).error ?? ''))
 // batas per pengunjung: 30 per 10 menit
 await ip('10.0.1.1')
-for (let k = 0; k < 30; k++) await db.exec(`insert into public_chat (name, body, ip_hash) values ('Spam', 'p${k}', md5('duospace:10.0.1.1')) `)
+for (let k = 0; k < 30; k++) await db.exec(`insert into public_chat (name, body, ip_hash, device_hash) values ('Spam', 'p${k}', md5('duospace:10.0.1.1'), md5('d:ipdev-10-0-1-1'))`)
 await db.exec(`update public_chat set created_at = now() - interval '30 seconds' where name = 'Spam'`)
 check('obrolan: 30 pesan per 10 menit per pengunjung', /terlalu-cepat:120/.test((await send('Spam', 'ke tiga puluh satu')).error ?? ''))
 // batas global
@@ -370,12 +372,12 @@ check('obrolan: anggota mematikan obrolan, tamu tak bisa kirim dan daftar kosong
 const on = await as(A, 'select chat_manage_set_enabled(true)'); await ip('10.0.5.5'); const afterOn = await send('Budi', 'sudah nyala'); check('obrolan: anggota menyalakan lagi: ' + on.error + ' / ' + afterOn.error, !on.error && !afterOn.error)
 check('obrolan: anggota menghapus semua', !(await as(A, 'select chat_manage_clear()')).error && (await db.query('select count(*) c from public_chat')).rows[0].c == 0)
 await db.exec(`select set_config('request.headers', '', false)`)
-check('obrolan: tanpa header IP tetap jalan (batas global saja)', !(await send('Budi', 'tanpa ip')).error && !(await send('Budi', 'tanpa ip lagi')).error)
+check('obrolan: tanpa header IP tetap jalan (batas global saja)', !(await send('Budi', 'tanpa ip', 'perangkat-tanpa-ip-1')).error && !(await send('Budi', 'tanpa ip lagi', 'perangkat-tanpa-ip-2')).error)
 
 // ---- Obrolan per perangkat, kunci nama 24 jam, kata terlarang dari website ----
 await db.exec(`delete from public_chat where id > 0; delete from public_chat_devices where set_at is not null;`)
 const D1 = 'perangkat-satu-aaaa1111', D2 = 'perangkat-dua-bbbb2222'
-const sendD = (n, b, d) => as('', `select public_chat_send('${n}', '${b}', '${d}') id`, 'anon')
+const sendD = (n, b, d) => S(n, b, d)
 const listD = async (d, after = 0) => (await as('', `select public_chat_list(${after}, '${d}') s`, 'anon')).rows[0]?.s
 const age = (secs) => db.exec(`update public_chat set created_at = created_at - interval '${secs} seconds'; update public_chat_devices set set_at = set_at - interval '${secs} seconds'`)
 await ip('192.168.0.1')
@@ -387,24 +389,71 @@ check('perangkat: hash perangkat tidak bocor ke tamu', !JSON.stringify(l1).inclu
 check('perangkat: me memuat nama dan sisa kunci sekitar 24 jam', l1.me?.name === 'Kunang' && l1.me.locked_seconds > 86300 && l1.me.locked_seconds <= 86400, JSON.stringify(l1.me))
 check('perangkat: perangkat lain punya nama dan kunci sendiri', l2.me?.name === 'Bintang')
 await age(10)
-const lock = await sendD('Nama Baru', 'coba ganti nama', D1)
-check('nama: ganti nama dalam 24 jam ditolak (nama-terkunci)', /nama-terkunci:\d+/.test(lock.error ?? ''), lock.error)
-check('nama: pesan yang ditolak karena nama tidak tersimpan', (await db.query(`select count(*) c from public_chat where body = 'coba ganti nama'`)).rows[0].c == 0)
+const rollRes = (d) => as('', `select public_chat_name_roll('${d}') r`, 'anon')
+const pickRes = (d, n) => as('', `select public_chat_name_pick('${d}', '${n}') r`, 'anon')
+check('nama: mengacak saat terkunci ditolak (nama-terkunci)', /nama-terkunci:\d+/.test((await rollRes(D1)).error ?? ''), (await rollRes(D1)).error)
+check('nama: memilih saat terkunci ditolak (nama-terkunci)', /nama-terkunci:\d+/.test((await pickRes(D1, 'Senja Teduh')).error ?? ''))
+await sendD('Nama Baru', 'dicoba ganti lewat tabel', D1)
+check('nama: pesan memakai nama terkunci (server mengabaikan nama lain)', (await db.query(`select name from public_chat where body = 'dicoba ganti lewat tabel'`)).rows[0]?.name === 'Kunang')
+await age(6)
 check('nama: nama yang sama tetap boleh', !(await sendD('Kunang', 'masih nama sama', D1)).error)
-const r1 = await sendD('Bintang', 'perangkat dua lagi', D2); await age(6); const r2 = await sendD('Lain', 'perangkat dua ganti', D2)
-check('nama: kunci terpisah per perangkat (perangkat lain tetap bisa pakai namanya sendiri): ' + r1.error + ' / ' + r2.error, !r1.error && /nama-terkunci/.test(r2.error ?? ''))
+const r1 = await sendD('Bintang', 'perangkat dua lagi', D2); await age(6)
+check('nama: kunci terpisah per perangkat (perangkat dua juga terkunci): ' + r1.error, !r1.error && /nama-terkunci/.test((await rollRes(D2)).error ?? ''))
 await age(86400)
-check('nama: setelah 24 jam kunci lepas (me kosong)', (await listD(D1)).me === null)
+check('nama: setelah 24 jam kunci lepas (locked_seconds 0, nama tetap)', (await listD(D1)).me?.locked_seconds === 0 && (await listD(D1)).me?.name === 'Kunang', JSON.stringify((await listD(D1)).me))
 await ip('192.168.0.9')
-check('nama: setelah 24 jam nama boleh diganti', !(await sendD('Nama Baru', 'sudah boleh ganti', D1)).error && (await listD(D1)).me?.name === 'Nama Baru')
+const rolled = (await rollRes(D1)).rows[0]?.r
+const okName = (o) => /^[A-Z][a-z]+ [A-Z][a-z]+$/.test(o) && o.length <= 24
+check('nama: setelah 24 jam server menawarkan 3 nama acak berbeda', rolled?.options?.length === 3 && new Set(rolled.options).size === 3 && rolled.options.every(okName), JSON.stringify(rolled))
+check('nama: mengacak tidak mengganti nama sebelum dipilih', (await listD(D1)).me?.name === 'Kunang')
+const rolled2 = (await rollRes(D1)).rows[0]?.r
+const stale = rolled.options.find((o) => !rolled2.options.includes(o))
+check('nama: nama dari tawaran lama (sebelum diacak ulang) ditolak', !stale || /nama-tidak-valid/.test((await pickRes(D1, stale)).error ?? ''))
+check('nama: nama yang diketik sendiri ditolak (nama-tidak-valid)', /nama-tidak-valid/.test((await pickRes(D1, 'Budi Ketik')).error ?? '') && /nama-tidak-valid/.test((await pickRes(D1, '')).error ?? ''))
+const choice = rolled2.options[1]
+check('nama: memilih salah satu tawaran berhasil', !(await pickRes(D1, choice)).error && (await listD(D1)).me?.name === choice && (await listD(D1)).me.locked_seconds === 0)
+const sent = await as('', `select public_chat_send('sudah ganti nama', '${D1}') id`, 'anon')
+check('nama: pesan pertama sesudah ganti memakai nama pilihan dan mengunci 24 jam lagi', !sent.error && (await db.query(`select name from public_chat where body = 'sudah ganti nama'`)).rows[0]?.name === choice && (await listD(D1)).me.locked_seconds > 86300, sent.error)
 await ip('192.168.0.50')
-check('perangkat: kode perangkat pendek/tak sah dianggap tanpa perangkat (tidak galat)', !(await as('', `select public_chat_send('Budi', 'tanpa kode sah', 'x')`, 'anon')).error)
+check('perangkat: kode perangkat pendek/tak sah ditolak (perangkat-tidak-sah)', /perangkat-tidak-sah/.test((await as('', `select public_chat_send('tanpa kode sah', 'x')`, 'anon')).error ?? '') && /perangkat-tidak-sah/.test((await as('', `select public_chat_send('tanpa kode')`, 'anon')).error ?? '') && /perangkat-tidak-sah/.test((await as('', `select public_chat_name_roll('x')`, 'anon')).error ?? ''))
 check('perangkat: batas 1 pesan per 5 detik per perangkat', /terlalu-cepat/.test((await sendD('Nama Baru', 'terlalu cepat sekali', D1)).error ?? ''))
 // batas per IP 90 per 10 menit
 await ip('172.16.0.1')
 await db.exec(`insert into public_chat (name, body, ip_hash, device_hash, created_at) select 'Wifi', 'w' || g, md5('duospace:172.16.0.1'), md5('x' || g), now() - interval '5 minutes' from generate_series(1, 90) g`)
 check('perangkat: batas 90 pesan per 10 menit per IP (Wi-Fi bersama)', /terlalu-cepat:120/.test((await sendD('Baru', 'ke sembilan puluh satu', 'perangkat-tiga-cccc3333')).error ?? ''))
 await db.exec(`delete from public_chat where id > 0`)
+// ---- Nama samaran dibuat server ----
+await db.exec(`delete from public_chat where id > 0; delete from public_chat_devices where set_at is not null; delete from public_chat_offers where updated_at is not null;`)
+await ip('10.55.0.1')
+const N1 = 'perangkat-nama-satu-1111', N2 = 'perangkat-nama-dua-22222'
+check('nama server: fungsi kirim tidak punya parameter nama (tidak bisa diketik)', (await db.query(`select count(*)::int n from pg_proc where proname = 'public_chat_send' and 'p_name' = any(proargnames)`)).rows[0].n === 0 && (await db.query(`select count(*)::int n from pg_proc where proname = 'public_chat_send'`)).rows[0].n === 1)
+check('nama server: perangkat baru belum punya nama (me kosong)', (await listD(N1)).me === null)
+const noName = await as('', `select public_chat_send('halo tanpa nama', '${N1}') id`, 'anon')
+check('nama server: kirim sebelum ada nama ditolak (nama-belum-ada)', /nama-belum-ada/.test(noName.error ?? ''), noName.error)
+const first = (await rollRes(N1)).rows[0]?.r
+check('nama server: acak pertama langsung memberi nama (= pilihan pertama) dan 3 tawaran', first?.name === first?.options?.[0] && first.options.length === 3 && first.options.every(okName), JSON.stringify(first))
+check('nama server: me memuat nama pemberian server dengan locked_seconds 0', (await listD(N1)).me?.name === first.name && (await listD(N1)).me.locked_seconds === 0)
+const again = (await rollRes(N1)).rows[0]?.r
+check('nama server: acak ulang memberi tawaran baru tanpa mengganti nama sampai dipilih', again.name === first.name && again.options.length === 3)
+check('nama server: memilih tawaran mengganti nama', !(await pickRes(N1, again.options[2])).error && (await listD(N1)).me?.name === again.options[2])
+check('nama server: pesan pertama memakai nama pilihan lalu terkunci', !(await as('', `select public_chat_send('pesan pertama saya', '${N1}') id`, 'anon')).error && (await db.query(`select name from public_chat where body = 'pesan pertama saya'`)).rows[0].name === again.options[2] && (await listD(N1)).me.locked_seconds > 86300)
+check('nama server: tamu tidak bisa membaca/menulis tabel tawaran', !!(await as('', 'select * from public_chat_offers', 'anon')).error && !!(await as(A, 'select * from public_chat_offers')).error && !!(await as('', 'select chat_random_name()', 'anon')).error)
+// batas mengacak: 20 per 10 menit per perangkat
+let limited = null
+for (let k = 0; k < 22 && !limited; k++) { const r = await rollRes(N2); if (r.error) limited = r.error }
+check('nama server: mengacak dibatasi 20 kali per 10 menit (terlalu-cepat)', /terlalu-cepat:\d+/.test(limited ?? ''), limited)
+await db.exec(`update public_chat_offers set rolls_at = now() - interval '11 minutes'`)
+check('nama server: batas mengacak pulih setelah 10 menit', !(await rollRes(N2)).error)
+// nama unik: nama yang sedang dikunci perangkat lain tidak bisa dipilih
+const lockedName = (await listD(N1)).me.name
+await db.exec(`insert into public_chat_offers (device_hash, name, options) values (md5('d:perangkat-nama-tiga-333'), 'Awan Biru', array['Awan Biru', '${lockedName}'])`)
+check('nama server: nama yang sedang dikunci perangkat lain ditolak (nama-dipakai)', /nama-dipakai/.test((await pickRes('perangkat-nama-tiga-333', lockedName)).error ?? ''))
+let leak = false
+for (let k = 0; k < 15; k++) { const r = (await rollRes('perangkat-nama-tiga-333')).rows[0]?.r; if (r?.options.includes(lockedName)) leak = true }
+check('nama server: tawaran tidak pernah memuat nama yang sedang dikunci perangkat lain', !leak)
+const pool = new Set((await db.query(`select chat_random_name() n from generate_series(1, 400)`)).rows.map((r) => r.n))
+check('nama server: semua nama acak 2-24 huruf, dua kata, tidak berisi angka/tautan', [...pool].every((n) => okName(n) && !/[0-9]/.test(n)) && pool.size > 150, String(pool.size))
+await db.exec(`delete from public_chat where id > 0; delete from public_chat_devices where set_at is not null; delete from public_chat_offers where updated_at is not null;`)
 // kata terlarang dari website
 const W = (sql, uid = A) => as(uid, sql)
 check('kata: tamu dan orang luar tidak mengelola kata terlarang', !!(await as('', `select chat_manage_words()`, 'anon')).error && !!(await W(`select chat_manage_words()`, X)).error && !!(await W(`select chat_manage_word_add('abc')`, X)).error && !!(await W(`select chat_manage_word_remove('abc')`, X)).error)
@@ -426,21 +475,21 @@ const fresh = async () => { await ip(`10.20.0.${++ipn}`); return `perangkat-bala
 const orig = async (name, body) => (await db.query(`insert into public_chat (name, body, ip_hash, device_hash) values ($1, $2, md5('o'), md5('p')) returning id`, [name, body])).rows[0].id
 const o1 = await orig('Asal', 'Pesan yang akan dibalas')
 const d1 = await fresh()
-const rr = await as('', `select public_chat_send('Pembalas2', 'Aku membalas', '${d1}', ${o1}) id`, 'anon')
+const rr = await S('Pembalas2', 'Aku membalas', d1, o1)
 check('balas: kirim balasan ke pesan yang ada', !rr.error && rr.rows[0]?.id > 0, rr.error)
 const lr = await listD(d1)
 const re = lr.messages.find((m) => m.body === 'Aku membalas')
 check('balas: daftar memuat kutipan (id, nama, isi)', re?.reply?.id === o1 && re.reply.name === 'Asal' && re.reply.body === 'Pesan yang akan dibalas', JSON.stringify(re))
 check('balas: pesan biasa tanpa balasan -> reply null', lr.messages.find((m) => m.body === 'Pesan yang akan dibalas').reply === null)
 const long = await orig('Panjang', 'x'.repeat(250))
-await as('', `select public_chat_send('Pembalas3', 'balas panjang', '${await fresh()}', ${long})`, 'anon')
+await S('Pembalas3', 'balas panjang', await fresh(), long)
 check('balas: kutipan dipotong 80 karakter', (await listD(d1)).messages.find((m) => m.body === 'balas panjang').reply.body.length === 80)
-const miss = await as('', `select public_chat_send('Budi', 'balas hantu', '${await fresh()}', 999999)`, 'anon')
+const miss = await S('Budi', 'balas hantu', await fresh(), 999999)
 check('balas: ke pesan yang tidak ada ditolak (balasan-hilang)', /balasan-hilang/.test(miss.error ?? ''), miss.error)
 const hid = await orig('Dilaporkan', 'pesan tersembunyi'); await db.exec(`update public_chat set reports = 3 where id = ${hid}`)
-check('balas: ke pesan yang tersembunyi (3 laporan) ditolak', /balasan-hilang/.test((await as('', `select public_chat_send('Budi', 'balas tersembunyi', '${await fresh()}', ${hid})`, 'anon')).error ?? ''))
+check('balas: ke pesan yang tersembunyi (3 laporan) ditolak', /balasan-hilang/.test((await S('Budi', 'balas tersembunyi', await fresh(), hid)).error ?? ''))
 const old = await orig('Lama', 'terlalu lama'); await db.exec(`update public_chat set created_at = now() - interval '25 hours' where id = ${old}`)
-check('balas: ke pesan > 24 jam ditolak', /balasan-hilang/.test((await as('', `select public_chat_send('Budi', 'balas lama', '${await fresh()}', ${old})`, 'anon')).error ?? ''))
+check('balas: ke pesan > 24 jam ditolak', /balasan-hilang/.test((await S('Budi', 'balas lama', await fresh(), old)).error ?? ''))
 await db.exec(`update public_chat set reports = 3 where id = ${o1}`)
 check('balas: kutipan pesan yang kemudian tersembunyi tidak bocor (nama/isi kosong)', (await listD(d1)).messages.find((m) => m.body === 'Aku membalas').reply.name === null && (await listD(d1)).messages.find((m) => m.body === 'Aku membalas').reply.body === null)
 await db.exec(`update public_chat set reports = 0 where id = ${o1}; delete from public_chat where id = ${o1}`)
@@ -496,7 +545,7 @@ await db.exec(`delete from public_chat_reminders where id is not null; delete fr
 const unsafeDelete = readdirSync('supabase').filter((f) => f.endsWith('.sql') && !/cek_keamanan/.test(f)).flatMap((f) => (readFileSync(`supabase/${f}`, 'utf8').match(/^\s*delete from [\w.]+\s*;/gim) ?? []).map((m) => `${f}: ${m.trim()}`))
 check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase): ${unsafeDelete}`, unsafeDelete.length === 0)
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report')
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 

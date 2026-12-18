@@ -1,6 +1,6 @@
 import { BellRing, Flag, MessageCircle, Reply, Send, Shuffle, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { randomAlias, useAlias, usePublicChat } from '@/hooks/usePublicChat'
+import { useChatName, usePublicChat } from '@/hooks/usePublicChat'
 import { useToast } from '@/hooks/useToast'
 import { ChatError, deleteChatMessage, lockText, reportChat, sendChat, type ChatMessage, type ChatReminder } from '@/services/publicChatService'
 import { authErrorMessage } from '@/utils/authErrors'
@@ -20,9 +20,7 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const { messages, reminders, enabled, unavailable, unread, me, receivedAt, refresh } = usePublicChat(open)
-  const { alias, setAlias, locked, lockedUntil } = useAlias(me, receivedAt)
-  const [editing, setEditing] = useState(false)
-  const [draftName, setDraftName] = useState('')
+  const nm = useChatName(me, receivedAt, open)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -74,7 +72,7 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
     setBusy(true)
     setError(null)
     try {
-      await sendChat(alias, body, replyTo?.id ?? null)
+      await sendChat(body, replyTo?.id ?? null)
       setText('')
       setReplyTo(null)
       stick.current = true
@@ -118,12 +116,6 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
     } catch (err) {
       toast({ tone: 'error', title: 'Gagal menghapus', description: authErrorMessage(err) })
     }
-  }
-
-  const saveName = () => {
-    const n = draftName.trim().replace(/\s+/g, ' ')
-    if (n.length >= 2 && n.length <= 24) setAlias(n)
-    setEditing(false)
   }
 
   return (
@@ -255,47 +247,54 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
           </div>
 
           <form onSubmit={send} className="border-t border-line bg-surface p-2.5">
-            <div className="mb-2 flex items-center gap-1.5 text-xs text-ink-soft">
-              <span>Nama samaran:</span>
-              {locked ? (
-                <p className="min-w-0 flex-1 leading-tight">
-                  <span className="font-bold text-ink">{alias}</span>
-                  <span className="block text-[0.65rem]">Terkunci, sisa {lockText(Math.max(1, Math.round((lockedUntil - Date.now()) / 1000)))}</span>
+            <div className="mb-2 text-xs text-ink-soft">
+              <div className="flex items-center gap-1.5">
+                <span>Nama samaran:</span>
+                {nm.locked ? (
+                  <p className="min-w-0 flex-1 leading-tight">
+                    <span className="font-bold text-ink">{nm.name}</span>
+                    <span className="block text-[0.65rem]">Terkunci, sisa {lockText(Math.max(1, Math.round((nm.lockedUntil - Date.now()) / 1000)))}</span>
+                  </p>
+                ) : (
+                  <>
+                    <span className="max-w-[9rem] min-w-0 truncate font-bold text-ink">{nm.name ?? '…'}</span>
+                    <button
+                      type="button"
+                      onClick={() => void nm.roll()}
+                      disabled={nm.busy}
+                      aria-label="Acak nama samaran"
+                      className="inline-flex items-center gap-1 font-semibold text-sky-deep hover:underline disabled:opacity-60"
+                    >
+                      <Shuffle className="size-3" aria-hidden="true" />
+                      {nm.options.length > 0 ? 'Acak lagi' : 'Acak'}
+                    </button>
+                  </>
+                )}
+              </div>
+              {!nm.locked && nm.options.length > 0 && (
+                <div role="group" aria-label="Pilih nama samaran" className="mt-1.5 flex flex-wrap gap-1.5">
+                  {nm.options.map((o) => (
+                    <button
+                      key={o}
+                      type="button"
+                      onClick={() => void nm.pick(o)}
+                      disabled={nm.busy}
+                      aria-pressed={o === nm.name}
+                      className={cn(
+                        'rounded-full border px-2.5 py-1 font-semibold transition-colors disabled:opacity-60',
+                        o === nm.name ? 'border-sky-deep bg-sky/15 text-sky-deep' : 'border-line text-ink hover:bg-surface-2',
+                      )}
+                    >
+                      {o}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!nm.locked && nm.options.length === 0 && <p className="mt-0.5 text-[0.65rem]">Dibuat otomatis. Terkunci 24 jam setelah pesan pertama.</p>}
+              {nm.error && (
+                <p role="alert" className="mt-1 text-bad">
+                  {nm.error}
                 </p>
-              ) : editing ? (
-                <input
-                  autoFocus
-                  value={draftName}
-                  maxLength={24}
-                  aria-label="Nama samaran"
-                  onChange={(e) => setDraftName(e.target.value)}
-                  onBlur={saveName}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      saveName()
-                    }
-                  }}
-                  className="min-w-0 flex-1 rounded-lg border border-sky-deep bg-surface px-2 py-0.5 text-ink focus:outline-none"
-                />
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDraftName(alias)
-                      setEditing(true)
-                    }}
-                    aria-label="Ubah nama samaran"
-                    className="max-w-[9rem] truncate font-bold text-sky-deep hover:underline"
-                  >
-                    {alias} ✎
-                  </button>
-                  <button type="button" onClick={() => setAlias(randomAlias())} aria-label="Acak nama samaran" className="inline-flex items-center gap-1 font-semibold text-sky-deep hover:underline">
-                    <Shuffle className="size-3" aria-hidden="true" />
-                    Acak
-                  </button>
-                </>
               )}
             </div>
             {error && (

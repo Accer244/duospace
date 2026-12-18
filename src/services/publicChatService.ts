@@ -22,7 +22,7 @@ export interface ChatReminder {
   text: string
   at: string
 }
-/** Nama samaran perangkat ini bila sudah dipakai, dan sisa detik sebelum boleh diganti (24 jam sejak dipasang). */
+/** Nama samaran perangkat ini (diberi server) dan sisa detik sebelum boleh diganti: 0 = belum terkunci, kunci mulai saat pesan pertama. */
 export interface ChatMe {
   name: string
   locked_seconds: number
@@ -74,7 +74,8 @@ function lockText(seconds: number): string {
   return seconds < 3600 ? 'kurang dari 1 jam' : `${Math.ceil(seconds / 3600)} jam`
 }
 
-function friendly(message: string): string {
+function friendly(message: string, fallback = 'Pesan belum terkirim. Periksa sambungan lalu coba lagi.'): string {
+  if (/could not find the function|does not exist|schema cache/i.test(message)) return 'Database belum diperbarui. Jalankan supabase/022_nama_samaran_server.sql.'
   const lock = /nama-terkunci:(\d+)/.exec(message)
   if (lock) return `Nama terkunci, sisa ${lockText(Number(lock[1]))}.`
   const wait = /terlalu-cepat:(\d+)/.exec(message)
@@ -83,19 +84,46 @@ function friendly(message: string): string {
     return s >= 60 ? 'Terlalu banyak pesan. Coba lagi beberapa menit lagi.' : `Terlalu cepat. Coba lagi ${s} detik lagi.`
   }
   if (/obrolan-mati/.test(message)) return 'Obrolan sedang dimatikan.'
-  if (/nama-tidak-valid/.test(message)) return 'Nama samaran harus 2 sampai 24 karakter.'
+  if (/nama-tidak-valid/.test(message)) return 'Nama itu tidak ada di pilihan. Tekan Acak lalu pilih lagi.'
+  if (/nama-dipakai/.test(message)) return 'Nama itu baru saja dipakai orang lain. Tekan Acak untuk nama baru.'
+  if (/nama-belum-ada/.test(message)) return 'Nama samaran belum siap. Tekan Acak dulu.'
+  if (/nama-habis/.test(message)) return 'Belum ada nama yang tersedia. Coba lagi sebentar.'
+  if (/perangkat-tidak-sah/.test(message)) return 'Perangkat tidak dikenali. Muat ulang halaman.'
   if (/pesan-tidak-valid/.test(message)) return 'Pesan harus 1 sampai 300 karakter.'
   if (/tautan-dilarang/.test(message)) return 'Tautan dan alamat situs tidak boleh dikirim.'
   if (/kata-terlarang/.test(message)) return 'Pesan memuat kata yang tidak diizinkan.'
   if (/balasan-hilang/.test(message)) return 'Pesan yang kamu balas sudah hilang.'
   if (/pesan-sama/.test(message)) return 'Pesan yang sama baru saja dikirim.'
   if (/ramai/.test(message)) return 'Obrolan sedang ramai. Coba lagi sebentar.'
-  return 'Pesan belum terkirim. Periksa sambungan lalu coba lagi.'
+  return fallback
 }
 
-export async function sendChat(name: string, body: string, replyTo: number | null = null): Promise<void> {
-  const { error } = await getSupabase().rpc('public_chat_send', { p_name: name, p_body: body, p_device: getDeviceId(), p_reply_to: replyTo })
+/** Nama tidak dikirim: server memakai nama perangkat ini (yang diberi server, atau yang sedang terkunci). */
+export async function sendChat(body: string, replyTo: number | null = null): Promise<void> {
+  const { error } = await getSupabase().rpc('public_chat_send', { p_body: body, p_device: getDeviceId(), p_reply_to: replyTo })
   if (error) throw new ChatError(friendly(error.message))
+}
+
+/** Nama samaran sekarang dan tiga tawaran acak dari server. */
+export interface ChatNameState {
+  name: string | null
+  options: string[]
+}
+
+/** Minta tiga nama acak baru dari server (perangkat tanpa nama langsung diberi satu). Ditolak selama nama terkunci. */
+export async function rollChatName(): Promise<ChatNameState> {
+  const { data, error } = await getSupabase().rpc('public_chat_name_roll', { p_device: getDeviceId() })
+  const d = data as { name?: string | null; options?: unknown } | null
+  if (error || !d) throw new ChatError(friendly(error?.message ?? '', 'Nama belum bisa diacak. Periksa sambungan lalu coba lagi.'))
+  return { name: d.name ?? null, options: Array.isArray(d.options) ? d.options.filter((o): o is string => typeof o === 'string') : [] }
+}
+
+/** Pilih salah satu nama dari tawaran terakhir server. */
+export async function pickChatName(name: string): Promise<string> {
+  const { data, error } = await getSupabase().rpc('public_chat_name_pick', { p_device: getDeviceId(), p_name: name })
+  const d = data as { name?: string } | null
+  if (error || !d?.name) throw new ChatError(friendly(error?.message ?? '', 'Nama belum bisa dipilih. Periksa sambungan lalu coba lagi.'))
+  return d.name
 }
 
 export { lockText }
