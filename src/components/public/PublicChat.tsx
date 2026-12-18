@@ -169,7 +169,7 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
               {locked ? (
                 <p className="min-w-0 flex-1 leading-tight">
                   <span className="font-bold text-ink">{alias}</span>
-                  <span className="block text-[0.65rem]">Terkunci, bisa diganti dalam {lockText(Math.max(60, Math.round((lockedUntil - Date.now()) / 1000)))}</span>
+                  <span className="block text-[0.65rem]">Terkunci, sisa {lockText(Math.max(1, Math.round((lockedUntil - Date.now()) / 1000)))}</span>
                 </p>
               ) : editing ? (
                 <input

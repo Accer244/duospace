@@ -34,20 +34,20 @@ export const STORY: Story = {
   chapters: [
     {
       date: '14-02-2023',
-      title: 'Berfoto dikelas',
+      title: 'Kelas',
       text: 'Berfoto dikelas saat gabut dikelas tidak ada kegiatan.',
       image: 'foto-1.jpg',
     },
     {
       date: '01-06-2025',
-      title: 'Foto di kebun Raya Bogor',
+      title: 'Kebun Raya Bogor',
       text: 'Lanjut ke foto bersama di Kebun Raya Bogor ahhaa.',
       image: 'foto-2.jpg',
     },
     {
       date: '25-11-2026',
-      title: 'Sampai hari ini',
-      text: 'Terus bersama sampai detik ini.',
+      title: 'Kebon Jati',
+      text: 'Lanjut terus.',
       image: 'foto-3.jpg',
     },
   ],

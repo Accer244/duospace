@@ -53,15 +53,14 @@ export async function fetchChat(after = 0): Promise<ChatSnapshot | null> {
   return { enabled: d.enabled, messages: d.messages, me: d.me ?? null }
 }
 
+/** Sisa kunci dibulatkan ke atas dalam jam, mis. "24 jam"; di bawah satu jam: "kurang dari 1 jam". */
 function lockText(seconds: number): string {
-  const h = Math.floor(seconds / 3600)
-  const m = Math.ceil((seconds % 3600) / 60)
-  return h > 0 ? `${h} jam ${m} menit` : `${Math.max(1, m)} menit`
+  return seconds < 3600 ? 'kurang dari 1 jam' : `${Math.ceil(seconds / 3600)} jam`
 }
 
 function friendly(message: string): string {
   const lock = /nama-terkunci:(\d+)/.exec(message)
-  if (lock) return `Nama samaran terkunci. Bisa diganti lagi dalam ${lockText(Number(lock[1]))}.`
+  if (lock) return `Nama terkunci, sisa ${lockText(Number(lock[1]))}.`
   const wait = /terlalu-cepat:(\d+)/.exec(message)
   if (wait) {
     const s = Number(wait[1])
