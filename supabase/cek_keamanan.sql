@@ -12,5 +12,5 @@ select 'anon bisa menjalankan fungsi', proname::text
 from pg_proc
 where pronamespace = 'public'::regnamespace
   and has_function_privilege('anon', oid, 'execute')
-  -- Fungsi public_* sengaja terbuka untuk tamu: halaman cerita, Favorit, dan PIN akses sebelum login.
-  and proname not in ('public_story', 'public_favorites', 'public_favorite_image', 'public_access', 'check_access_pin');
+  -- Fungsi public_* sengaja terbuka untuk tamu: halaman cerita, Favorit, PIN akses, dan obrolan umum sebelum login.
+  and proname not in ('public_story', 'public_favorites', 'public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report');

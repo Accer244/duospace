@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { PublicHeader } from '@/components/public/PublicHeader'
 import { LoginLink } from '@/components/public/LoginGate'
+import { PublicChat } from '@/components/public/PublicChat'
 import { PhotoViewer } from '@/components/public/PhotoViewer'
 import { Reveal } from '@/components/public/Reveal'
 import { Spinner } from '@/components/ui/Spinner'
@@ -303,6 +304,7 @@ export function StoryPage() {
           </Reveal>
         </section>
       </main>
+      <PublicChat canModerate={!!session} />
       <PhotoViewer items={photos} index={open} load={fetchPublicFavoriteImage} onIndex={setOpen} onClose={() => setOpen(null)} />
     </div>
   )

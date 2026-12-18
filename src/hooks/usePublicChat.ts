@@ -1,0 +1,118 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { fetchChat, type ChatMessage } from '@/services/publicChatService'
+
+const OPEN_MS = 5_000
+const CLOSED_MS = 30_000
+const FULL_EVERY = 6
+const ALIAS_KEY = 'duospace-chat-alias'
+const ALIASES = [
+  'Kunang-kunang', 'Bintang Malam', 'Senja', 'Pelangi', 'Embun Pagi', 'Camar', 'Lentera', 'Rembulan', 'Fajar', 'Angin Laut',
+  'Merpati', 'Jingga', 'Cahaya', 'Daun Jatuh', 'Ombak', 'Teduh', 'Kabut Tipis', 'Layang-layang', 'Gerimis', 'Sabit',
+]
+
+export function randomAlias(): string {
+  return ALIASES[Math.floor(Math.random() * ALIASES.length)]!
+}
+
+/** Nama samaran: diingat di perangkat ini saja (bukan di server). */
+export function useAlias() {
+  const [alias, setAliasState] = useState(() => {
+    try {
+      const saved = localStorage.getItem(ALIAS_KEY)
+      if (saved && saved.length >= 2 && saved.length <= 24) return saved
+    } catch {
+      /* penyimpanan tidak tersedia: pakai nama acak */
+    }
+    return randomAlias()
+  })
+  const setAlias = useCallback((next: string) => {
+    setAliasState(next)
+    try {
+      localStorage.setItem(ALIAS_KEY, next)
+    } catch {
+      /* abaikan */
+    }
+  }, [])
+  return { alias, setAlias }
+}
+
+/**
+ * Pesan obrolan umum lewat polling: terbuka tiap 5 detik (tambahan saja, muat penuh tiap ±30 detik agar pesan yang
+ * dihapus atau dilaporkan ikut hilang), tertutup tiap 30 detik hanya untuk lencana. Berhenti saat tab tersembunyi.
+ */
+export function usePublicChat(open: boolean) {
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [enabled, setEnabled] = useState<boolean | null>(null)
+  const [unavailable, setUnavailable] = useState(false)
+  const [unread, setUnread] = useState(0)
+  const lastId = useRef(0)
+  const seenId = useRef(0)
+  const tick = useRef(0)
+  const openRef = useRef(open)
+
+  useEffect(() => {
+    openRef.current = open
+    if (open) {
+      seenId.current = lastId.current
+      setUnread(0)
+    }
+  }, [open])
+
+  const load = useCallback(async (full: boolean) => {
+    const firstLoad = lastId.current === 0
+    const snap = await fetchChat(full ? 0 : lastId.current)
+    if (!snap) {
+      setUnavailable(true)
+      return
+    }
+    setUnavailable(false)
+    setEnabled(snap.enabled)
+    setMessages((prev) => {
+      if (full) return snap.messages
+      if (snap.messages.length === 0) return prev
+      const known = new Set(prev.map((m) => m.id))
+      return [...prev, ...snap.messages.filter((m) => !known.has(m.id))].slice(-100)
+    })
+    const newest = snap.messages.reduce((a, m) => Math.max(a, m.id), full ? 0 : lastId.current)
+    lastId.current = Math.max(newest, full ? newest : lastId.current)
+    // Pesan yang sudah ada saat halaman dibuka bukan "pesan baru".
+    if (openRef.current || firstLoad) seenId.current = lastId.current
+    else {
+      const fresh = snap.messages.filter((m) => m.id > seenId.current && !m.mine).length
+      setUnread((u) => (full ? fresh : u + fresh))
+    }
+  }, [])
+
+  useEffect(() => {
+    let stopped = false
+    let timer: number | undefined
+    const run = async () => {
+      if (stopped) return
+      if (document.visibilityState === 'visible') {
+        tick.current += 1
+        await load(lastId.current === 0 || tick.current % FULL_EVERY === 0)
+      }
+      if (!stopped) timer = window.setTimeout(run, openRef.current ? OPEN_MS : CLOSED_MS)
+    }
+    void run()
+    const wake = () => {
+      window.clearTimeout(timer)
+      void run()
+    }
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('online', wake)
+    return () => {
+      stopped = true
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('online', wake)
+    }
+  }, [load])
+
+  // Buka panel: segera segarkan supaya tidak menunggu giliran polling berikutnya.
+  useEffect(() => {
+    if (open) void load(true)
+  }, [open, load])
+
+  return { messages, enabled, unavailable, unread, refresh: (full = false) => load(full) }
+}

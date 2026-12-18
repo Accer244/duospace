@@ -304,10 +304,78 @@ await db.exec('delete from access_attempts')
 check('mode open menghapus PIN', !(await as(A, `select set_access('open')`)).error && (await pa())?.pin === false && (await pa())?.mode === 'open')
 await db.exec('delete from access_settings; delete from access_attempts')
 
+// ---- Obrolan umum (tamu) ----
+const ip = (v) => db.query(`select set_config('request.headers', '${JSON.stringify({ 'x-forwarded-for': v })}', false)`)
+const send = async (n, b) => (await as('', `select public_chat_send('${n}', '${b}') id`, 'anon'))
+const list = async (after = 0) => (await as('', `select public_chat_list(${after}) s`, 'anon')).rows[0]?.s
+await ip('10.0.0.1')
+check('obrolan: pesan sah terkirim', !(await send('Kunang', 'Halo semua')).error)
+check('obrolan: daftar memuat pesan, nama, dan tanda mine', (await list()).messages.length === 1 && (await list()).messages[0].name === 'Kunang' && (await list()).messages[0].mine === true)
+check('obrolan: IP/hash tidak ikut ke tamu', !JSON.stringify(await list()).includes('ip_hash') && !/[0-9a-f]{32}/.test(JSON.stringify(await list())))
+const fast = await send('Kunang', 'Cepat sekali')
+check('obrolan: 1 pesan per 5 detik per pengunjung', /terlalu-cepat:\d+/.test(fast.error ?? ''), fast.error)
+await db.exec(`update public_chat set created_at = now() - interval '10 seconds'`)
+check('obrolan: pesan sama berturut-turut ditolak', /pesan-sama/.test((await send('Kunang', 'halo semua')).error ?? ''))
+await ip('10.0.0.2')
+check('obrolan: pengunjung lain tidak terkena batas orang pertama', !(await send('Bintang', 'Salam kenal')).error)
+check('obrolan: tanda mine hanya untuk pesan sendiri', (await list()).messages.filter((m) => m.mine).length === 1)
+for (const [n, b, re, label] of [
+  ['A', 'oke', /nama-tidak-valid/, 'nama 1 huruf'],
+  ['N'.repeat(25), 'oke', /nama-tidak-valid/, 'nama 25 huruf'],
+  ['Budi', '', /pesan-tidak-valid/, 'pesan kosong'],
+  ['Budi', 'x'.repeat(301), /pesan-tidak-valid/, 'pesan 301 huruf'],
+  ['Budi', 'cek https://situs.xyz', /tautan-dilarang/, 'tautan http'],
+  ['Budi', 'kunjungi www.situs', /tautan-dilarang/, 'tautan www'],
+  ['Budi', 'beli di toko.com sekarang', /tautan-dilarang/, 'nama situs .com'],
+  ['Budi', 'wa.me/628123', /tautan-dilarang/, 'tautan wa.me'],
+]) {
+  await ip('10.9.9.' + Math.floor(Math.random() * 200))
+  check(`obrolan: ${label} ditolak`, re.test((await send(n, b)).error ?? ''), (await send(n, b)).error)
+}
+await ip('10.0.0.3')
+check('obrolan: tanda kutip dan karakter aneh aman (tanpa injeksi)', !(await send("O''Brien", "it''s; drop table x;--")).error && (await list()).messages.at(-1).body.includes('drop table'))
+await db.exec(`insert into public_chat_blocked (word) values ('terlarangx')`)
+await ip('10.0.0.4')
+check('obrolan: kata terlarang ditolak', /kata-terlarang/.test((await send('Budi', 'ini TerlarangX ya')).error ?? ''))
+// batas per pengunjung: 30 per 10 menit
+await ip('10.0.1.1')
+for (let k = 0; k < 30; k++) await db.exec(`insert into public_chat (name, body, ip_hash) values ('Spam', 'p${k}', md5('duospace:10.0.1.1')) `)
+await db.exec(`update public_chat set created_at = now() - interval '30 seconds' where name = 'Spam'`)
+check('obrolan: 30 pesan per 10 menit per pengunjung', /terlalu-cepat:120/.test((await send('Spam', 'ke tiga puluh satu')).error ?? ''))
+// batas global
+await db.exec(`insert into public_chat (name, body, ip_hash) select 'Ramai', 'r' || g, 'x' || g from generate_series(1, 40) g`)
+await ip('10.0.2.2')
+check('obrolan: 40 pesan per menit untuk seluruh obrolan', /ramai/.test((await send('Budi', 'terlalu ramai')).error ?? ''))
+await db.exec(`delete from public_chat where id > 0`)
+// laporan
+await ip('10.0.3.1'); const rid = (await send('Nakal', 'pesan buruk')).rows[0].id
+const rep = async (v) => { await ip(v); return as('', `select public_chat_report(${rid})`, 'anon') }
+await rep('10.1.1.1'); await rep('10.1.1.1')
+check('obrolan: laporan ganda dari pengunjung sama dihitung sekali', (await db.query('select reports r from public_chat')).rows[0].r === 1)
+await rep('10.1.1.2'); await rep('10.1.1.3')
+check('obrolan: 3 laporan berbeda menyembunyikan pesan', (await list()).messages.length === 0)
+check('obrolan: lapor pesan yang tidak ada tidak galat', !(await as('', 'select public_chat_report(999999)', 'anon')).error)
+// pembersihan 24 jam
+await db.exec(`insert into public_chat (name, body, ip_hash, created_at) values ('Lama', 'kemarin', 'z', now() - interval '25 hours')`)
+check('obrolan: pesan lebih dari 24 jam tidak tampil', (await list()).messages.every((m) => m.body !== 'kemarin'))
+await ip('10.0.4.1'); await send('Baru', 'memicu bersih')
+check('obrolan: pesan lama dihapus saat ada pesan baru (DELETE ber-WHERE)', (await db.query(`select count(*) c from public_chat where body = 'kemarin'`)).rows[0].c == 0)
+// tabel tertutup dan fungsi anggota
+check('obrolan: tabel tertutup untuk tamu dan anggota', !!(await as('', 'select * from public_chat', 'anon')).error && !!(await as(A, 'select * from public_chat')).error && !!(await as('', 'insert into public_chat (name,body,ip_hash) values (\'ab\',\'x\',\'y\')', 'anon')).error && !!(await as(A, 'select * from public_chat_blocked')).error)
+check('obrolan: tamu dan orang luar tidak memakai fungsi kelola', !!(await as('', 'select chat_manage_get()', 'anon')).error && !!(await as(X, 'select chat_manage_get()')).error && !!(await as(X, 'select chat_manage_delete(1)')).error && !!(await as(X, 'select chat_manage_set_enabled(false)')).error && !!(await as(X, 'select chat_manage_clear()')).error)
+check('obrolan: anggota melihat status', (await as(A, 'select chat_manage_get() s')).rows[0]?.s?.enabled === true)
+const delId = (await db.query('select id from public_chat limit 1')).rows[0].id
+check('obrolan: anggota menghapus satu pesan', !(await as(B, `select chat_manage_delete(${delId})`)).error && (await db.query(`select count(*) c from public_chat where id = ${delId}`)).rows[0].c == 0)
+check('obrolan: anggota mematikan obrolan, tamu tak bisa kirim dan daftar kosong', !(await as(A, 'select chat_manage_set_enabled(false)')).error && /obrolan-mati/.test((await send('Budi', 'masih bisa?')).error ?? '') && (await list()).enabled === false && (await list()).messages.length === 0)
+const on = await as(A, 'select chat_manage_set_enabled(true)'); await ip('10.0.5.5'); const afterOn = await send('Budi', 'sudah nyala'); check('obrolan: anggota menyalakan lagi: ' + on.error + ' / ' + afterOn.error, !on.error && !afterOn.error)
+check('obrolan: anggota menghapus semua', !(await as(A, 'select chat_manage_clear()')).error && (await db.query('select count(*) c from public_chat')).rows[0].c == 0)
+await db.exec(`select set_config('request.headers', '', false)`)
+check('obrolan: tanpa header IP tetap jalan (batas global saja)', !(await send('Budi', 'tanpa ip')).error && !(await send('Budi', 'tanpa ip lagi')).error)
+
 const unsafeDelete = readdirSync('supabase').filter((f) => f.endsWith('.sql') && !/cek_keamanan/.test(f)).flatMap((f) => (readFileSync(`supabase/${f}`, 'utf8').match(/^\s*delete from [\w.]+\s*;/gim) ?? []).map((m) => `${f}: ${m.trim()}`))
 check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase): ${unsafeDelete}`, unsafeDelete.length === 0)
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin')
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 
