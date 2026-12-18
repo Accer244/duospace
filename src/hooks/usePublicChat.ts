@@ -12,7 +12,7 @@ import {
 import { authErrorMessage } from '@/utils/authErrors'
 
 const OPEN_MS = 5_000
-const CLOSED_MS = 30_000
+const CLOSED_MS = 10_000
 const FULL_EVERY = 6
 const SEEN_KEY = 'duospace-chat-seen'
 
@@ -73,7 +73,7 @@ export function useChatName(me: ChatMe | null, receivedAt: number, open: boolean
 
 /**
  * Pesan obrolan umum lewat polling: terbuka tiap 5 detik (tambahan saja, muat penuh tiap ±30 detik agar pesan yang
- * dihapus atau dilaporkan ikut hilang), tertutup tiap 30 detik hanya untuk lencana. Berhenti saat tab tersembunyi.
+ * dihapus atau dilaporkan ikut hilang), tertutup tiap 10 detik hanya untuk lencana. Berhenti saat tab tersembunyi.
  */
 export function usePublicChat(open: boolean) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -170,11 +170,13 @@ export function usePublicChat(open: boolean) {
     }
     document.addEventListener('visibilitychange', wake)
     window.addEventListener('online', wake)
+    window.addEventListener('focus', wake)
     return () => {
       stopped = true
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', wake)
       window.removeEventListener('online', wake)
+      window.removeEventListener('focus', wake)
     }
   }, [load])
 
