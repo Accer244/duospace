@@ -1,4 +1,5 @@
-import { Monitor, Moon, Sun } from 'lucide-react'
+import { HeartPulse, Monitor, Moon, Sun } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { BackupCard } from '@/components/settings/BackupCard'
 import { EmailCard } from '@/components/settings/EmailCard'
 import { PartnerCard } from '@/components/settings/PartnerCard'
@@ -83,6 +84,15 @@ export function SettingsPage() {
 
         <SettingsGroup id="sistem" title="Status sistem" description="Pastikan aplikasi terhubung dengan benar.">
           <SystemStatusCard />
+          {membership && (
+            <Link
+              to="/kesehatan"
+              className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-surface px-5 text-sm font-semibold text-ink transition-colors hover:bg-surface-2"
+            >
+              <HeartPulse className="size-4" aria-hidden="true" />
+              Cek kesehatan lengkap
+            </Link>
+          )}
         </SettingsGroup>
       </SettingsPanel>
     </>

@@ -595,6 +595,66 @@ check('perangkat baru: setelah 1 jam batas terbuka lagi', !(await rollRes('peran
 await hdr({}); check('perangkat baru: tanpa header IP tidak dibatasi (hanya batas lain)', !(await rollRes('perangkat-tanpa-ip-cccc')).error)
 await db.exec(`delete from public_chat where id > 0; delete from public_chat_devices where set_at is not null; delete from public_chat_offers where updated_at is not null;`)
 
+// ---- Cek kesehatan (024) ----
+const HC = async (who = A) => { const r = await as(who, 'select health_check() h'); return r.error ? { error: r.error, by: {} } : { at: r.rows[0].h.at, by: Object.fromEntries(r.rows[0].h.checks.map((c) => [c.id, c])) } }
+check('kesehatan: tamu tidak bisa memanggil', !!(await as('', 'select health_check()', 'anon')).error)
+check('kesehatan: orang luar (bukan anggota) ditolak', !!(await as(X, 'select health_check()')).error)
+check('kesehatan: pembentuk baris tidak bisa dipanggil pemakai', !!(await as(A, `select health_row('a','b','c','ok','d')`)).error)
+const h0 = await HC()
+check('kesehatan: anggota mendapat daftar pemeriksaan: ' + h0.error, !h0.error && Object.keys(h0.by).length >= 15 && !!h0.at)
+check('kesehatan: semua migrasi terdeteksi terpasang', ['mig-inti', 'mig-016', 'mig-017', 'mig-019', 'mig-021', 'mig-022', 'mig-023'].every((k) => h0.by[k]?.status === 'ok'), JSON.stringify(['mig-inti', 'mig-016', 'mig-017', 'mig-019', 'mig-021', 'mig-022', 'mig-023'].map((k) => h0.by[k]?.status)))
+check('kesehatan: keamanan tamu semua baik pada skema bersih', ['sec-rls', 'sec-anon-tabel', 'sec-anon-fungsi'].every((k) => h0.by[k]?.status === 'ok'), JSON.stringify(['sec-rls', 'sec-anon-tabel', 'sec-anon-fungsi'].map((k) => h0.by[k]?.detail)))
+check('kesehatan: tanpa pg_cron/pg_net dilaporkan bermasalah, bukan galat', h0.by['push-ext']?.status === 'bad' && h0.by['push-jadwal']?.status === 'bad' && !h0.by['push-error'])
+check('kesehatan: perangkat terdaftar dihitung', h0.by['push-perangkat']?.status === 'warn' && /0 perangkat/.test(h0.by['push-perangkat'].detail))
+// Pelanggaran keamanan harus terdeteksi.
+await db.exec(`grant select on public.public_chat_blocked to anon`)
+check('kesehatan: hak baca tamu pada tabel terdeteksi', (await HC()).by['sec-anon-tabel']?.status === 'bad' && /public_chat_blocked/.test((await HC()).by['sec-anon-tabel'].detail))
+await db.exec(`revoke all on public.public_chat_blocked from anon`)
+await db.exec(`grant execute on function public.chat_visitor() to anon`)
+check('kesehatan: fungsi bocor ke tamu terdeteksi', (await HC()).by['sec-anon-fungsi']?.status === 'bad' && /chat_visitor/.test((await HC()).by['sec-anon-fungsi'].detail))
+await db.exec(`revoke execute on function public.chat_visitor() from anon`)
+await db.exec(`create table public.tanpa_rls_uji (id int)`)
+check('kesehatan: tabel tanpa RLS terdeteksi', (await HC()).by['sec-rls']?.status === 'bad' && /tanpa_rls_uji/.test((await HC()).by['sec-rls'].detail))
+await db.exec(`drop table public.tanpa_rls_uji`)
+check('kesehatan: setelah dibereskan kembali baik', ['sec-rls', 'sec-anon-tabel', 'sec-anon-fungsi'].every((k) => h0.by[k] && true) && (await HC()).by['sec-rls']?.status === 'ok' && (await HC()).by['sec-anon-tabel']?.status === 'ok' && (await HC()).by['sec-anon-fungsi']?.status === 'ok')
+// Jalur notifikasi dengan pg_cron/pg_net tiruan.
+await db.exec(`create extension if not exists pgcrypto; create schema cron; create schema net;
+  create table cron.job (jobid serial, jobname text, active boolean default true, command text);
+  create table net._http_response (id serial, status_code int, content text, created timestamptz default now());`)
+const setJob = (cmd, active = true) => db.exec(`delete from cron.job where jobid > 0; insert into cron.job (jobname, active, command) values ('duospace-notifikasi', ${active}, '${cmd}')`)
+const setResp = (code, ago = '10 seconds') => db.exec(`delete from net._http_response where id > 0; insert into net._http_response (status_code, created) values (${code}, now() - interval '${ago}')`)
+check('kesehatan: jadwal belum dibuat terdeteksi', (await HC()).by['push-jadwal']?.status === 'bad' && /belum dibuat/.test((await HC()).by['push-jadwal'].detail))
+await setJob(`select net.http_post(url := ''https://GANTI_PROJECT_REF.supabase.co/functions/v1/kirim-notifikasi'')`)
+check('kesehatan: templat 016b belum diisi (GANTI_) terdeteksi', (await HC()).by['push-jadwal']?.status === 'bad' && /GANTI_/.test((await HC()).by['push-jadwal'].detail))
+await setJob(`select net.http_post(url := ''https://abc.supabase.co'', headers := ''{"x-cron-secret":"RAHASIA-SANGAT-PENTING"}'')`)
+check('kesehatan: alamat tanpa /functions/v1/kirim-notifikasi terdeteksi (penyebab 404 sungguhan)', (await HC()).by['push-jadwal']?.status === 'bad' && /404/.test((await HC()).by['push-jadwal'].detail))
+await setJob(`select net.http_post(url := ''https://abc.supabase.co/functions/v1/kirim-notifikasi'', headers := ''{"x-cron-secret":"RAHASIA-SANGAT-PENTING"}'')`, false)
+check('kesehatan: jadwal nonaktif diberi peringatan', (await HC()).by['push-jadwal']?.status === 'warn')
+await setJob(`select net.http_post(url := ''https://abc.supabase.co/functions/v1/kirim-notifikasi'', headers := ''{"x-cron-secret":"RAHASIA-SANGAT-PENTING"}'')`)
+const hOk = await HC()
+check('kesehatan: jadwal benar dinilai baik', hOk.by['push-jadwal']?.status === 'ok')
+const raw = JSON.stringify((await as(A, 'select health_check() h')).rows[0].h)
+check('kesehatan: isi perintah jadwal (rahasia) tidak pernah ikut ke hasil', !raw.includes('RAHASIA-SANGAT-PENTING') && !raw.includes('x-cron-secret'))
+for (const [code, st, re] of [[200, 'ok', /200/], [404, 'bad', /404/], [401, 'bad', /Verify JWT/], [403, 'bad', /CRON_SECRET/], [500, 'bad', /VAPID/], [418, 'bad', /418/]]) {
+  await setResp(code)
+  const r = (await HC()).by['push-balasan']
+  check(`kesehatan: balasan Edge Function ${code} -> ${st}`, r?.status === st && re.test(r.detail), JSON.stringify(r))
+}
+await setResp(200, '30 minutes')
+check('kesehatan: balasan sudah lama -> peringatan jadwal berhenti', (await HC()).by['push-balasan']?.status === 'warn')
+await db.exec(`delete from net._http_response where id > 0`)
+check('kesehatan: belum ada balasan -> peringatan', (await HC()).by['push-balasan']?.status === 'warn')
+await db.exec(`drop schema cron cascade; drop schema net cascade`)
+// Obrolan: nama ganda dan ruang nama.
+await db.exec(`delete from public_chat where id > 0; delete from public_chat_devices where set_at is not null`)
+await db.exec(`alter table public_chat_devices disable trigger all`)
+await db.exec(`drop index public_chat_devices_name_uq`)
+await db.exec(`insert into public_chat_devices (device_hash, name) values (md5('g1'), 'Ganda Nama'), (md5('g2'), 'ganda nama')`)
+check('kesehatan: nama ganda aktif dilaporkan', (await HC()).by['chat-ganda']?.status === 'warn' && /1 nama/.test((await HC()).by['chat-ganda'].detail))
+await db.exec(`delete from public_chat_devices where set_at is not null; create unique index public_chat_devices_name_uq on public_chat_devices (lower(name)); alter table public_chat_devices enable trigger all`)
+check('kesehatan: tanpa nama ganda -> baik, ruang nama terhitung', (await HC()).by['chat-ganda']?.status === 'ok' && (await HC()).by['chat-nama']?.status === 'ok' && /dari 900/.test((await HC()).by['chat-nama'].detail))
+check('kesehatan: hanya membaca (tidak mengubah baris mana pun)', (await db.query(`select count(*)::int n from public_chat_devices`)).rows[0].n === 0)
+
 const unsafeDelete = readdirSync('supabase').filter((f) => f.endsWith('.sql') && !/cek_keamanan/.test(f)).flatMap((f) => (readFileSync(`supabase/${f}`, 'utf8').match(/^\s*delete from [\w.]+\s*;/gim) ?? []).map((m) => `${f}: ${m.trim()}`))
 check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase): ${unsafeDelete}`, unsafeDelete.length === 0)
 
