@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { fetchChat, type ChatMessage } from '@/services/publicChatService'
+import { fetchChat, type ChatMe, type ChatMessage } from '@/services/publicChatService'
 
 const OPEN_MS = 5_000
 const CLOSED_MS = 30_000
@@ -15,7 +15,7 @@ export function randomAlias(): string {
 }
 
 /** Nama samaran: diingat di perangkat ini saja (bukan di server). */
-export function useAlias() {
+export function useAlias(me: ChatMe | null, receivedAt: number) {
   const [alias, setAliasState] = useState(() => {
     try {
       const saved = localStorage.getItem(ALIAS_KEY)
@@ -33,7 +33,10 @@ export function useAlias() {
       /* abaikan */
     }
   }, [])
-  return { alias, setAlias }
+  // Setelah pesan pertama, nama terikat ke perangkat selama 24 jam: tampilkan nama dari server dan hentikan perubahan.
+  const lockedUntil = me && me.locked_seconds > 0 ? receivedAt + me.locked_seconds * 1000 : 0
+  const locked = lockedUntil > Date.now()
+  return { alias: locked && me ? me.name : alias, setAlias, locked, lockedUntil }
 }
 
 /**
@@ -45,6 +48,8 @@ export function usePublicChat(open: boolean) {
   const [enabled, setEnabled] = useState<boolean | null>(null)
   const [unavailable, setUnavailable] = useState(false)
   const [unread, setUnread] = useState(0)
+  const [me, setMe] = useState<ChatMe | null>(null)
+  const [receivedAt, setReceivedAt] = useState(0)
   const lastId = useRef(0)
   const seenId = useRef(0)
   const tick = useRef(0)
@@ -67,6 +72,8 @@ export function usePublicChat(open: boolean) {
     }
     setUnavailable(false)
     setEnabled(snap.enabled)
+    setMe(snap.me)
+    setReceivedAt(Date.now())
     setMessages((prev) => {
       if (full) return snap.messages
       if (snap.messages.length === 0) return prev
@@ -114,5 +121,5 @@ export function usePublicChat(open: boolean) {
     if (open) void load(true)
   }, [open, load])
 
-  return { messages, enabled, unavailable, unread, refresh: (full = false) => load(full) }
+  return { messages, enabled, unavailable, unread, me, receivedAt, refresh: (full = false) => load(full) }
 }

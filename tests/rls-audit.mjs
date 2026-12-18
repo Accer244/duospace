@@ -310,7 +310,7 @@ const send = async (n, b) => (await as('', `select public_chat_send('${n}', '${b
 const list = async (after = 0) => (await as('', `select public_chat_list(${after}) s`, 'anon')).rows[0]?.s
 await ip('10.0.0.1')
 check('obrolan: pesan sah terkirim', !(await send('Kunang', 'Halo semua')).error)
-check('obrolan: daftar memuat pesan, nama, dan tanda mine', (await list()).messages.length === 1 && (await list()).messages[0].name === 'Kunang' && (await list()).messages[0].mine === true)
+check('obrolan: daftar memuat pesan dan nama', (await list()).messages.length === 1 && (await list()).messages[0].name === 'Kunang' && (await list()).messages[0].mine === false)
 check('obrolan: IP/hash tidak ikut ke tamu', !JSON.stringify(await list()).includes('ip_hash') && !/[0-9a-f]{32}/.test(JSON.stringify(await list())))
 const fast = await send('Kunang', 'Cepat sekali')
 check('obrolan: 1 pesan per 5 detik per pengunjung', /terlalu-cepat:\d+/.test(fast.error ?? ''), fast.error)
@@ -318,7 +318,7 @@ await db.exec(`update public_chat set created_at = now() - interval '10 seconds'
 check('obrolan: pesan sama berturut-turut ditolak', /pesan-sama/.test((await send('Kunang', 'halo semua')).error ?? ''))
 await ip('10.0.0.2')
 check('obrolan: pengunjung lain tidak terkena batas orang pertama', !(await send('Bintang', 'Salam kenal')).error)
-check('obrolan: tanda mine hanya untuk pesan sendiri', (await list()).messages.filter((m) => m.mine).length === 1)
+check('obrolan: tanpa kode perangkat tidak ada pesan bertanda mine', (await list()).messages.filter((m) => m.mine).length === 0)
 for (const [n, b, re, label] of [
   ['A', 'oke', /nama-tidak-valid/, 'nama 1 huruf'],
   ['N'.repeat(25), 'oke', /nama-tidak-valid/, 'nama 25 huruf'],
@@ -371,6 +371,52 @@ const on = await as(A, 'select chat_manage_set_enabled(true)'); await ip('10.0.5
 check('obrolan: anggota menghapus semua', !(await as(A, 'select chat_manage_clear()')).error && (await db.query('select count(*) c from public_chat')).rows[0].c == 0)
 await db.exec(`select set_config('request.headers', '', false)`)
 check('obrolan: tanpa header IP tetap jalan (batas global saja)', !(await send('Budi', 'tanpa ip')).error && !(await send('Budi', 'tanpa ip lagi')).error)
+
+// ---- Obrolan per perangkat, kunci nama 24 jam, kata terlarang dari website ----
+await db.exec(`delete from public_chat where id > 0; delete from public_chat_devices where set_at is not null;`)
+const D1 = 'perangkat-satu-aaaa1111', D2 = 'perangkat-dua-bbbb2222'
+const sendD = (n, b, d) => as('', `select public_chat_send('${n}', '${b}', '${d}') id`, 'anon')
+const listD = async (d, after = 0) => (await as('', `select public_chat_list(${after}, '${d}') s`, 'anon')).rows[0]?.s
+const age = (secs) => db.exec(`update public_chat set created_at = created_at - interval '${secs} seconds'; update public_chat_devices set set_at = set_at - interval '${secs} seconds'`)
+await ip('192.168.0.1')
+check('perangkat: dua perangkat satu IP bisa kirim bersamaan (batas per perangkat)', !(await sendD('Kunang', 'dari satu', D1)).error && !(await sendD('Bintang', 'dari dua', D2)).error)
+const l1 = await listD(D1), l2 = await listD(D2)
+check('perangkat: pesan sendiri mine=true, pesan perangkat lain mine=false (walau IP sama)', l1.messages.find((m) => m.body === 'dari satu').mine === true && l1.messages.find((m) => m.body === 'dari dua').mine === false && l2.messages.find((m) => m.body === 'dari dua').mine === true && l2.messages.find((m) => m.body === 'dari satu').mine === false)
+check('perangkat: tanpa kode perangkat tidak ada pesan mine', (await list()).messages.every((m) => m.mine === false))
+check('perangkat: hash perangkat tidak bocor ke tamu', !JSON.stringify(l1).includes('device') && !/[0-9a-f]{32}/.test(JSON.stringify(l1)))
+check('perangkat: me memuat nama dan sisa kunci sekitar 24 jam', l1.me?.name === 'Kunang' && l1.me.locked_seconds > 86300 && l1.me.locked_seconds <= 86400, JSON.stringify(l1.me))
+check('perangkat: perangkat lain punya nama dan kunci sendiri', l2.me?.name === 'Bintang')
+await age(10)
+const lock = await sendD('Nama Baru', 'coba ganti nama', D1)
+check('nama: ganti nama dalam 24 jam ditolak (nama-terkunci)', /nama-terkunci:\d+/.test(lock.error ?? ''), lock.error)
+check('nama: pesan yang ditolak karena nama tidak tersimpan', (await db.query(`select count(*) c from public_chat where body = 'coba ganti nama'`)).rows[0].c == 0)
+check('nama: nama yang sama tetap boleh', !(await sendD('Kunang', 'masih nama sama', D1)).error)
+const r1 = await sendD('Bintang', 'perangkat dua lagi', D2); await age(6); const r2 = await sendD('Lain', 'perangkat dua ganti', D2)
+check('nama: kunci terpisah per perangkat (perangkat lain tetap bisa pakai namanya sendiri): ' + r1.error + ' / ' + r2.error, !r1.error && /nama-terkunci/.test(r2.error ?? ''))
+await age(86400)
+check('nama: setelah 24 jam kunci lepas (me kosong)', (await listD(D1)).me === null)
+await ip('192.168.0.9')
+check('nama: setelah 24 jam nama boleh diganti', !(await sendD('Nama Baru', 'sudah boleh ganti', D1)).error && (await listD(D1)).me?.name === 'Nama Baru')
+await ip('192.168.0.50')
+check('perangkat: kode perangkat pendek/tak sah dianggap tanpa perangkat (tidak galat)', !(await as('', `select public_chat_send('Budi', 'tanpa kode sah', 'x')`, 'anon')).error)
+check('perangkat: batas 1 pesan per 5 detik per perangkat', /terlalu-cepat/.test((await sendD('Nama Baru', 'terlalu cepat sekali', D1)).error ?? ''))
+// batas per IP 90 per 10 menit
+await ip('172.16.0.1')
+await db.exec(`insert into public_chat (name, body, ip_hash, device_hash, created_at) select 'Wifi', 'w' || g, md5('duospace:172.16.0.1'), md5('x' || g), now() - interval '5 minutes' from generate_series(1, 90) g`)
+check('perangkat: batas 90 pesan per 10 menit per IP (Wi-Fi bersama)', /terlalu-cepat:120/.test((await sendD('Baru', 'ke sembilan puluh satu', 'perangkat-tiga-cccc3333')).error ?? ''))
+await db.exec(`delete from public_chat where id > 0`)
+// kata terlarang dari website
+const W = (sql, uid = A) => as(uid, sql)
+check('kata: tamu dan orang luar tidak mengelola kata terlarang', !!(await as('', `select chat_manage_words()`, 'anon')).error && !!(await W(`select chat_manage_words()`, X)).error && !!(await W(`select chat_manage_word_add('abc')`, X)).error && !!(await W(`select chat_manage_word_remove('abc')`, X)).error)
+check('kata: anggota menambah (huruf kecil otomatis, spasi dipangkas)', !(await W(`select chat_manage_word_add('  KataKasar  ')`)).error)
+check('kata: daftar memuat kata', (await W(`select chat_manage_words() w`)).rows[0]?.w.includes('katakasar'))
+check('kata: menambah dua kali tidak galat (tanpa duplikat)', !(await W(`select chat_manage_word_add('katakasar')`)).error && (await db.query(`select count(*) c from public_chat_blocked where word = 'katakasar'`)).rows[0].c == 1)
+check('kata: terlalu pendek ditolak', !!(await W(`select chat_manage_word_add('a')`)).error && !!(await W(`select chat_manage_word_add('   ')`)).error)
+await ip('10.7.7.7')
+check('kata: kata yang ditambahkan dari website langsung dipakai', /kata-terlarang/.test((await sendD('Budi', 'ini ada KATAKASAR didalamnya', 'perangkat-empat-dddd4444')).error ?? ''))
+check('kata: pasangan (anggota lain) bisa menghapus', !(await W(`select chat_manage_word_remove('KataKasar')`, B)).error && (await db.query(`select count(*) c from public_chat_blocked where word = 'katakasar'`)).rows[0].c == 0)
+await ip('10.7.7.8')
+check('kata: setelah dihapus pesan lolos lagi', !(await sendD('Budi', 'ini katakasar lagi', 'perangkat-empat-dddd4444')).error)
 
 const unsafeDelete = readdirSync('supabase').filter((f) => f.endsWith('.sql') && !/cek_keamanan/.test(f)).flatMap((f) => (readFileSync(`supabase/${f}`, 'utf8').match(/^\s*delete from [\w.]+\s*;/gim) ?? []).map((m) => `${f}: ${m.trim()}`))
 check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase): ${unsafeDelete}`, unsafeDelete.length === 0)

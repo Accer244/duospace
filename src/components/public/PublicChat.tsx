@@ -2,7 +2,7 @@ import { Flag, MessageCircle, Send, Shuffle, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { randomAlias, useAlias, usePublicChat } from '@/hooks/usePublicChat'
 import { useToast } from '@/hooks/useToast'
-import { ChatError, deleteChatMessage, reportChat, sendChat, type ChatMessage } from '@/services/publicChatService'
+import { ChatError, deleteChatMessage, lockText, reportChat, sendChat, type ChatMessage } from '@/services/publicChatService'
 import { authErrorMessage } from '@/utils/authErrors'
 import { formatTime } from '@/utils/datetime'
 import { cn } from '@/utils/cn'
@@ -17,8 +17,8 @@ const tintFor = (name: string) => TINTS[[...name].reduce((a, c) => a + c.charCod
 export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
   const toast = useToast()
   const [open, setOpen] = useState(false)
-  const { messages, enabled, unavailable, unread, refresh } = usePublicChat(open)
-  const { alias, setAlias } = useAlias()
+  const { messages, enabled, unavailable, unread, me, receivedAt, refresh } = usePublicChat(open)
+  const { alias, setAlias, locked, lockedUntil } = useAlias(me, receivedAt)
   const [editing, setEditing] = useState(false)
   const [draftName, setDraftName] = useState('')
   const [text, setText] = useState('')
@@ -166,7 +166,12 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
           <form onSubmit={send} className="border-t border-line bg-surface p-2.5">
             <div className="mb-2 flex items-center gap-1.5 text-xs text-ink-soft">
               <span>Nama samaran:</span>
-              {editing ? (
+              {locked ? (
+                <p className="min-w-0 flex-1 leading-tight">
+                  <span className="font-bold text-ink">{alias}</span>
+                  <span className="block text-[0.65rem]">Terkunci, bisa diganti dalam {lockText(Math.max(60, Math.round((lockedUntil - Date.now()) / 1000)))}</span>
+                </p>
+              ) : editing ? (
                 <input
                   autoFocus
                   value={draftName}
