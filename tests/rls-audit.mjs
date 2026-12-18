@@ -372,7 +372,7 @@ check('obrolan: anggota mematikan obrolan, tamu tak bisa kirim dan daftar kosong
 const on = await as(A, 'select chat_manage_set_enabled(true)'); await ip('10.0.5.5'); const afterOn = await send('Budi', 'sudah nyala'); check('obrolan: anggota menyalakan lagi: ' + on.error + ' / ' + afterOn.error, !on.error && !afterOn.error)
 check('obrolan: anggota menghapus semua', !(await as(A, 'select chat_manage_clear()')).error && (await db.query('select count(*) c from public_chat')).rows[0].c == 0)
 await db.exec(`select set_config('request.headers', '', false)`)
-check('obrolan: tanpa header IP tetap jalan (batas global saja)', !(await send('Budi', 'tanpa ip', 'perangkat-tanpa-ip-1')).error && !(await send('Budi', 'tanpa ip lagi', 'perangkat-tanpa-ip-2')).error)
+const tip1 = await send('Tanpa Ip Satu', 'tanpa ip', 'perangkat-tanpa-ip-1'), tip2 = await send('Dewi Tanpa', 'tanpa ip lagi', 'perangkat-tanpa-ip-2'); check('obrolan: tanpa header IP tetap jalan (batas global saja): ' + tip1.error + ' / ' + tip2.error, !tip1.error && !tip2.error)
 
 // ---- Obrolan per perangkat, kunci nama 24 jam, kata terlarang dari website ----
 await db.exec(`delete from public_chat where id > 0; delete from public_chat_devices where set_at is not null;`)
@@ -541,6 +541,59 @@ check('pengingat: anggota menghapus', !(await Rm(`select chat_manage_reminder_de
 check('pengingat: pengingat terhapus hilang dari daftar tamu', !(await slots()).some((x) => x.key.startsWith(rid)))
 await db.exec(`delete from public_chat_reminders where id is not null; delete from public_chat where id > 0`)
 }
+
+// ---- Nama unik + celah pembatas (023) ----
+const hdr = (o) => db.query(`select set_config('request.headers', '${JSON.stringify(o)}', false)`)
+const vis = async () => (await db.query('select chat_visitor() v')).rows[0].v
+const h5 = (x) => db.query(`select md5('duospace:' || $1::text) h`, [x]).then((r) => r.rows[0].h)
+await hdr({ 'x-forwarded-for': 'palsu-1, 1.2.3.4' }); const v1 = await vis()
+await hdr({ 'x-forwarded-for': 'palsu-lain, 1.2.3.4' }); const v2 = await vis()
+check('IP: entri palsu di depan X-Forwarded-For tidak mengubah identitas (dipakai entri terakhir)', v1 === v2 && v1 === (await h5('1.2.3.4')))
+await hdr({ 'cf-connecting-ip': '9.9.9.9', 'x-forwarded-for': 'palsu, 1.2.3.4' })
+check('IP: cf-connecting-ip diutamakan', (await vis()) === (await h5('9.9.9.9')))
+await hdr({}); check('IP: tanpa header hasilnya ?', (await vis()) === '?')
+await hdr({ 'x-forwarded-for': '7.7.7.7' }); check('IP: satu entri XFF tetap dipakai', (await vis()) === (await h5('7.7.7.7')))
+
+await db.exec(`delete from public_chat where id > 0; delete from public_chat_devices where set_at is not null; delete from public_chat_offers where updated_at is not null;`)
+await hdr({ 'x-forwarded-for': '10.77.0.1' })
+const U1 = 'perangkat-unik-satu-1111', U2 = 'perangkat-unik-dua-22222', U3 = 'perangkat-unik-tiga-3333'
+const U = async (d, n) => { await seedName(d, n); return as('', `select public_chat_send('pesan ${d.slice(-5)}', '${d}') id`, 'anon') }
+check('unik: perangkat pertama memakai nama dan terkunci', !(await U(U1, 'Senja Teduh')).error)
+await age(6)
+const dup = await U(U2, 'Senja Teduh')
+check('unik: perangkat kedua dengan nama sama (huruf kecil/besar diabaikan) ditolak (nama-dipakai)', /nama-dipakai/.test(dup.error ?? '') && /nama-dipakai/.test((await U(U2, 'SENJA teduh')).error ?? ''), dup.error)
+await rollRes(U2)
+check('unik: memilih nama yang dikunci perangkat lain ditolak', /nama-dipakai/.test((await db.query(`update public_chat_offers set options = array['Senja Teduh'] where device_hash = md5('d:' || '${U2}') returning 1`).then(() => pickRes(U2, 'Senja Teduh'))).error ?? ''))
+let bocor = false
+for (let i = 0; i < 40; i++) { const o = (await rollRes(U3 + i % 1)).rows[0]?.r; if (o?.options?.includes('Senja Teduh')) bocor = true; await db.exec(`update public_chat_offers set rolls = 0 where updated_at is not null`) }
+check('unik: server tidak pernah menawarkan nama yang sedang dikunci perangkat lain', !bocor)
+check('unik: indeks unik menolak dua perangkat dengan nama kembar di tabel kunci', !!(await as('', `select 1`, 'anon')) && /duplicate|unique/i.test((await db.query(`insert into public_chat_devices (device_hash, name) values (md5('z1'), 'Kembar Nama'), (md5('z2'), 'kembar nama')`).then(() => '', (e) => String(e.message))) || ''))
+await db.exec(`delete from public_chat_devices where name ilike 'kembar nama'`)
+// Kunci habis tetapi pesan masih tampil: nama tetap dianggap terpakai.
+await db.exec(`delete from public_chat_devices where set_at is not null`)
+await seedName(U2, 'Senja Teduh')
+check('unik: kunci sudah lepas tetapi pesannya masih tampil -> nama tetap dianggap terpakai', /nama-dipakai/.test((await as('', `select public_chat_send('coba lagi', '${U2}') id`, 'anon')).error ?? ''))
+await db.exec(`delete from public_chat where id > 0`)
+check('unik: pesan lama sudah hilang -> nama bebas dipakai', !(await as('', `select public_chat_send('boleh sekarang', '${U2}') id`, 'anon')).error)
+await db.exec(`delete from public_chat where id > 0; delete from public_chat_devices where set_at is not null; delete from public_chat_offers where updated_at is not null;`)
+
+// Perangkat baru dibatasi per IP (mengosongkan data browser / mengarang kode perangkat).
+let okBaru = 0, blok = null
+for (let i = 1; i <= 9; i++) {
+  await hdr({ 'x-forwarded-for': `palsu-${i}, 203.0.113.7` })
+  const r = await rollRes(`perangkat-baru-ke-${i}-aaaa`)
+  if (r.error) blok = r.error; else okBaru++
+}
+check('perangkat baru: maks. 8 per jam per IP walau X-Forwarded-For depan dipalsukan (ke-9 ditolak)', okBaru === 8 && /perangkat-baru-dibatasi:\d+/.test(blok ?? ''), `${okBaru} ${blok}`)
+await hdr({ 'x-forwarded-for': '203.0.113.7' })
+check('perangkat baru: perangkat yang sudah ada tetap bisa mengacak', !(await rollRes('perangkat-baru-ke-1-aaaa')).error)
+await hdr({ 'x-forwarded-for': '203.0.113.99' })
+check('perangkat baru: IP lain tidak terpengaruh', !(await rollRes('perangkat-baru-lain-bbbb')).error)
+await db.exec(`update public_chat_offers set created_at = created_at - interval '2 hours' where ip_hash is not null`)
+await hdr({ 'x-forwarded-for': '203.0.113.7' })
+check('perangkat baru: setelah 1 jam batas terbuka lagi', !(await rollRes('perangkat-baru-ke-10-aaaa')).error)
+await hdr({}); check('perangkat baru: tanpa header IP tidak dibatasi (hanya batas lain)', !(await rollRes('perangkat-tanpa-ip-cccc')).error)
+await db.exec(`delete from public_chat where id > 0; delete from public_chat_devices where set_at is not null; delete from public_chat_offers where updated_at is not null;`)
 
 const unsafeDelete = readdirSync('supabase').filter((f) => f.endsWith('.sql') && !/cek_keamanan/.test(f)).flatMap((f) => (readFileSync(`supabase/${f}`, 'utf8').match(/^\s*delete from [\w.]+\s*;/gim) ?? []).map((m) => `${f}: ${m.trim()}`))
 check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase): ${unsafeDelete}`, unsafeDelete.length === 0)

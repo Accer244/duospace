@@ -75,7 +75,7 @@ function lockText(seconds: number): string {
 }
 
 function friendly(message: string, fallback = 'Pesan belum terkirim. Periksa sambungan lalu coba lagi.'): string {
-  if (/could not find the function|does not exist|schema cache/i.test(message)) return 'Database belum diperbarui. Jalankan supabase/022_nama_samaran_server.sql.'
+  if (/could not find the function|does not exist|schema cache/i.test(message)) return 'Database belum diperbarui. Jalankan supabase/022_nama_samaran_server.sql lalu 023_nama_unik_pembatas.sql.'
   const lock = /nama-terkunci:(\d+)/.exec(message)
   if (lock) return `Nama terkunci, sisa ${lockText(Number(lock[1]))}.`
   const wait = /terlalu-cepat:(\d+)/.exec(message)
@@ -85,7 +85,9 @@ function friendly(message: string, fallback = 'Pesan belum terkirim. Periksa sam
   }
   if (/obrolan-mati/.test(message)) return 'Obrolan sedang dimatikan.'
   if (/nama-tidak-valid/.test(message)) return 'Nama itu tidak ada di pilihan. Tekan Acak lalu pilih lagi.'
-  if (/nama-dipakai/.test(message)) return 'Nama itu baru saja dipakai orang lain. Tekan Acak untuk nama baru.'
+  const baru = /perangkat-baru-dibatasi:(\d+)/.exec(message)
+  if (baru) return 'Terlalu banyak perangkat baru dari jaringan ini. Coba lagi dalam ' + (Number(baru[1]) >= 3600 ? 'sekitar 1 jam' : Math.max(1, Math.ceil(Number(baru[1]) / 60)) + ' menit') + '.'
+  if (/nama-dipakai/.test(message)) return 'Nama itu sedang dipakai orang lain. Tekan Acak untuk nama baru.'
   if (/nama-belum-ada/.test(message)) return 'Nama samaran belum siap. Tekan Acak dulu.'
   if (/nama-habis/.test(message)) return 'Belum ada nama yang tersedia. Coba lagi sebentar.'
   if (/perangkat-tidak-sah/.test(message)) return 'Perangkat tidak dikenali. Muat ulang halaman.'
