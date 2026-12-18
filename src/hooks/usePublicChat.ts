@@ -142,9 +142,9 @@ export function usePublicChat(open: boolean) {
       seenId.current = lastId.current
       writeSeen(seenId.current, seenRem.current)
     } else if (firstLoad) {
-      // Dibuka lagi setelah pergi: hitung pesan sejak terakhir dilihat (bukan milik sendiri). Pengunjung baru: tidak ada yang baru.
+      // Belum pernah membuka panel di perangkat ini: semua pesan orang lain yang masih tampil dihitung belum dibaca.
       const st = readSeen()
-      seenId.current = st.has ? Math.min(st.id, lastId.current) : lastId.current
+      seenId.current = st.has ? Math.min(st.id, lastId.current) : 0
       setUnread(snap.messages.filter((m) => m.id > seenId.current && !m.mine).length)
     } else {
       const fresh = snap.messages.filter((m) => m.id > seenId.current && !m.mine).length
