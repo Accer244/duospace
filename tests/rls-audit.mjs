@@ -418,6 +418,81 @@ check('kata: pasangan (anggota lain) bisa menghapus', !(await W(`select chat_man
 await ip('10.7.7.8')
 check('kata: setelah dihapus pesan lolos lagi', !(await sendD('Budi', 'ini katakasar lagi', 'perangkat-empat-dddd4444')).error)
 
+// ---- Balasan dan pengingat terjadwal ----
+{
+await db.exec(`delete from public_chat where id > 0; delete from public_chat_devices where set_at is not null; delete from public_chat_reminders where id is not null;`)
+let ipn = 100
+const fresh = async () => { await ip(`10.20.0.${++ipn}`); return `perangkat-balas-${ipn}-zzzz` }
+const orig = async (name, body) => (await db.query(`insert into public_chat (name, body, ip_hash, device_hash) values ($1, $2, md5('o'), md5('p')) returning id`, [name, body])).rows[0].id
+const o1 = await orig('Asal', 'Pesan yang akan dibalas')
+const d1 = await fresh()
+const rr = await as('', `select public_chat_send('Pembalas2', 'Aku membalas', '${d1}', ${o1}) id`, 'anon')
+check('balas: kirim balasan ke pesan yang ada', !rr.error && rr.rows[0]?.id > 0, rr.error)
+const lr = await listD(d1)
+const re = lr.messages.find((m) => m.body === 'Aku membalas')
+check('balas: daftar memuat kutipan (id, nama, isi)', re?.reply?.id === o1 && re.reply.name === 'Asal' && re.reply.body === 'Pesan yang akan dibalas', JSON.stringify(re))
+check('balas: pesan biasa tanpa balasan -> reply null', lr.messages.find((m) => m.body === 'Pesan yang akan dibalas').reply === null)
+const long = await orig('Panjang', 'x'.repeat(250))
+await as('', `select public_chat_send('Pembalas3', 'balas panjang', '${await fresh()}', ${long})`, 'anon')
+check('balas: kutipan dipotong 80 karakter', (await listD(d1)).messages.find((m) => m.body === 'balas panjang').reply.body.length === 80)
+const miss = await as('', `select public_chat_send('Budi', 'balas hantu', '${await fresh()}', 999999)`, 'anon')
+check('balas: ke pesan yang tidak ada ditolak (balasan-hilang)', /balasan-hilang/.test(miss.error ?? ''), miss.error)
+const hid = await orig('Dilaporkan', 'pesan tersembunyi'); await db.exec(`update public_chat set reports = 3 where id = ${hid}`)
+check('balas: ke pesan yang tersembunyi (3 laporan) ditolak', /balasan-hilang/.test((await as('', `select public_chat_send('Budi', 'balas tersembunyi', '${await fresh()}', ${hid})`, 'anon')).error ?? ''))
+const old = await orig('Lama', 'terlalu lama'); await db.exec(`update public_chat set created_at = now() - interval '25 hours' where id = ${old}`)
+check('balas: ke pesan > 24 jam ditolak', /balasan-hilang/.test((await as('', `select public_chat_send('Budi', 'balas lama', '${await fresh()}', ${old})`, 'anon')).error ?? ''))
+await db.exec(`update public_chat set reports = 3 where id = ${o1}`)
+check('balas: kutipan pesan yang kemudian tersembunyi tidak bocor (nama/isi kosong)', (await listD(d1)).messages.find((m) => m.body === 'Aku membalas').reply.name === null && (await listD(d1)).messages.find((m) => m.body === 'Aku membalas').reply.body === null)
+await db.exec(`update public_chat set reports = 0 where id = ${o1}; delete from public_chat where id = ${o1}`)
+check('balas: setelah pesan asli dihapus, balasan tetap ada dan kutipannya kosong', (await listD(d1)).messages.find((m) => m.body === 'Aku membalas')?.reply?.name === null)
+check('balas: kolom reply_to tidak bocor di luar objek reply', !('reply_to' in ((await listD(d1)).messages[0] ?? {})))
+
+const Rm = (sql, uid = A) => as(uid, sql)
+check('pengingat: tamu dan orang luar tidak bisa mengelola', !!(await as('', `select chat_manage_reminders()`, 'anon')).error && !!(await Rm(`select chat_manage_reminders()`, X)).error
+  && !!(await Rm(`select chat_manage_reminder_save(null::uuid, 'x', 1, 0, true)`, X)).error && !!(await as('', `select chat_manage_reminder_save(null::uuid, 'x', 1, 0, true)`, 'anon')).error
+  && !!(await Rm(`select chat_manage_reminder_delete(gen_random_uuid())`, X)).error && !!(await as('', `select chat_reminder_slots()`, 'anon')).error)
+check('pengingat: daftar awal kosong', (await Rm(`select chat_manage_reminders() r`)).rows[0]?.r.length === 0)
+const bodyBad = ["''", `'${'a'.repeat(201)}'`, `E'ab\\x01c'`]
+for (const b of bodyBad) check(`pengingat: isi tidak sah ditolak (${b.slice(0, 12)})`, !!(await Rm(`select chat_manage_reminder_save(null::uuid, ${b}, 1, 0, true)`)).error)
+check('pengingat: pengulangan tak dikenal / jam mulai di luar 0-23 ditolak', !!(await Rm(`select chat_manage_reminder_save(null::uuid, 'x', 5, 0, true)`)).error && !!(await Rm(`select chat_manage_reminder_save(null::uuid, 'x', 1, 24, true)`)).error && !!(await Rm(`select chat_manage_reminder_save(null::uuid, 'x', 1, -1, true)`)).error)
+const sv = await Rm(`select chat_manage_reminder_save(null::uuid, '  Jangan lupa   minum air  ', 1, 0, true) id`)
+check('pengingat: anggota menambah (spasi dirapikan)', !sv.error && (await Rm(`select chat_manage_reminders() r`)).rows[0].r[0].body === 'Jangan lupa minum air')
+const rid = sv.rows[0].id
+// Hasilkan data uji deterministik: dibuat 30 jam lalu agar jadwal 24 jam penuh.
+await db.exec(`update public_chat_reminders set created_at = now() - interval '30 hours'`)
+const slots = async () => (await as('', `select public_chat_list(0) s`, 'anon')).rows[0].s.reminders
+check('pengingat: tiap jam = 24 kemunculan dalam 24 jam, urut lama -> baru', (await slots()).length === 24 && (await slots()).every((x, i, a) => i === 0 || a[i - 1].at < x.at))
+check('pengingat: kemunculan memuat kunci unik, teks, dan waktu', new Set((await slots()).map((x) => x.key)).size === 24 && (await slots())[0].text === 'Jangan lupa minum air' && !Number.isNaN(Date.parse((await slots())[0].at)))
+check('pengingat: semua pada jam bulat dan <= sekarang', (await slots()).every((x) => new Date(x.at).getUTCMinutes() === 0 && Date.parse(x.at) <= Date.now() + 1000))
+const wib = (x) => (new Date(x.at).getUTCHours() + 7) % 24
+await Rm(`select chat_manage_reminder_save('${rid}', 'Jangan lupa minum air', 2, 0, true)`)
+check('pengingat: tiap 2 jam mulai 00.00 WIB = 12 kemunculan di jam genap WIB', (await slots()).length === 12 && (await slots()).every((x) => wib(x) % 2 === 0))
+await Rm(`select chat_manage_reminder_save('${rid}', 'Jangan lupa minum air', 3, 7, true)`)
+check('pengingat: tiap 3 jam mulai 07.00 WIB = jam 07,10,13,16,19,22,01,04 WIB (8 kali)', (await slots()).length === 8 && (await slots()).every((x) => [7, 10, 13, 16, 19, 22, 1, 4].includes(wib(x))))
+await Rm(`select chat_manage_reminder_save('${rid}', 'Cek harian', 24, 20, true)`)
+check('pengingat: sekali sehari pukul 20.00 WIB = tepat 1 kemunculan', (await slots()).length === 1 && wib((await slots())[0]) === 20)
+await Rm(`select chat_manage_reminder_save('${rid}', 'Cek harian', 1, 0, false)`)
+check('pengingat: dimatikan = tidak muncul', (await slots()).length === 0)
+await Rm(`select chat_manage_reminder_save('${rid}', 'Cek harian', 1, 0, true)`)
+await db.exec(`update public_chat_reminders set created_at = now()`)
+check('pengingat: baru dibuat tidak memunculkan 24 jam ke belakang (hanya jam ini)', (await slots()).length === 1)
+await db.exec(`update public_chat_reminders set created_at = now() - interval '30 hours'`)
+const inc = (await as('', `select public_chat_list(5) s`, 'anon')).rows[0].s
+check('pengingat: polling tambahan (p_after > 0) tidak membawa pengingat', inc.reminders === null)
+const two = (await Rm(`select chat_manage_reminder_save(null::uuid, 'Kedua', 12, 8, true) id`)).rows[0].id
+check('pengingat: pasangan (anggota lain) bisa mengubah dan menghapus', !(await Rm(`select chat_manage_reminder_save('${two}', 'Kedua diubah', 12, 8, true)`, B)).error && (await Rm(`select chat_manage_reminders() r`, B)).rows[0].r.some((r) => r.body === 'Kedua diubah') && !(await Rm(`select chat_manage_reminder_delete('${two}')`, B)).error)
+check('pengingat: mengubah id yang tak ada ditolak', !!(await Rm(`select chat_manage_reminder_save(gen_random_uuid(), 'x', 1, 0, true)`)).error)
+for (let i = 0; i < 9; i++) await Rm(`select chat_manage_reminder_save(null::uuid, 'p${i}', 1, 0, true)`)
+check('pengingat: maksimal 10', (await db.query('select count(*)::int n from public_chat_reminders')).rows[0].n === 10 && !!(await Rm(`select chat_manage_reminder_save(null::uuid, 'kesebelas', 1, 0, true)`)).error)
+check('pengingat: tabel tertutup untuk semua pemakai', !!(await as('', 'select * from public_chat_reminders', 'anon')).error && !!(await Rm('select * from public_chat_reminders')).error)
+await Rm(`select chat_manage_set_enabled(false)`)
+check('pengingat: obrolan dimatikan -> pengingat tidak ikut dikirim', (await as('', `select public_chat_list(0) s`, 'anon')).rows[0].s.reminders === null)
+await Rm(`select chat_manage_set_enabled(true)`)
+check('pengingat: anggota menghapus', !(await Rm(`select chat_manage_reminder_delete('${rid}')`)).error && !(await Rm(`select chat_manage_reminders() r`)).rows[0].r.some((r) => r.id === rid))
+check('pengingat: pengingat terhapus hilang dari daftar tamu', !(await slots()).some((x) => x.key.startsWith(rid)))
+await db.exec(`delete from public_chat_reminders where id is not null; delete from public_chat where id > 0`)
+}
+
 const unsafeDelete = readdirSync('supabase').filter((f) => f.endsWith('.sql') && !/cek_keamanan/.test(f)).flatMap((f) => (readFileSync(`supabase/${f}`, 'utf8').match(/^\s*delete from [\w.]+\s*;/gim) ?? []).map((m) => `${f}: ${m.trim()}`))
 check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase): ${unsafeDelete}`, unsafeDelete.length === 0)
 

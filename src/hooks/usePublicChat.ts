@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { fetchChat, type ChatMe, type ChatMessage } from '@/services/publicChatService'
+import { fetchChat, type ChatMe, type ChatMessage, type ChatReminder } from '@/services/publicChatService'
 
 const OPEN_MS = 5_000
 const CLOSED_MS = 30_000
@@ -49,6 +49,11 @@ export function usePublicChat(open: boolean) {
   const [unavailable, setUnavailable] = useState(false)
   const [unread, setUnread] = useState(0)
   const [me, setMe] = useState<ChatMe | null>(null)
+  const [reminders, setReminders] = useState<ChatReminder[]>([])
+  const [unreadRem, setUnreadRem] = useState(0)
+  const seenRem = useRef(0)
+  const latestRem = useRef(0)
+  const remBaseline = useRef(false)
   const [receivedAt, setReceivedAt] = useState(0)
   const lastId = useRef(0)
   const seenId = useRef(0)
@@ -60,6 +65,8 @@ export function usePublicChat(open: boolean) {
     if (open) {
       seenId.current = lastId.current
       setUnread(0)
+      seenRem.current = latestRem.current
+      setUnreadRem(0)
     }
   }, [open])
 
@@ -80,6 +87,18 @@ export function usePublicChat(open: boolean) {
       const known = new Set(prev.map((m) => m.id))
       return [...prev, ...snap.messages.filter((m) => !known.has(m.id))].slice(-100)
     })
+    // Pengingat hanya ikut pada muat penuh; muat tambahan tidak mengubahnya.
+    if (snap.reminders) {
+      setReminders(snap.reminders)
+      const newestRem = snap.reminders.reduce((a, r) => Math.max(a, Date.parse(r.at)), 0)
+      latestRem.current = newestRem
+      // Pengingat yang sudah ada saat halaman dibuka bukan "pesan baru".
+      if (openRef.current || !remBaseline.current) {
+        seenRem.current = newestRem
+        setUnreadRem(0)
+      } else setUnreadRem(snap.reminders.filter((r) => Date.parse(r.at) > seenRem.current).length)
+      remBaseline.current = true
+    }
     const newest = snap.messages.reduce((a, m) => Math.max(a, m.id), full ? 0 : lastId.current)
     lastId.current = Math.max(newest, full ? newest : lastId.current)
     // Pesan yang sudah ada saat halaman dibuka bukan "pesan baru".
@@ -121,5 +140,5 @@ export function usePublicChat(open: boolean) {
     if (open) void load(true)
   }, [open, load])
 
-  return { messages, enabled, unavailable, unread, me, receivedAt, refresh: (full = false) => load(full) }
+  return { messages, reminders, enabled, unavailable, unread: unread + unreadRem, me, receivedAt, refresh: (full = false) => load(full) }
 }

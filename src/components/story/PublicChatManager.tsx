@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Input } from '@/components/ui/Input'
+import { ReminderManager } from '@/components/story/ReminderManager'
 import { useToast } from '@/hooks/useToast'
 import { addBlockedWord, clearChat, getBlockedWords, getChatManage, removeBlockedWord, setChatEnabled, type ChatManage } from '@/services/publicChatService'
 import { authErrorMessage } from '@/utils/authErrors'
@@ -77,7 +78,7 @@ export function PublicChatManager() {
     <div className="mt-12 border-t border-line pt-8">
       <h2 className="text-2xl">Obrolan umum</h2>
       <p className="mt-1 text-ink-soft">
-        Widget obrolan kecil di kanan bawah halaman depan. Siapa pun bisa menulis tanpa akun, memakai nama samaran. Pesan hilang setelah 24 jam. Tautan ditolak, ada pembatas kecepatan, dan pesan yang dilaporkan tiga pengunjung otomatis disembunyikan. Hapus pesan lewat tombol Hapus di widget saat kamu melihat halaman depan. Kata terlarang diatur di bawah.
+        Widget obrolan kecil di kanan bawah halaman depan. Siapa pun bisa menulis tanpa akun, memakai nama samaran. Pesan hilang setelah 24 jam. Tautan ditolak, ada pembatas kecepatan, dan pesan yang dilaporkan tiga pengunjung otomatis disembunyikan. Hapus pesan lewat tombol Hapus di widget saat kamu melihat halaman depan. Kata terlarang dan pesan pengingat diatur di bawah.
       </p>
       <Card className="mt-6 space-y-5">
         {loadError ? (
@@ -139,6 +140,8 @@ export function PublicChatManager() {
                 </ul>
               )}
             </div>
+
+            <ReminderManager />
           </>
         )}
       </Card>
