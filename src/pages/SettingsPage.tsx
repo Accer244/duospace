@@ -6,6 +6,7 @@ import { PartnerCard } from '@/components/settings/PartnerCard'
 import { PushCard } from '@/components/settings/PushCard'
 import { ProfileCard } from '@/components/settings/ProfileCard'
 import { SettingsGroup, SettingsPanel } from '@/components/settings/SettingsLayout'
+import { LogoutButton } from '@/components/system/LogoutButton'
 import { SystemStatusCard } from '@/components/system/SystemStatusCard'
 import { PageHeader } from '@/components/ui/PageHeader'
 import type { ThemeMode } from '@/contexts/theme-context'
@@ -41,6 +42,7 @@ export function SettingsPage() {
               <div className="space-y-8">
                 <ProfileCard key={membership.me.id} profile={membership.me} />
                 <EmailCard />
+                <LogoutButton className="sm:max-w-xs" />
               </div>
             </SettingsGroup>
             <SettingsGroup id="ruang" title="Pasangan" description="Ruang yang kalian bagi berdua">

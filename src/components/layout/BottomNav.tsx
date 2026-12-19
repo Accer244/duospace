@@ -2,6 +2,7 @@ import { Ellipsis } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { Modal } from '@/components/ui/Modal'
+import { LogoutButton } from '@/components/system/LogoutButton'
 import { UnreadBadge } from '@/components/layout/UnreadBadge'
 import { MOBILE_PRIMARY, NAV_ITEMS, SETTINGS_ITEM } from '@/lib/navigation'
 import { cn } from '@/utils/cn'
@@ -73,6 +74,7 @@ export function BottomNav({ unread = 0 }: { unread?: number }) {
             </li>
           ))}
         </ul>
+        <LogoutButton className="mt-4" onDone={() => setOpen(false)} />
       </Modal>
     </>
   )
