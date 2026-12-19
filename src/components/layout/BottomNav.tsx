@@ -62,8 +62,8 @@ export function BottomNav({ unread = 0 }: { unread?: number }) {
                 onClick={() => setOpen(false)}
                 className={({ isActive }) =>
                   cn(
-                    'flex min-h-14 items-center gap-3 rounded-2xl border px-4 font-medium transition-colors active:scale-[0.98]',
-                    isActive ? 'border-sky/40 bg-sky/15 text-sky-deep' : 'border-line hover:bg-surface-2',
+                    'flex min-h-14 items-center gap-3 rounded-xl border px-4 font-medium transition-colors active:scale-[0.98]',
+                    isActive ? 'border-line bg-surface-2 text-ink' : 'border-line hover:bg-surface-2',
                   )
                 }
               >

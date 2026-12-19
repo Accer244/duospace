@@ -44,12 +44,12 @@ export function EmailCard() {
   return (
     <div className="space-y-3">
       <p className="text-sm text-ink-soft">
-        Email saat ini: <span className="font-semibold break-all text-ink">{user.email}</span>
+        Email saat ini: <span className="font-medium break-all text-ink">{user.email}</span>
       </p>
       {pending && (
         <div role="status" className="rounded-2xl bg-surface-2 p-4 text-sm">
           <p>
-            Menunggu konfirmasi untuk <span className="font-semibold break-all">{pending}</span>. Email lama tetap dipakai sampai dikonfirmasi.
+            Menunggu konfirmasi untuk <span className="font-medium break-all">{pending}</span>. Email lama tetap dipakai sampai dikonfirmasi.
           </p>
           <Button variant="secondary" className="mt-3" loading={busy} onClick={() => void run(() => resendEmailChange(pending), 'Tautan dikirim ulang')}>
             Kirim ulang tautan

@@ -130,7 +130,7 @@ export function BackupCard({ membership }: { membership: Membership }) {
 
       {result && !running && (
         <div role="status" className="rounded-2xl bg-sky/15 p-4 text-sm">
-          <p className="font-semibold break-all">{result.filename}</p>
+          <p className="font-medium break-all">{result.filename}</p>
           <p className="text-ink-soft">
             {formatBytes(result.bytes)}
             {summary && ` · ${summary}`}

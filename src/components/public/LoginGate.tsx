@@ -49,7 +49,7 @@ export function PinDialog({ open, onClose, onOk }: { open: boolean; onClose: () 
     setBusy(false)
   }
   return (
-    <Modal open={open} onClose={onClose} title="Masukkan PIN" description="Hanya untuk kami berdua.">
+    <Modal open={open} onClose={onClose} title="Masukkan PIN" description="Hanya untuk kami berdua">
       {open && (
         <form className="space-y-4" onSubmit={submit}>
           <Input

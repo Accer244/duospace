@@ -26,7 +26,7 @@ export function Button({ variant = 'primary', loading = false, sweep = false, di
       aria-busy={loading || undefined}
       className={cn(
         loading && sweep && 'relative overflow-hidden disabled:opacity-100',
-        'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors',
+        'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium transition-colors',
         'disabled:cursor-not-allowed disabled:opacity-50',
         variants[variant],
         className,

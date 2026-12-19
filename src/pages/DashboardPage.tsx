@@ -12,7 +12,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useDashboard } from '@/hooks/useDashboard'
 import { useNow } from '@/hooks/useNow'
 import type { Membership } from '@/types/auth'
-import { formatLongDate, formatRelative, formatTime, greetingFor } from '@/utils/datetime'
+import { formatLongDate, formatRelative, formatTime } from '@/utils/datetime'
 import { dateKey } from '@/utils/jakarta'
 
 const ACTIVITY_TEXT: Record<string, string> = {
@@ -36,7 +36,7 @@ const ACTIVITY_TEXT: Record<string, string> = {
 }
 
 const actionClass =
-  'flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-surface px-4 font-semibold transition-colors hover:bg-surface-2'
+  'flex min-h-12 items-center gap-3 rounded-xl border border-line bg-surface px-4 font-medium transition-colors hover:bg-surface-2'
 
 export function DashboardPage() {
   const { membership } = useAuth()
@@ -55,35 +55,33 @@ function Dashboard({ membership }: { membership: Membership }) {
           {formatLongDate(now)} <span aria-hidden="true">·</span>{' '}
           <time dateTime={now.toISOString()}>{formatTime(now)} WIB</time>
         </p>
-        <h1 className="mt-1 break-words">
-          {greetingFor(now)}, {me.display_name}.
-        </h1>
+        <h1 className="mt-1 break-words">Beranda</h1>
       </header>
 
       <div className="space-y-6">
         <ReminderBanner workspaceId={workspaceId} now={now} />
-        <nav aria-label="Aksi cepat" className="grid gap-3 sm:grid-cols-2">
+        <nav aria-label="Aksi cepat" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Link to="/tasks?new=1" className={actionClass}>
-            <ListPlus className="size-5 text-sky-deep" aria-hidden="true" />
+            <ListPlus className="size-5 text-ink-soft" aria-hidden="true" />
             Tambah tugas
           </Link>
           <Link to="/calendar?new=1" className={actionClass}>
-            <CalendarPlus className="size-5 text-sky-deep" aria-hidden="true" />
+            <CalendarPlus className="size-5 text-ink-soft" aria-hidden="true" />
             Tambah agenda
           </Link>
           <Link to="/money?new=1" className={actionClass}>
-            <Wallet className="size-5 text-sky-deep" aria-hidden="true" />
+            <Wallet className="size-5 text-ink-soft" aria-hidden="true" />
             Catat transaksi
           </Link>
           {!partner && (
             <Link to="/settings" className={actionClass}>
-              <UserPlus className="size-5 text-sky-deep" aria-hidden="true" />
+              <UserPlus className="size-5 text-ink-soft" aria-hidden="true" />
               Undang pasangan
             </Link>
           )}
           <Link to="/settings" className={actionClass}>
             {partner ? (
-              <Settings className="size-5 text-sky-deep" aria-hidden="true" />
+              <Settings className="size-5 text-ink-soft" aria-hidden="true" />
             ) : (
               <UserRound className="size-5 text-sky-deep" aria-hidden="true" />
             )}
@@ -111,7 +109,7 @@ function Dashboard({ membership }: { membership: Membership }) {
             <div className="mt-4 flex items-center gap-3">
               <Avatar name={partner.display_name} src={partner.avatar} className="size-12" />
               <div className="min-w-0">
-                <p className="truncate font-semibold">{partner.display_name}</p>
+                <p className="truncate font-medium">{partner.display_name}</p>
                 <p className="text-sm text-ink-soft">
                   {data?.partnerSeenAt ? `Terakhir aktif ${formatRelative(data.partnerSeenAt, now)}` : 'Belum ada catatan aktif'}
                 </p>
@@ -144,7 +142,7 @@ function Dashboard({ membership }: { membership: Membership }) {
                   <li key={a.id} className="flex items-center gap-3 py-3">
                     <Avatar name={actor?.display_name} src={actor?.avatar} />
                     <p className="min-w-0 break-words">
-                      <span className="font-semibold">{a.actor_id === me.id ? 'Kamu' : (partner?.display_name ?? 'Anggota')}</span>{' '}
+                      <span className="font-medium">{a.actor_id === me.id ? 'Kamu' : (partner?.display_name ?? 'Anggota')}</span>{' '}
                       {ACTIVITY_TEXT[a.kind] ?? 'melakukan perubahan'}
                       <time dateTime={a.created_at} className="block text-sm text-ink-soft">
                         {formatRelative(a.created_at, now)}

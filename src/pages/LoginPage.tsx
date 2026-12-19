@@ -55,7 +55,7 @@ export function LoginPage() {
         </Button>
       </form>
 
-      <Link to="/forgot-password" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-sky-deep hover:underline">
+      <Link to="/forgot-password" className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-sky-deep hover:underline">
         Lupa kata sandi?
       </Link>
     </Card>

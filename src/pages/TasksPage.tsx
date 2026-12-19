@@ -84,7 +84,7 @@ function Tasks({ membership }: { membership: Membership }) {
     <>
       <PageHeader
         title="Tugas"
-        description="Bagi pekerjaan, atur prioritas, dan pantau yang sudah selesai."
+        description="Bagi pekerjaan, atur prioritas, dan pantau yang sudah selesai"
         actions={
           <Button onClick={openNew}>
             <Plus className="size-4.5" aria-hidden="true" /> Tambah tugas
@@ -153,7 +153,7 @@ function Tasks({ membership }: { membership: Membership }) {
                   />
                 </label>
                 <div className="min-w-0 flex-1 py-2">
-                  <p className={cn('font-semibold break-words', done && 'text-ink-soft line-through')}>{t.title}</p>
+                  <p className={cn('font-medium break-words', done && 'text-ink-soft line-through')}>{t.title}</p>
                   <p className="mt-0.5 text-sm break-words text-ink-soft">
                     {[
                       STATUS_LABEL[t.status],
@@ -163,7 +163,7 @@ function Tasks({ membership }: { membership: Membership }) {
                     ].filter(Boolean).join(' · ')}
                   </p>
                   {t.due_date && (
-                    <p className={cn('text-sm', late ? 'font-semibold text-bad' : 'text-ink-soft')}>
+                    <p className={cn('text-sm', late ? 'font-medium text-bad' : 'text-ink-soft')}>
                       {late ? 'Terlambat: ' : 'Tenggat: '}
                       {formatDateKey(t.due_date, { day: 'numeric', month: 'short', year: 'numeric' })}
                     </p>

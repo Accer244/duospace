@@ -6,17 +6,17 @@ import { cn } from '@/utils/cn'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'flex min-h-11 items-center gap-3 rounded-2xl px-3.5 text-[15px] transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.98]',
-    isActive ? 'bg-sky/15 font-semibold text-sky-deep' : 'text-ink-soft hover:bg-surface-2 hover:text-ink',
+    'flex min-h-11 items-center gap-3 rounded-xl px-3.5 text-[15px] transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.98]',
+    isActive ? 'bg-surface-2 font-medium text-ink' : 'text-ink-soft hover:bg-surface-2 hover:text-ink',
   )
 
 export function Sidebar({ unread = 0 }: { unread?: number }) {
   const SettingsIcon = SETTINGS_ITEM.icon
   return (
     <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-surface px-4 py-6 lg:flex">
-      <NavLink to="/dashboard" className="mb-8 flex items-center gap-2.5 rounded-2xl px-2 font-bold tracking-tight">
+      <NavLink to="/dashboard" className="mb-8 flex items-center gap-2.5 rounded-xl px-2 font-medium">
         <BrandMark size={30} />
-        <span>DUOSPACE</span>
+        <span>Duospace</span>
       </NavLink>
       <nav aria-label="Navigasi utama" className="flex-1 overflow-y-auto">
         <ul className="space-y-1">

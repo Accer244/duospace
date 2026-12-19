@@ -59,7 +59,7 @@ export function PlannerSummary({ workspaceId, userId, now }: { workspaceId: stri
                 {stats.map(([label, value]) => (
                   <div key={label}>
                     <dt className="text-sm text-ink-soft">{label}</dt>
-                    <dd className="text-2xl font-bold">{value}</dd>
+                    <dd className="text-2xl font-medium">{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -87,7 +87,7 @@ export function PlannerSummary({ workspaceId, userId, now }: { workspaceId: stri
             <ul className="mt-3 space-y-3">
               {upcoming.slice(0, AGENDA_LIMIT).map(({ e, c }) => (
                 <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 break-words">
-                  <span className="min-w-0 font-semibold">{e.title}</span>
+                  <span className="min-w-0 font-medium">{e.title}</span>
                   <UrgencyBadge urgency={c.urgency}>{c.label}</UrgencyBadge>
                 </li>
               ))}
@@ -121,7 +121,7 @@ export function ReminderBanner({ workspaceId, now }: { workspaceId: string; now:
           const c = countdown(e.starts_at, e.ends_at, now)
           return (
             <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Link to="/calendar" className="font-semibold break-words hover:underline">{e.title}</Link>
+              <Link to="/calendar" className="font-medium break-words hover:underline">{e.title}</Link>
               {c && <UrgencyBadge urgency={c.urgency}>{c.label}</UrgencyBadge>}
             </li>
           )

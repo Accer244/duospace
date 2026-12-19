@@ -13,5 +13,5 @@ const TONE: Record<Urgency, string> = {
 
 /** Lencana kecil: seberapa dekat agenda atau tenggat. */
 export function UrgencyBadge({ urgency, children }: { urgency: Urgency; children: string }) {
-  return <span className={cn('inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap', TONE[urgency])}>{children}</span>
+  return <span className={cn('inline-block rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap', TONE[urgency])}>{children}</span>
 }

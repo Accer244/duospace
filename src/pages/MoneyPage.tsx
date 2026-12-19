@@ -216,7 +216,7 @@ function Money({ membership }: { membership: Membership }) {
     <>
       <PageHeader
         title="Keuangan"
-        description="Catat pemasukan dan pengeluaran bersama."
+        description="Catat pemasukan dan pengeluaran bersama"
         actions={
           <Button onClick={() => setParams({ new: '1' })}>
             <Plus className="size-4.5" aria-hidden="true" /> Catat transaksi
@@ -286,7 +286,7 @@ function Money({ membership }: { membership: Membership }) {
         <EmptyState
           icon={WalletIcon}
           title="Belum ada transaksi bulan ini"
-          description="Catat pemasukan atau pengeluaran pertama untuk melihat ringkasan, rekap masing-masing, dan grafik kategori."
+          description="Catat pemasukan atau pengeluaran pertama untuk melihat ringkasan, rekap masing-masing, dan grafik kategori"
         >
           <Button onClick={() => setParams({ new: '1' })}>
             <Plus className="size-4.5" aria-hidden="true" /> Catat transaksi
@@ -297,15 +297,15 @@ function Money({ membership }: { membership: Membership }) {
           <dl className="grid gap-3 sm:grid-cols-3">
             <Card className="p-5 sm:p-5">
               <dt className="text-sm text-ink-soft">Pemasukan</dt>
-              <dd className="mt-1 text-xl font-bold break-all text-ok">{formatRupiah(summary.income)}</dd>
+              <dd className="mt-1 text-xl font-medium break-all text-ok">{formatRupiah(summary.income)}</dd>
             </Card>
             <Card className="p-5 sm:p-5">
               <dt className="text-sm text-ink-soft">Pengeluaran</dt>
-              <dd className="mt-1 text-xl font-bold break-all text-bad">{formatRupiah(summary.expense)}</dd>
+              <dd className="mt-1 text-xl font-medium break-all text-bad">{formatRupiah(summary.expense)}</dd>
             </Card>
             <Card className="p-5 sm:p-5">
               <dt className="text-sm text-ink-soft">Selisih</dt>
-              <dd className="mt-1 text-xl font-bold break-all">{formatRupiah(summary.balance)}</dd>
+              <dd className="mt-1 text-xl font-medium break-all">{formatRupiah(summary.balance)}</dd>
             </Card>
           </dl>
 
@@ -315,7 +315,7 @@ function Money({ membership }: { membership: Membership }) {
               <ul className="mt-4 space-y-4">
                 {peopleRows.map((p) => (
                   <li key={p.id} className="space-y-1.5">
-                    <p className="font-semibold break-words">{p.name}</p>
+                    <p className="font-medium break-words">{p.name}</p>
                     <Bar percent={share(p.totals.expense, maxPerson)} tone="sky" />
                     <p className="flex flex-wrap justify-between gap-x-4 text-sm text-ink-soft">
                       <span>Keluar {formatRupiah(p.totals.expense)}</span>
@@ -335,7 +335,7 @@ function Money({ membership }: { membership: Membership }) {
                   {summary.categories.map((c) => (
                     <li key={c.name} className="space-y-1.5">
                       <p className="flex justify-between gap-3">
-                        <span className="min-w-0 font-semibold break-words">{c.name}</span>
+                        <span className="min-w-0 font-medium break-words">{c.name}</span>
                         <span className="shrink-0">
                           {formatRupiah(c.total)}{' '}
                           <span className="text-sm text-ink-soft">({Math.round((c.total / summary.expense) * 100)}%)</span>
@@ -364,7 +364,7 @@ function Money({ membership }: { membership: Membership }) {
                   <ul className="mt-4 space-y-4">
                     {rundown.methods.map((m) => (
                       <li key={m.name} className="space-y-1.5">
-                        <p className="font-semibold break-words">{m.name}</p>
+                        <p className="font-medium break-words">{m.name}</p>
                         <Bar
                           percent={share(
                             m.expense + m.income,
@@ -389,7 +389,7 @@ function Money({ membership }: { membership: Membership }) {
                       {rundown.sources.map((s) => (
                         <li key={s.name} className="space-y-1.5">
                           <p className="flex justify-between gap-3">
-                            <span className="min-w-0 font-semibold break-words">{s.name}</span>
+                            <span className="min-w-0 font-medium break-words">{s.name}</span>
                             <span className="shrink-0">
                               {formatRupiah(s.total)}{' '}
                               <span className="text-sm text-ink-soft">({Math.round((s.total / sourcesTotal) * 100)}%)</span>
@@ -421,7 +421,7 @@ function Money({ membership }: { membership: Membership }) {
               <div className="space-y-5">
                 {days.map(([day, rows]) => (
                   <div key={day}>
-                    <h3 className="mb-2 text-sm font-semibold text-ink-soft capitalize">
+                    <h3 className="mb-2 text-sm font-medium text-ink-soft capitalize">
                       {formatDateKey(day, { weekday: 'long', day: 'numeric', month: 'long' })}
                     </h3>
                     <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
@@ -433,14 +433,14 @@ function Money({ membership }: { membership: Membership }) {
                             <ArrowUpRight className="size-5 shrink-0 text-bad" aria-label="Pengeluaran" />
                           )}
                           <div className="min-w-0 flex-1">
-                            <p className="font-semibold break-words">
+                            <p className="font-medium break-words">
                               {t.category.trim() || (t.kind === 'income' ? 'Pemasukan' : 'Pengeluaran')}
                             </p>
                             <p className="text-sm break-words text-ink-soft">
                               {[t.note, walletName(t.wallet_id), t.method, nameOf(t.created_by)].filter(Boolean).join(' · ')}
                             </p>
                           </div>
-                          <p className={`shrink-0 font-bold ${t.kind === 'income' ? 'text-ok' : 'text-bad'}`}>
+                          <p className={`shrink-0 font-medium ${t.kind === 'income' ? 'text-ok' : 'text-bad'}`}>
                             {t.kind === 'income' ? '+' : '−'}
                             {formatRupiah(t.amount)}
                           </p>

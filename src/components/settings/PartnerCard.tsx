@@ -38,7 +38,7 @@ export function PartnerCard({ membership }: { membership: Membership }) {
         <div className="flex items-center gap-3">
           <Avatar name={partner.display_name} src={partner.avatar} className="size-11" />
           <p className="min-w-0 break-words">
-            <span className="font-semibold">{partner.display_name}</span> terhubung denganmu di {workspaceName}.
+            <span className="font-medium">{partner.display_name}</span> terhubung denganmu di {workspaceName}.
           </p>
         </div>
       ) : (
@@ -48,7 +48,7 @@ export function PartnerCard({ membership }: { membership: Membership }) {
           </p>
           {code && (
             <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface-2 p-4">
-              <code className="min-w-0 text-lg font-bold tracking-widest break-all select-all">{code}</code>
+              <code className="min-w-0 text-lg font-medium tracking-widest break-all select-all">{code}</code>
               <Button variant="secondary" onClick={() => void copy()}>
                 Salin
               </Button>

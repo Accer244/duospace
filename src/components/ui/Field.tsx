@@ -6,7 +6,7 @@ const control = 'min-h-11 w-full rounded-2xl border border-line bg-surface px-4 
 function Labeled({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
     <div className="min-w-0 space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-semibold">
+      <label htmlFor={id} className="block text-sm font-medium">
         {label}
       </label>
       {children}

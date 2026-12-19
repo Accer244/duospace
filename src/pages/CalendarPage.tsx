@@ -88,7 +88,7 @@ function Calendar({ membership }: { membership: Membership }) {
     return (
       <li key={e.id} className="flex items-start gap-2 rounded-2xl border border-line bg-surface p-4">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 font-semibold break-words">
+          <p className="flex items-center gap-1.5 font-medium break-words">
             {e.is_private && <Lock className="size-4 shrink-0" aria-label="Pribadi" />}
             {e.title}
           </p>
@@ -121,7 +121,7 @@ function Calendar({ membership }: { membership: Membership }) {
     <>
       <PageHeader
         title="Kalender"
-        description="Agenda bersama dan pribadi, waktu Asia/Jakarta."
+        description="Agenda bersama dan pribadi, waktu Asia/Jakarta"
         actions={
           <Button onClick={() => setParams({ new: '1' })}>
             <Plus className="size-4.5" aria-hidden="true" /> Tambah agenda
@@ -153,7 +153,7 @@ function Calendar({ membership }: { membership: Membership }) {
 
       <div className="grid grid-cols-7 gap-1">
         {days.slice(0, 7).map((d) => (
-          <p key={d} className="py-1 text-center text-xs font-semibold text-ink-soft">
+          <p key={d} className="py-1 text-center text-xs font-medium text-ink-soft">
             {formatDateKey(d, { weekday: 'short' })}
           </p>
         ))}
@@ -169,11 +169,11 @@ function Calendar({ membership }: { membership: Membership }) {
               aria-label={`${formatDateKey(d, { day: 'numeric', month: 'long' })}${d === today ? ' (hari ini)' : ''}, ${count} agenda`}
               className={cn(
                 'flex min-h-12 flex-col items-center justify-center rounded-xl border text-sm',
-                d === selected ? 'border-sky-deep bg-sky/15 font-semibold' : 'border-line bg-surface hover:bg-surface-2',
+                d === selected ? 'border-sky-deep bg-sky/15 font-medium' : 'border-line bg-surface hover:bg-surface-2',
                 outside && 'opacity-45',
               )}
             >
-              <span className={cn('grid size-7 place-items-center rounded-full', d === today && 'bg-sky-deep font-semibold text-on-accent')}>
+              <span className={cn('grid size-7 place-items-center rounded-full', d === today && 'bg-sky-deep font-medium text-on-accent')}>
                 {Number(d.slice(8))}
               </span>
               <span className="flex h-1.5 gap-0.5" aria-hidden="true">

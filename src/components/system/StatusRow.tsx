@@ -22,7 +22,7 @@ export function StatusRow({ tone, title, detail }: { tone: Tone; title: string; 
         <span className="sr-only">{words[tone]}: </span>
       </span>
       <div className="min-w-0">
-        <p className="font-semibold">{title}</p>
+        <p className="font-medium">{title}</p>
         <div className="mt-0.5 break-words text-sm text-ink-soft">{detail}</div>
       </div>
     </li>

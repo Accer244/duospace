@@ -330,7 +330,7 @@ function Gallery({ workspaceId }: { workspaceId: string }) {
         onDelete={setRemoving}
       />
 
-      <Modal open={adding} onClose={() => setAdding(false)} title="Tambah foto" description="Semua foto yang dipilih memakai tanggal dan keterangan yang sama; bisa diubah satu per satu nanti.">
+      <Modal open={adding} onClose={() => setAdding(false)} title="Tambah foto" description="Semua foto yang dipilih memakai tanggal dan keterangan yang sama; bisa diubah satu per satu nanti">
         {adding && <UploadForm today={today} remaining={remaining} onSubmit={upload} />}
       </Modal>
 
@@ -351,7 +351,7 @@ function Gallery({ workspaceId }: { workspaceId: string }) {
       <ConfirmDialog
         open={removingMany}
         title={`Hapus ${chosen.length} foto?`}
-        description="Foto dihapus dari galeri untuk kalian berdua dan tidak bisa dikembalikan."
+        description="Foto dihapus dari galeri untuk kalian berdua dan tidak bisa dikembalikan"
         confirmLabel="Hapus"
         tone="danger"
         loading={busy}
@@ -373,7 +373,7 @@ function Gallery({ workspaceId }: { workspaceId: string }) {
       <ConfirmDialog
         open={removing !== null}
         title="Hapus foto ini?"
-        description="Foto dihapus dari galeri untuk kalian berdua dan tidak bisa dikembalikan."
+        description="Foto dihapus dari galeri untuk kalian berdua dan tidak bisa dikembalikan"
         confirmLabel="Hapus"
         tone="danger"
         loading={busy}

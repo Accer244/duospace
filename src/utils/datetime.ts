@@ -14,17 +14,6 @@ export function formatTime(date: Date): string {
   return new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: TIMEZONE }).format(date)
 }
 
-/** Sapaan berdasarkan jam di Asia/Jakarta. */
-export function greetingFor(date: Date): string {
-  const hour = Number(
-    new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: TIMEZONE }).format(date),
-  )
-  if (hour < 11) return 'Selamat pagi'
-  if (hour < 15) return 'Selamat siang'
-  if (hour < 18) return 'Selamat sore'
-  return 'Selamat malam'
-}
-
 /** "baru saja", "5 menit yang lalu", "kemarin". */
 export function formatRelative(iso: string, now: Date): string {
   const seconds = Math.round((new Date(iso).getTime() - now.getTime()) / 1000)

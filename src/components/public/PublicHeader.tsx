@@ -30,22 +30,22 @@ export function PublicHeader({ member, backTo }: Props) {
   return (
     <header className="sticky top-0 z-30 border-b border-line/60 bg-mist/85 backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-        <span className="flex items-center gap-2.5 font-bold tracking-tight select-none" onClick={tap}>
+        <span className="flex items-center gap-2.5 font-medium select-none" onClick={tap}>
           <BrandMark size={28} />
-          DUOSPACE
+          Duospace
         </span>
         <div className="flex items-center gap-1">
           <ThemeToggle />
           {member ? (
             <Link
               to={backTo}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-sky-deep px-5 text-sm font-semibold text-on-accent transition-colors hover:bg-ink"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-sky-deep px-5 text-sm font-medium text-on-accent transition-colors hover:bg-ink"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
               Kembali
             </Link>
           ) : (
-            <LoginLink className="inline-flex min-h-11 items-center gap-2 rounded-full bg-sky-deep px-5 text-sm font-semibold text-on-accent transition-colors hover:bg-ink">
+            <LoginLink className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-sky-deep px-5 text-sm font-medium text-on-accent transition-colors hover:bg-ink">
               Masuk
             </LoginLink>
           )}
@@ -53,7 +53,7 @@ export function PublicHeader({ member, backTo }: Props) {
       </div>
       <PinDialog open={asking} onClose={() => setAsking(false)} onOk={() => navigate('/login')} />
       {member && (
-        <p className="bg-lilac/20 px-4 py-1.5 text-center text-sm text-lilac-deep">
+        <p className="bg-surface-2 px-4 py-1.5 text-center text-sm text-ink-soft">
           Pratinjau: beginilah tampilan halaman ini untuk tamu yang belum masuk.
         </p>
       )}

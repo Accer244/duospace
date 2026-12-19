@@ -81,7 +81,7 @@ export function ReminderManager() {
   return (
     <div className="border-t border-line pt-5">
       <h3 className="inline-flex items-center gap-2 text-lg">
-        <BellRing className="size-5 text-lilac-deep" aria-hidden="true" />
+        <BellRing className="size-5 text-ink-soft" aria-hidden="true" />
         Pesan pengingat
       </h3>
       <p className="mt-1 text-sm text-ink-soft">
@@ -103,7 +103,7 @@ export function ReminderManager() {
               {rows.map((r) => (
                 <li key={r.id} className={cn('flex items-start gap-3 rounded-2xl border border-line bg-surface-2 p-3', !r.enabled && 'opacity-70')}>
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold break-words">{r.body}</p>
+                    <p className="font-medium break-words">{r.body}</p>
                     <p className="mt-0.5 text-sm text-ink-soft">{scheduleText(r.every_hours, r.start_hour)}</p>
                   </div>
                   <button
@@ -138,7 +138,7 @@ export function ReminderManager() {
 
           {draft ? (
             <form className="mt-4 space-y-4 rounded-2xl border border-line p-4" onSubmit={submit}>
-              <h4 className="font-semibold">{draft.id ? 'Ubah pengingat' : 'Pengingat baru'}</h4>
+              <h4 className="font-medium">{draft.id ? 'Ubah pengingat' : 'Pengingat baru'}</h4>
               <div>
                 <Textarea
                   label="Isi pengingat"
@@ -167,7 +167,7 @@ export function ReminderManager() {
                 </Select>
               </div>
               <p className="text-sm text-ink-soft">Muncul: {scheduleText(draft.every_hours, draft.start_hour)}</p>
-              <label className="flex items-center gap-2 text-sm font-semibold">
+              <label className="flex items-center gap-2 text-sm font-medium">
                 <input type="checkbox" checked={draft.enabled} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} className="size-4 accent-sky-deep" />
                 Aktif
               </label>
@@ -206,7 +206,7 @@ export function ReminderManager() {
       <ConfirmDialog
         open={removing !== null}
         title="Hapus pengingat ini?"
-        description="Pengingat dan semua kemunculannya di obrolan umum hilang."
+        description="Pengingat dan semua kemunculannya di obrolan umum hilang"
         confirmLabel="Hapus"
         tone="danger"
         loading={busyId === 'del'}

@@ -62,7 +62,7 @@ export function WalletForm({ wallet, onSubmit, onArchive, onDelete }: Props) {
         <label className="flex items-start gap-3 text-sm">
           <input type="checkbox" className="mt-1 size-4" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
           <span>
-            <span className="font-semibold">Dompet pribadi</span>
+            <span className="font-medium">Dompet pribadi</span>
             <span className="block text-ink-soft">
               Hanya kamu yang melihat dompet ini dan transaksinya. Tidak bisa diubah setelah dibuat.
             </span>

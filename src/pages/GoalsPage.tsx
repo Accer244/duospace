@@ -90,7 +90,7 @@ function Goals({ membership }: { membership: Membership }) {
     <>
       <PageHeader
         title="Target"
-        description="Target dan kebiasaan harian, mingguan, bulanan."
+        description="Target dan kebiasaan harian, mingguan, bulanan"
         actions={
           <Button onClick={() => setParams({ new: '1' })}>
             <Plus className="size-4.5" aria-hidden="true" /> Tambah target
@@ -134,7 +134,7 @@ function Goals({ membership }: { membership: Membership }) {
             const overdue = !habit && !g.achieved_at && g.deadline !== null && g.deadline < today
             return (
               <li key={g.id} className="flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-4">
-                <p className="font-semibold break-words">{g.title}</p>
+                <p className="font-medium break-words">{g.title}</p>
                 <p className="text-sm break-words text-ink-soft">
                   {[CADENCE_LABEL[g.cadence], g.is_private ? 'Pribadi' : null].filter(Boolean).join(' · ')}
                 </p>
@@ -142,7 +142,7 @@ function Goals({ membership }: { membership: Membership }) {
 
                 {habit && (
                   <div className="mt-3 space-y-1">
-                    <p className="flex items-center gap-1.5 text-sm font-semibold">
+                    <p className="flex items-center gap-1.5 text-sm font-medium">
                       <Flame className="size-4 text-warn" aria-hidden="true" />
                       Beruntun {run_} {UNIT[g.cadence as 'daily']}
                     </p>
@@ -308,7 +308,7 @@ function Deposits({
           {logs.slice(0, 8).map((l) => (
             <li key={l.id} className="flex items-center gap-2 py-2">
               <p className="min-w-0 flex-1 text-sm">
-                <span className="font-semibold">{formatRupiah(l.amount ?? 0)}</span>
+                <span className="font-medium">{formatRupiah(l.amount ?? 0)}</span>
                 <span className="block text-ink-soft">{nameOf(l.created_by)} · {formatDateKey(l.logged_on, { day: 'numeric', month: 'short' })}</span>
               </p>
               {l.created_by === meId && (

@@ -203,7 +203,7 @@ export function FavoriteManager({ workspaceId }: { workspaceId: string }) {
       ) : (
         <div className="mt-6 space-y-6">
           <Card>
-            <h3 className="text-lg font-semibold">Judul bagian Favorit</h3>
+            <h3 className="text-lg font-medium">Judul bagian Favorit</h3>
             <SettingsForm
               key={settingsKey}
               initial={settings.data.s}
@@ -217,7 +217,7 @@ export function FavoriteManager({ workspaceId }: { workspaceId: string }) {
           </Card>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-lg font-semibold">Foto favorit ({list.length})</h3>
+            <h3 className="text-lg font-medium">Foto favorit ({list.length})</h3>
             <Button onClick={() => setAdding(true)} disabled={remaining === 0}>
               <Plus className="size-4.5" aria-hidden="true" /> Tambah foto
             </Button>
@@ -287,7 +287,7 @@ export function FavoriteManager({ workspaceId }: { workspaceId: string }) {
         </div>
       )}
 
-      <Modal open={adding} onClose={() => setAdding(false)} title="Tambah foto favorit" description="Foto ini akan tampil publik di halaman depan.">
+      <Modal open={adding} onClose={() => setAdding(false)} title="Tambah foto favorit" description="Foto ini akan tampil publik di halaman depan">
         {adding && <UploadForm remaining={remaining} onSubmit={upload} />}
       </Modal>
 

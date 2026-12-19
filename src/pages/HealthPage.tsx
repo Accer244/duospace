@@ -74,7 +74,7 @@ export function HealthPage() {
           <Skeleton className="h-6 w-64" />
         ) : (
           <>
-            <p className="text-lg font-semibold">
+            <p className="text-lg font-medium">
               {s.bad > 0 ? `${s.bad} masalah perlu diperbaiki` : s.warn > 0 ? `${s.warn} peringatan` : 'Semua baik'}
             </p>
             <p className="mt-1 text-sm text-ink-soft">

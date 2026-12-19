@@ -50,7 +50,7 @@ export function ResetPasswordPage() {
           <p role="alert" className="mt-4">
             Tautan tidak berlaku atau sudah kedaluwarsa. Minta tautan baru.{linkError && ` (${linkError})`}
           </p>
-          <Link to="/forgot-password" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-sky-deep hover:underline">
+          <Link to="/forgot-password" className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-sky-deep hover:underline">
             Minta tautan baru
           </Link>
         </>
@@ -62,7 +62,7 @@ export function ResetPasswordPage() {
             autoComplete="new-password"
             minLength={8}
             required
-            hint="Minimal 8 karakter."
+            hint="Minimal 8 karakter"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />

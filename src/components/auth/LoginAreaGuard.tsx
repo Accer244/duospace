@@ -35,7 +35,7 @@ export function LoginAreaGuard() {
     <>
       <Card>
         <div className="flex items-center gap-3">
-          <span className="grid size-11 place-items-center rounded-full bg-lilac/20 text-lilac-deep">
+          <span className="grid size-11 place-items-center rounded-xl bg-surface-2 text-ink-soft">
             <Lock className="size-5" aria-hidden="true" />
           </span>
           <div>

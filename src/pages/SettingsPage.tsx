@@ -33,38 +33,38 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Pengaturan" description="Kelola akun, tampilan, cadangan data, dan status sistem." />
+      <PageHeader title="Pengaturan" description="Kelola akun, tampilan, cadangan data, dan status sistem" />
       <SettingsPanel>
         {membership && (
           <>
-            <SettingsGroup id="akun" title="Akun" description="Foto, nama, dan email untuk masuk.">
+            <SettingsGroup id="akun" title="Akun" description="Foto, nama, dan email untuk masuk">
               <div className="space-y-8">
                 <ProfileCard key={membership.me.id} profile={membership.me} />
                 <EmailCard />
               </div>
             </SettingsGroup>
-            <SettingsGroup id="ruang" title="Pasangan" description="Ruang yang kalian bagi berdua.">
+            <SettingsGroup id="ruang" title="Pasangan" description="Ruang yang kalian bagi berdua">
               <PartnerCard membership={membership} />
             </SettingsGroup>
           </>
         )}
 
         {membership && (
-          <SettingsGroup id="notifikasi" title="Notifikasi" description="Pengingat di HP atau komputer ini.">
+          <SettingsGroup id="notifikasi" title="Notifikasi" description="Pengingat di HP atau komputer ini">
             <PushCard workspaceId={membership.workspaceId} />
           </SettingsGroup>
         )}
 
-        <SettingsGroup id="tampilan" title="Tampilan" description="Disimpan di perangkat ini saja.">
+        <SettingsGroup id="tampilan" title="Tampilan" description="Disimpan di perangkat ini saja">
           <fieldset>
             <legend className="sr-only">Tema</legend>
-            <div className="grid grid-cols-3 gap-1 rounded-full bg-surface-2 p-1 sm:max-w-md">
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1 sm:max-w-md">
               {options.map(({ value, label, icon: Icon }) => (
                 <label
                   key={value}
                   className={cn(
-                    'flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1.5 text-center text-sm leading-tight transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-sky-deep sm:flex-row sm:gap-2',
-                    mode === value ? 'bg-sky-deep font-semibold text-on-accent' : 'font-medium text-ink-soft hover:text-ink',
+                    'flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1.5 text-center text-sm leading-tight transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-sky-deep sm:flex-row sm:gap-2',
+                    mode === value ? 'bg-sky-deep font-medium text-on-accent' : 'font-medium text-ink-soft hover:text-ink',
                   )}
                 >
                   <input type="radio" name="theme" value={value} checked={mode === value} onChange={() => choose(value)} className="sr-only" />
@@ -77,17 +77,17 @@ export function SettingsPage() {
         </SettingsGroup>
 
         {membership && (
-          <SettingsGroup id="data" title="Cadangan" description="Simpan salinan data kalian sendiri.">
+          <SettingsGroup id="data" title="Cadangan" description="Simpan salinan data kalian sendiri">
             <BackupCard membership={membership} />
           </SettingsGroup>
         )}
 
-        <SettingsGroup id="sistem" title="Status sistem" description="Pastikan aplikasi terhubung dengan benar.">
+        <SettingsGroup id="sistem" title="Status sistem" description="Pastikan aplikasi terhubung dengan benar">
           <SystemStatusCard />
           {membership && (
             <Link
               to="/kesehatan"
-              className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-surface px-5 text-sm font-semibold text-ink transition-colors hover:bg-surface-2"
+              className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-2"
             >
               <HeartPulse className="size-4" aria-hidden="true" />
               Cek kesehatan lengkap

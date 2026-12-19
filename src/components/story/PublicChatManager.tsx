@@ -91,7 +91,7 @@ export function PublicChatManager() {
           <>
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="font-semibold">{state.enabled ? 'Menyala' : 'Mati'}</p>
+                <p className="font-medium">{state.enabled ? 'Menyala' : 'Mati'}</p>
                 <p className="text-sm text-ink-soft">
                   {state.count} pesan dalam 24 jam terakhir{state.reported > 0 ? `, ${state.reported} pernah dilaporkan` : ''}.
                 </p>
@@ -148,7 +148,7 @@ export function PublicChatManager() {
       <ConfirmDialog
         open={confirm}
         title="Hapus semua pesan obrolan?"
-        description="Semua pesan obrolan umum dihapus dan tidak bisa dikembalikan."
+        description="Semua pesan obrolan umum dihapus dan tidak bisa dikembalikan"
         confirmLabel="Hapus semua"
         tone="danger"
         loading={busy}

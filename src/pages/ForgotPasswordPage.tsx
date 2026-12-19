@@ -56,7 +56,7 @@ export function ForgotPasswordPage() {
           </Button>
         </form>
       )}
-      <Link to="/login" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-sky-deep hover:underline">
+      <Link to="/login" className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-sky-deep hover:underline">
         Kembali ke halaman masuk
       </Link>
     </Card>

@@ -68,7 +68,7 @@ export function PushCard({ workspaceId }: { workspaceId: string }) {
       )}
       {state === 'on' && (
         <div className="space-y-3">
-          <p className="flex items-center gap-2 text-sm font-semibold text-ok">
+          <p className="flex items-center gap-2 text-sm font-medium text-ok">
             <Bell className="size-4.5" aria-hidden="true" /> Aktif di perangkat ini
           </p>
           <div className="flex flex-wrap gap-2">

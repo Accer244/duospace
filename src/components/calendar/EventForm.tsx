@@ -66,7 +66,7 @@ export function EventForm({ event, defaultDate, canBePrivate, onSubmit }: EventF
         <option value="60">1 jam sebelum</option>
         <option value="1440">1 hari sebelum</option>
       </Select>
-      {reminder !== '' && <p className="text-sm text-ink-soft">Pengingat hanya muncul selama DUOSPACE sedang terbuka.</p>}
+      {reminder !== '' && <p className="text-sm text-ink-soft">Pengingat hanya muncul selama Duospace sedang terbuka.</p>}
       <Input label="Kategori" maxLength={40} value={category} onChange={(e) => setCategory(e.target.value)} />
       <Textarea label="Deskripsi" maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
       {canBePrivate && (

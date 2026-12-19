@@ -16,7 +16,7 @@ export function Input({ label, hint, error, className, id, type, ...rest }: Inpu
   const isPassword = type === 'password'
   return (
     <div className="space-y-1.5">
-      <label htmlFor={inputId} className="block text-sm font-semibold">
+      <label htmlFor={inputId} className="block text-sm font-medium">
         {label}
       </label>
       <div className="relative">

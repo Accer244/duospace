@@ -55,7 +55,7 @@ export function ProfileMenu() {
           <div className="flex items-center gap-3 px-3 py-3">
             <Avatar name={me?.display_name} src={me?.avatar} />
             <div className="min-w-0">
-              <p className="truncate font-semibold">{me?.display_name}</p>
+              <p className="truncate font-medium">{me?.display_name}</p>
               <p className="truncate text-sm text-ink-soft">{session?.user.email}</p>
             </div>
           </div>

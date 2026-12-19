@@ -124,11 +124,11 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
         <section
           role="dialog"
           aria-label="Obrolan umum"
-          className="chat-pop pointer-events-auto flex h-[min(27rem,70dvh)] w-[min(20.5rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[1.4rem] border border-line bg-surface shadow-2xl"
+          className="chat-pop pointer-events-auto flex h-[min(27rem,70dvh)] w-[min(20.5rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-xl"
         >
-          <header className="flex items-center justify-between bg-linear-to-r from-sky/25 to-lilac/25 px-4 py-3">
+          <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-3">
             <div>
-              <h2 className="text-sm font-bold">Obrolan umum</h2>
+              <h2 className="text-sm font-medium">Obrolan umum</h2>
               <p className="flex items-center gap-1.5 text-xs text-ink-soft">
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-ok" />
                 Langsung · tanpa akun
@@ -138,7 +138,7 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Tutup obrolan"
-              className="grid size-9 place-items-center rounded-full bg-surface/70 text-ink-soft transition-colors hover:bg-surface"
+              className="grid size-9 place-items-center rounded-lg text-ink-soft transition-colors hover:bg-surface-2"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -155,7 +155,7 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
             }}
             className="flex flex-1 flex-col gap-2.5 overflow-y-auto bg-surface-2 px-3 py-3"
           >
-            <p className="self-center rounded-full border border-line bg-surface px-3 py-1 text-[0.7rem] text-ink-soft">Pesan hilang setelah 24 jam</p>
+            <p className="self-center rounded-md border border-line bg-surface px-3 py-1 text-[11px] text-ink-soft">Pesan hilang setelah 24 jam</p>
             {items.length === 0 && <p className="my-auto text-center text-sm text-ink-soft">Belum ada pesan. Sapa duluan.</p>}
             {items.map((it) =>
               it.kind === 'rem' ? (
@@ -163,41 +163,41 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
                   key={it.r.key}
                   role="note"
                   aria-label="Pesan pengingat"
-                  className="chat-remind w-[92%] max-w-[17.5rem] self-center rounded-2xl border border-dashed border-lilac-deep/50 bg-lilac/15 px-3.5 py-2 text-center"
+                  className="chat-remind w-[92%] max-w-[17.5rem] self-center rounded-2xl border border-dashed border-line bg-surface px-3.5 py-2 text-center"
                 >
-                  <p className="inline-flex items-center justify-center gap-1 text-[0.65rem] font-bold tracking-wider text-lilac-deep uppercase">
+                  <p className="inline-flex items-center justify-center gap-1 text-[11px] font-medium text-ink-soft">
                     <BellRing className="size-3" aria-hidden="true" />
                     Pengingat · <time dateTime={it.r.at}>{formatTime(new Date(it.r.at))}</time>
                   </p>
-                  <p className="mt-0.5 text-[0.82rem] leading-snug break-words whitespace-pre-wrap">{it.r.text}</p>
+                  <p className="mt-0.5 text-[13px] leading-snug break-words whitespace-pre-wrap">{it.r.text}</p>
                 </div>
               ) : (
                 (() => {
                   const m = it.m
                   return (
                     <div id={`chat-msg-${m.id}`} key={m.id} className={cn('group flex max-w-[92%] gap-2', m.mine && 'flex-row-reverse self-end')}>
-                      <span aria-hidden="true" className={cn('grid size-6 flex-none place-items-center rounded-full text-[0.65rem] font-bold text-on-accent', tintFor(m.name))}>
+                      <span aria-hidden="true" className={cn('grid size-6 flex-none place-items-center rounded-full text-[11px] font-medium text-on-accent', tintFor(m.name))}>
                         {[...m.name][0]?.toUpperCase()}
                       </span>
                       <div
                         className={cn(
-                          'min-w-0 rounded-2xl border px-3 py-1.5 text-[0.82rem] leading-snug transition-shadow',
+                          'min-w-0 rounded-2xl border px-3 py-1.5 text-[13px] leading-snug transition-shadow',
                           m.mine ? 'rounded-tr-sm border-transparent bg-sky/25' : 'rounded-tl-sm border-line bg-surface',
                           flash === m.id && 'ring-2 ring-sky-deep',
                         )}
                       >
-                        <p className="text-[0.68rem] font-bold text-ink-soft">{m.mine ? `${m.name} (kamu)` : m.name}</p>
+                        <p className="text-[11px] font-medium text-ink-soft">{m.mine ? `${m.name} (kamu)` : m.name}</p>
                         {m.reply && (
                           <button
                             type="button"
                             onClick={() => jump(m.reply!.id)}
                             disabled={!m.reply.name}
                             aria-label={m.reply.name ? `Balasan untuk ${m.reply.name}: ${m.reply.body ?? ''}. Buka pesan asli` : 'Balasan untuk pesan yang sudah hilang'}
-                            className="my-1 block w-full rounded-lg border-l-2 border-sky-deep/70 bg-surface/60 px-2 py-1 text-left text-[0.7rem] leading-snug text-ink-soft enabled:hover:bg-surface"
+                            className="my-1 block w-full rounded-lg border-l-2 border-sky-deep/70 bg-surface/60 px-2 py-1 text-left text-[11px] leading-snug text-ink-soft enabled:hover:bg-surface"
                           >
                             {m.reply.name ? (
                               <>
-                                <span className="block font-bold">{m.reply.name}</span>
+                                <span className="block font-medium">{m.reply.name}</span>
                                 <span className="line-clamp-2 break-words">{m.reply.body}</span>
                               </>
                             ) : (
@@ -206,14 +206,14 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
                           </button>
                         )}
                         <p className="break-words whitespace-pre-wrap">{m.body}</p>
-                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[0.65rem] text-ink-soft/80">
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-ink-soft/80">
                           <time dateTime={m.at}>{formatTime(new Date(m.at))}</time>
                           {!m.mine && (
                             <button
                               type="button"
                               onClick={() => startReply(m)}
                               aria-label={`Balas pesan dari ${m.name}`}
-                              className="inline-flex items-center gap-0.5 rounded p-0.5 font-semibold text-sky-deep hover:underline"
+                              className="inline-flex items-center gap-0.5 rounded p-0.5 font-medium text-sky-deep hover:underline"
                             >
                               <Reply className="size-3" aria-hidden="true" />
                               Balas
@@ -252,18 +252,18 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
                 <span>Nama samaran:</span>
                 {nm.locked ? (
                   <p className="min-w-0 flex-1 leading-tight">
-                    <span className="font-bold text-ink">{nm.name}</span>
-                    <span className="block text-[0.65rem]">Terkunci, sisa {lockText(Math.max(1, Math.round((nm.lockedUntil - Date.now()) / 1000)))}</span>
+                    <span className="font-medium text-ink">{nm.name}</span>
+                    <span className="block text-[11px]">Terkunci, sisa {lockText(Math.max(1, Math.round((nm.lockedUntil - Date.now()) / 1000)))}</span>
                   </p>
                 ) : (
                   <>
-                    <span className="max-w-[9rem] min-w-0 truncate font-bold text-ink">{nm.name ?? '…'}</span>
+                    <span className="max-w-[9rem] min-w-0 truncate font-medium text-ink">{nm.name ?? '…'}</span>
                     <button
                       type="button"
                       onClick={() => void nm.roll()}
                       disabled={nm.busy}
                       aria-label="Acak nama samaran"
-                      className="inline-flex items-center gap-1 font-semibold text-sky-deep hover:underline disabled:opacity-60"
+                      className="inline-flex items-center gap-1 font-medium text-sky-deep hover:underline disabled:opacity-60"
                     >
                       <Shuffle className="size-3" aria-hidden="true" />
                       {nm.options.length > 0 ? 'Acak lagi' : 'Acak'}
@@ -281,7 +281,7 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
                       disabled={nm.busy}
                       aria-pressed={o === nm.name}
                       className={cn(
-                        'rounded-full border px-2.5 py-1 font-semibold transition-colors disabled:opacity-60',
+                        'rounded-full border px-2.5 py-1 font-medium transition-colors disabled:opacity-60',
                         o === nm.name ? 'border-sky-deep bg-sky/15 text-sky-deep' : 'border-line text-ink hover:bg-surface-2',
                       )}
                     >
@@ -290,7 +290,7 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
                   ))}
                 </div>
               )}
-              {!nm.locked && nm.options.length === 0 && <p className="mt-0.5 text-[0.65rem]">Dibuat otomatis. Terkunci 24 jam setelah pesan pertama.</p>}
+              {!nm.locked && nm.options.length === 0 && <p className="mt-0.5 text-[11px]">Dibuat otomatis. Terkunci 24 jam setelah pesan pertama.</p>}
               {nm.error && (
                 <p role="alert" className="mt-1 text-bad">
                   {nm.error}
@@ -305,7 +305,7 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
             {replyTo && (
               <div className="mb-2 flex items-start gap-2 rounded-xl border-l-2 border-sky-deep bg-surface-2 py-1.5 pr-1.5 pl-2.5 text-xs">
                 <p className="min-w-0 flex-1 leading-snug">
-                  <span className="block font-bold text-sky-deep">Membalas {replyTo.name}</span>
+                  <span className="block font-medium text-sky-deep">Membalas {replyTo.name}</span>
                   <span className="line-clamp-1 break-words text-ink-soft">{replyTo.body}</span>
                 </p>
                 <button
@@ -346,7 +346,7 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
                 <Send className="size-4" aria-hidden="true" />
               </button>
             </div>
-            <p className="mt-1.5 text-[0.65rem] leading-tight text-ink-soft/80">Jangan bagikan data pribadi. Tautan tidak diizinkan.</p>
+            <p className="mt-1.5 text-[11px] leading-tight text-ink-soft/80">Jangan bagikan data pribadi. Tautan tidak diizinkan.</p>
           </form>
         </section>
       ) : (
@@ -354,11 +354,11 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
           type="button"
           onClick={() => setOpen(true)}
           aria-label={unread > 0 ? `Buka obrolan umum, ${unread} pesan baru` : 'Buka obrolan umum'}
-          className="pointer-events-auto relative grid size-13 place-items-center rounded-full bg-linear-to-br from-sky to-lilac text-on-accent shadow-lg transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-deep"
+          className="pointer-events-auto relative grid size-13 place-items-center rounded-full bg-sky-deep text-on-accent shadow-lg transition-colors hover:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-deep"
         >
           <MessageCircle className="size-6" aria-hidden="true" />
           {unread > 0 && (
-            <span className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full border-2 border-mist bg-bad px-1 text-[0.65rem] leading-4 font-bold text-white">
+            <span className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full border-2 border-mist bg-bad px-1 text-[11px] leading-4 font-medium text-white">
               {unread > 99 ? '99+' : unread}
             </span>
           )}

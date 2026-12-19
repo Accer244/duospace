@@ -10,7 +10,7 @@ import { cn } from '@/utils/cn'
 const OPTIONS: { value: AccessMode; title: string; text: string }[] = [
   { value: 'open', title: 'Tampil biasa', text: 'Tombol Masuk terlihat dan langsung ke halaman masuk.' },
   { value: 'pin', title: 'Minta PIN', text: 'Tombol Masuk terlihat, tapi harus mengisi PIN dulu.' },
-  { value: 'hidden', title: 'Disembunyikan', text: 'Tidak ada tombol Masuk. Ketuk logo DUOSPACE 5 kali untuk membukanya (minta PIN bila kamu membuatnya).' },
+  { value: 'hidden', title: 'Disembunyikan', text: 'Tidak ada tombol Masuk. Ketuk logo Duospace 5 kali untuk membukanya (minta PIN bila kamu membuatnya).' },
 ]
 
 /** Pengaturan tombol Masuk di halaman depan. */
@@ -68,7 +68,7 @@ export function AccessManager() {
         ) : (
           <form className="space-y-5" onSubmit={submit}>
             <fieldset className="space-y-2">
-              <legend className="mb-2 text-sm font-semibold">Tombol Masuk</legend>
+              <legend className="mb-2 text-sm font-medium">Tombol Masuk</legend>
               {OPTIONS.map((o) => (
                 <label
                   key={o.value}
@@ -76,7 +76,7 @@ export function AccessManager() {
                 >
                   <input type="radio" name="akses" value={o.value} checked={mode === o.value} onChange={() => setMode(o.value)} className="mt-1 accent-sky-deep" />
                   <span>
-                    <span className="block font-semibold">{o.title}</span>
+                    <span className="block font-medium">{o.title}</span>
                     <span className="block text-sm text-ink-soft">{o.text}</span>
                   </span>
                 </label>

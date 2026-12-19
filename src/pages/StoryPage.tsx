@@ -123,12 +123,12 @@ function Together({ since, className }: { since: string; className?: string }) {
     { n: s.days, label: 'hari' },
   ].filter(Boolean) as { n: number; label: string }[]
   return (
-    <div className={cn('inline-flex flex-col rounded-3xl border border-line bg-surface/80 px-6 py-4 backdrop-blur', className)}>
+    <div className={cn('inline-flex flex-col rounded-2xl bg-surface-2 px-6 py-4', className)}>
       <p className="text-sm text-ink-soft">Sudah bersama selama</p>
       <p className="mt-1 flex items-baseline gap-3">
         {parts.map((p) => (
           <span key={p.label} className="flex items-baseline gap-1">
-            <span className="text-3xl font-bold tabular-nums text-sky-deep">{p.n}</span>
+            <span className="text-3xl font-medium tabular-nums text-sky-deep">{p.n}</span>
             <span className="text-sm text-ink-soft">{p.label}</span>
           </span>
         ))}
@@ -151,7 +151,7 @@ function Chapter({ item, index }: { item: View['chapters'][number]; index: numbe
           {item.src && <img src={item.src} alt="" loading="lazy" className="aspect-3/2 w-full object-cover" />}
           <div className="p-5 sm:p-6">
             {validKey(item.date) && (
-              <time dateTime={item.date} className="text-sm font-semibold text-lilac-deep">
+              <time dateTime={item.date} className="text-sm text-ink-soft">
                 {formatDateKey(item.date, { day: 'numeric', month: 'long', year: 'numeric' })}
               </time>
             )}
@@ -188,20 +188,16 @@ export function StoryPage() {
 
       <main>
         <section aria-label="Ringkasan" className="mx-auto grid max-w-5xl gap-4 px-4 pt-8 pb-12 sm:px-6 sm:pt-12 lg:grid-cols-3">
-          <div className="relative overflow-hidden rounded-[2rem] bg-linear-to-br from-sky/25 to-lilac/25 p-6 sm:p-10 lg:col-span-2 lg:row-span-2">
-            <div aria-hidden="true" className="story-merge relative -ml-5 h-20 w-36">
-              <span className="story-merge-a absolute top-1/2 left-1/2 size-16 -translate-y-1/2 rounded-full bg-sky" />
-              <span className="story-merge-b absolute top-1/2 left-1/2 size-16 -translate-y-1/2 rounded-full bg-lilac/85" />
-            </div>
-            <h1 className="story-rise relative mt-6 text-[2.2rem] sm:text-5xl" style={{ animationDelay: '300ms' }}>
+          <div className={cn('rounded-3xl border border-line bg-surface p-6 sm:p-10 lg:col-span-2', photos.length > 0 && 'lg:row-span-2')}>
+            <h1 className="story-rise text-[2.25rem] sm:text-5xl" style={{ animationDelay: '300ms' }}>
               {title}
             </h1>
             {intro && (
-              <p className="story-rise relative mt-4 max-w-xl whitespace-pre-line text-lg text-ink-soft" style={{ animationDelay: '450ms' }}>
+              <p className="story-rise mt-4 max-w-xl whitespace-pre-line text-lg text-ink-soft" style={{ animationDelay: '450ms' }}>
                 {intro}
               </p>
             )}
-            <div className="story-rise relative" style={{ animationDelay: '600ms' }}>
+            <div className="story-rise" style={{ animationDelay: '600ms' }}>
               <Together since={since} className="mt-8" />
             </div>
           </div>
@@ -209,11 +205,11 @@ export function StoryPage() {
           {latest && (
             <a
               href="#perjalanan"
-              className="group overflow-hidden rounded-[2rem] border border-line bg-surface transition-colors hover:bg-surface-2"
+              className="group overflow-hidden rounded-3xl border border-line bg-surface transition-colors hover:bg-surface-2"
             >
               {latest.src && <img src={latest.src} alt="" loading="lazy" className="aspect-3/2 w-full object-cover" />}
               <div className="p-5">
-                <p className="text-xs font-bold tracking-wider text-lilac-deep uppercase">Bab terbaru</p>
+                <p className="text-sm text-ink-soft">Bab terbaru</p>
                 <h2 className="mt-1 text-lg">{latest.title}</h2>
                 {validKey(latest.date) && (
                   <time dateTime={latest.date} className="mt-1 block text-sm text-ink-soft">
@@ -227,10 +223,10 @@ export function StoryPage() {
           {photos.length > 0 && (
             <a
               href="#favorit-judul"
-              className="group relative min-h-48 overflow-hidden rounded-[2rem] border border-line bg-surface-2"
+              className="group relative min-h-48 overflow-hidden rounded-3xl border border-line bg-surface-2"
             >
               <img src={photos[0].thumb} alt="" className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105" />
-              <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/65 to-transparent p-5 pt-12 font-bold text-white">
+              <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/65 to-transparent p-5 pt-12 font-medium text-white">
                 {favorites?.settings?.title ?? DEFAULT_FAVORITE_TITLE}
                 <span className="block text-sm font-medium opacity-90">{photos.length} foto</span>
               </span>
@@ -256,9 +252,7 @@ export function StoryPage() {
           <section aria-labelledby="favorit-judul" className="border-t border-line/60 bg-surface-2/40 px-4 py-16 sm:px-6">
             <div className="mx-auto max-w-5xl">
               <Reveal className="mx-auto mb-10 flex max-w-2xl flex-col items-center text-center">
-                <span aria-hidden="true" className="fav-beat grid size-16 place-items-center rounded-full bg-lilac/25 text-lilac-deep">
-                  <Heart className="size-7 fill-current" />
-                </span>
+                <Heart className="size-6 text-sky-deep" aria-hidden="true" />
                 <h2 id="favorit-judul" className="mt-5 scroll-mt-24 text-3xl sm:text-4xl">
                   {favorites?.settings?.title ?? DEFAULT_FAVORITE_TITLE}
                 </h2>
@@ -291,11 +285,11 @@ export function StoryPage() {
 
         <section className="mx-auto max-w-2xl px-4 pt-16 pb-24 text-center sm:px-6">
           <Reveal>
-            <Heart className="mx-auto size-7 text-lilac-deep" aria-hidden="true" />
+            <Heart className="mx-auto size-6 text-sky-deep" aria-hidden="true" />
             {closing && <p className="mt-4 whitespace-pre-line text-lg">{closing}</p>}
             {!session && (
               <div className="mt-6">
-                <LoginLink className="inline-flex min-h-12 items-center gap-2 rounded-full bg-sky-deep px-7 font-semibold text-on-accent transition-colors hover:bg-ink">
+                <LoginLink className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-sky-deep px-7 font-medium text-on-accent transition-colors hover:bg-ink">
                   Masuk ke ruang kami
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </LoginLink>

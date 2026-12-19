@@ -33,7 +33,7 @@ export function WishlistSummary({ workspaceId }: { workspaceId: string }) {
             {open.slice(0, 3).map((w) => (
               <li key={w.id} className="flex justify-between gap-3">
                 <span className="min-w-0 truncate">{w.name}</span>
-                {w.target_price !== null && <span className="shrink-0 font-semibold">{formatRupiah(w.target_price)}</span>}
+                {w.target_price !== null && <span className="shrink-0 font-medium">{formatRupiah(w.target_price)}</span>}
               </li>
             ))}
           </ul>

@@ -173,10 +173,10 @@ function Chat({ membership }: { membership: Membership }) {
       <div className="flex items-center gap-3 border-b border-line px-4 py-3 sm:px-6">
         <Avatar name={partner?.display_name} src={partner?.avatar} className="size-10" />
         <div className="min-w-0">
-          <h1 className="truncate text-base leading-tight font-bold">Obrolan</h1>
+          <h1 className="truncate text-base leading-tight font-medium">Obrolan</h1>
           <p className="truncate text-sm text-ink-soft">
             {partner ? `Kamu dan ${partner.display_name}` : 'Pasangan belum bergabung'}
-            <span className="hidden sm:inline"> · ketik <strong className="font-semibold">@bot</strong> untuk bertanya ke bot</span>
+            <span className="hidden sm:inline"> · ketik <strong className="font-medium">@bot</strong> untuk bertanya ke bot</span>
           </p>
         </div>
       </div>
@@ -189,7 +189,7 @@ function Chat({ membership }: { membership: Membership }) {
       )}
 
       {!partner && (
-        <p className="mx-4 mt-3 rounded-2xl bg-lilac/15 p-3 text-sm sm:mx-6">
+        <p className="mx-4 mt-3 rounded-2xl bg-surface-2 p-3 text-sm text-ink-soft sm:mx-6">
           Pasanganmu belum bergabung. Pesan yang kamu tulis akan terbaca setelah dia masuk ke ruang ini.
         </p>
       )}
@@ -212,7 +212,7 @@ function Chat({ membership }: { membership: Membership }) {
           >
             {list.length === 0 ? (
               <div className="grid h-full place-items-center">
-                <EmptyState icon={MessagesSquare} title="Belum ada percakapan" description="Kirim pesan pertama untuk memulai." />
+                <EmptyState icon={MessagesSquare} title="Belum ada percakapan" description="Kirim pesan pertama untuk memulai" />
               </div>
             ) : (
               <>
@@ -224,7 +224,7 @@ function Chat({ membership }: { membership: Membership }) {
                 {days.map(([day, msgs]) => (
                   <section key={day}>
                     <h2 className="sticky top-0 z-10 flex justify-center py-3">
-                      <span className="rounded-full bg-surface-2/95 px-3 py-1 text-xs font-semibold text-ink-soft shadow-sm">
+                      <span className="rounded-full bg-surface-2/95 px-3 py-1 text-xs font-medium text-ink-soft shadow-sm">
                         {formatDateKey(day, { weekday: 'long', day: 'numeric', month: 'long' })}
                       </span>
                     </h2>
@@ -244,8 +244,8 @@ function Chat({ membership }: { membership: Membership }) {
                           return (
                             <li key={m.id} className={cn('group/msg flex justify-center', gap || 'mt-3')}>
                               <div className="flex w-full max-w-[96%] items-start gap-1 sm:max-w-[80%] lg:max-w-[70%]">
-                                <div className="min-w-0 flex-1 rounded-2xl border border-dashed border-lilac-deep/60 bg-lilac/15 px-4 py-3">
-                                  <p className="mb-1 flex flex-wrap items-center gap-x-1.5 text-xs font-semibold text-lilac-deep">
+                                <div className="min-w-0 flex-1 rounded-2xl border border-dashed border-line bg-surface-2 px-4 py-3">
+                                  <p className="mb-1 flex flex-wrap items-center gap-x-1.5 text-xs font-medium text-ink-soft">
                                     <Bot className="size-4" aria-hidden="true" />
                                     <span className="sr-only">Pesan dari </span>Bot
                                     {to && <span className="font-normal text-ink-soft">· menjawab {to}</span>}
@@ -282,7 +282,7 @@ function Chat({ membership }: { membership: Membership }) {
                                   mine ? (grouped ? 'rounded-br-2xl' : 'rounded-br-md') : grouped ? 'rounded-bl-2xl' : 'rounded-bl-md',
                                 )}
                               >
-                                {!mine && !grouped && <p className="mb-0.5 text-xs font-semibold text-ink-soft">{partnerName}</p>}
+                                {!mine && !grouped && <p className="mb-0.5 text-xs font-medium text-ink-soft">{partnerName}</p>}
                                 <MessageText body={m.body} mine={mine} />
                                 <p className={mine ? 'mt-0.5 text-right text-xs opacity-80' : 'mt-0.5 text-xs text-ink-soft'}>
                                   {formatTime(new Date(m.created_at))}
@@ -332,7 +332,7 @@ function Chat({ membership }: { membership: Membership }) {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKey}
-            placeholder="Tulis pesan atau @bot…"
+            placeholder="Tulis pesan atau @bot"
             className="max-h-[11.5rem] min-h-11 w-full min-w-0 resize-none rounded-3xl border border-line bg-mist px-4 py-2.5 text-base text-ink focus:border-sky-deep focus:outline-none"
           />
           <Button type="submit" loading={sending} disabled={!text.trim()} aria-label="Kirim pesan" onMouseDown={keepFocus} className="size-11 shrink-0 rounded-full px-0! disabled:bg-surface-2 disabled:text-ink-soft disabled:opacity-100!">
@@ -345,7 +345,7 @@ function Chat({ membership }: { membership: Membership }) {
       <ConfirmDialog
         open={removing !== null}
         title="Hapus pesan ini?"
-        description="Pesan akan terhapus untuk kalian berdua."
+        description="Pesan akan terhapus untuk kalian berdua"
         confirmLabel="Hapus"
         tone="danger"
         loading={busy}

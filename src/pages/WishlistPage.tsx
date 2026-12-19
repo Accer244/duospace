@@ -122,7 +122,7 @@ function Wishlist({ workspaceId }: { workspaceId: string }) {
     <>
       <PageHeader
         title="Wishlist"
-        description="Hal-hal yang ingin kalian wujudkan."
+        description="Hal-hal yang ingin kalian wujudkan"
         actions={
           <Button onClick={() => setEditing('new')}>
             <Plus className="size-4.5" aria-hidden="true" /> Tambah wishlist
@@ -157,8 +157,8 @@ function Wishlist({ workspaceId }: { workspaceId: string }) {
           {shown.map((w) => (
             <li key={w.id} className="min-w-0 rounded-2xl border border-line bg-surface p-4">
               {w.image && <img src={w.image} alt="" className="mb-3 h-40 w-full rounded-xl object-cover" />}
-              <p className="font-semibold break-all">{w.name}</p>
-              {w.target_price !== null && <p className="text-lg font-bold">{formatRupiah(w.target_price)}</p>}
+              <p className="font-medium break-all">{w.name}</p>
+              {w.target_price !== null && <p className="text-lg font-medium">{formatRupiah(w.target_price)}</p>}
               <p className="text-sm break-all text-ink-soft">
                 {[`Prioritas ${PRIORITY_LABEL[w.priority].toLowerCase()}`, w.category].filter(Boolean).join(' · ')}
               </p>

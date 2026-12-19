@@ -53,7 +53,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           >
             <span className="mt-0.5 shrink-0">{icons[t.tone]}</span>
             <div className="min-w-0 flex-1">
-              <p className="font-semibold">{t.title}</p>
+              <p className="font-medium">{t.title}</p>
               {t.description && <p className="mt-0.5 text-sm text-ink-soft">{t.description}</p>}
             </div>
             <button

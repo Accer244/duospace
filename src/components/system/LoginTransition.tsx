@@ -23,7 +23,7 @@ export function LoginTransition() {
             <path d="M15 27l8 8 15-17" fill="none" stroke="var(--color-ok)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" className="login-check" />
           </svg>
         </div>
-        <p className="mt-6 text-lg font-semibold text-ink">Berhasil masuk</p>
+        <p className="mt-6 text-lg font-medium text-ink">Berhasil masuk</p>
         <p className="mt-1 text-sm text-ink-soft">Menyiapkan ruang kalian…</p>
       </div>
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-line/50">

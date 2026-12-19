@@ -12,7 +12,7 @@ export function TaskHistoryList({ taskId, members }: { taskId: string; members: 
 
   return (
     <section className="mt-6 border-t border-line pt-4">
-      <h3 className="text-sm font-semibold">Riwayat status</h3>
+      <h3 className="text-sm font-medium">Riwayat status</h3>
       {error && <p role="alert" className="mt-2 text-sm text-bad">{error}</p>}
       {!data ? (
         !error && <p className="mt-2 text-sm text-ink-soft">Memuat…</p>

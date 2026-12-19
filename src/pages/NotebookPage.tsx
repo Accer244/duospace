@@ -57,7 +57,7 @@ function Notebook({ membership }: { membership: Membership }) {
     <>
       <PageHeader
         title="Catatan"
-        description="Catatan bersama dan catatan pribadi."
+        description="Catatan bersama dan catatan pribadi"
         actions={
           <Button onClick={() => setEditing('new')}>
             <Plus className="size-4.5" aria-hidden="true" /> Tulis catatan
@@ -93,7 +93,7 @@ function Notebook({ membership }: { membership: Membership }) {
           {shown.map((n) => (
             <li key={n.id} className="flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-3">
               <button type="button" className="flex-1 rounded-xl p-2 text-left hover:bg-surface-2" onClick={() => setEditing(n)}>
-                <span className="flex items-center gap-1.5 font-semibold break-all">
+                <span className="flex items-center gap-1.5 font-medium break-all">
                   {n.is_private && <Lock className="size-4 shrink-0" aria-label="Pribadi" />}
                   {n.title || 'Tanpa judul'}
                 </span>

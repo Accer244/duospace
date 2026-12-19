@@ -43,7 +43,7 @@ export function GoalsSummary({ workspaceId, today }: { workspaceId: string; toda
             {active.filter((g) => progress(g, all) !== null).slice(0, 3 - Math.min(3, waiting.length)).map((g) => (
               <li key={g.id} className="flex justify-between gap-3">
                 <span className="min-w-0 truncate">{g.title}</span>
-                <span className="shrink-0 font-semibold">{progress(g, all)}%</span>
+                <span className="shrink-0 font-medium">{progress(g, all)}%</span>
               </li>
             ))}
           </ul>

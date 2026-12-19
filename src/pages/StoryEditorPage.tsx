@@ -163,7 +163,7 @@ function StoryEditor({ workspaceId }: { workspaceId: string }) {
             href={previewHref}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-5 text-sm font-semibold transition-colors hover:bg-surface-2"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-5 text-sm font-medium transition-colors hover:bg-surface-2"
           >
             <ExternalLink className="size-4" aria-hidden="true" /> Lihat tampilan tamu
           </a>
@@ -217,8 +217,8 @@ function StoryEditor({ workspaceId }: { workspaceId: string }) {
                     <Card className="flex gap-4 p-4 sm:p-5">
                       {c.image && <img src={c.image} alt="" className="h-20 w-30 shrink-0 rounded-xl object-cover" />}
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-lilac-deep">{formatDateKey(c.date, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
-                        <h3 className="truncate font-semibold">{c.title}</h3>
+                        <p className="text-sm font-medium text-ink-soft">{formatDateKey(c.date, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                        <h3 className="truncate font-medium">{c.title}</h3>
                         {c.text && <p className="mt-1 line-clamp-2 whitespace-pre-line text-sm text-ink-soft">{c.text}</p>}
                       </div>
                       <div className="flex shrink-0 flex-col sm:flex-row">
@@ -259,7 +259,7 @@ function StoryEditor({ workspaceId }: { workspaceId: string }) {
       <ConfirmDialog
         open={removing !== null}
         title="Hapus bab ini?"
-        description="Bab dihapus dari cerita dan tidak bisa dikembalikan."
+        description="Bab dihapus dari cerita dan tidak bisa dikembalikan"
         confirmLabel="Hapus"
         tone="danger"
         loading={busy}

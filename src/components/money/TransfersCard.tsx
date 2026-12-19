@@ -20,14 +20,14 @@ export function TransfersCard({ transfers, wallets, onRemove }: Props) {
         {transfers.map((t) => (
           <li key={t.id} className="flex items-center gap-2 py-3">
             <div className="min-w-0 flex-1">
-              <p className="flex flex-wrap items-center gap-x-2 font-semibold break-words">
+              <p className="flex flex-wrap items-center gap-x-2 font-medium break-words">
                 {name(t.from_wallet_id)} <ArrowRight className="size-4 shrink-0 text-ink-soft" aria-label="ke" /> {name(t.to_wallet_id)}
               </p>
               <p className="text-sm break-words text-ink-soft">
                 {[formatDateKey(t.occurred_on, { day: 'numeric', month: 'short' }), t.note].filter(Boolean).join(' · ')}
               </p>
             </div>
-            <p className="shrink-0 font-bold">{formatRupiah(t.amount)}</p>
+            <p className="shrink-0 font-medium">{formatRupiah(t.amount)}</p>
             <IconButton label={`Hapus transfer ${formatRupiah(t.amount)}`} onClick={() => onRemove(t)}>
               <Trash2 className="size-4.5" aria-hidden="true" />
             </IconButton>
