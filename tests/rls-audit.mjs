@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 
 const db = new PGlite({ extensions: { pgcrypto } })
 await db.exec(`
-  create role anon; create role authenticated; create role service_role bypassrls;
+  create role anon; create role authenticated; create role supabase_auth_admin; create role service_role bypassrls;
   create schema auth; create schema extensions;
   create table auth.users (id uuid primary key, email text);
   create function auth.uid() returns uuid language sql stable as
@@ -602,7 +602,7 @@ check('kesehatan: orang luar (bukan anggota) ditolak', !!(await as(X, 'select he
 check('kesehatan: pembentuk baris tidak bisa dipanggil pemakai', !!(await as(A, `select health_row('a','b','c','ok','d')`)).error)
 const h0 = await HC()
 check('kesehatan: anggota mendapat daftar pemeriksaan: ' + h0.error, !h0.error && Object.keys(h0.by).length >= 15 && !!h0.at)
-check('kesehatan: semua migrasi terdeteksi terpasang', ['mig-inti', 'mig-016', 'mig-017', 'mig-019', 'mig-021', 'mig-022', 'mig-023', 'mig-025'].every((k) => h0.by[k]?.status === 'ok'), JSON.stringify(['mig-inti', 'mig-016', 'mig-017', 'mig-019', 'mig-021', 'mig-022', 'mig-023', 'mig-025'].map((k) => h0.by[k]?.status)))
+check('kesehatan: semua migrasi terdeteksi terpasang', ['mig-inti', 'mig-016', 'mig-017', 'mig-019', 'mig-021', 'mig-022', 'mig-023', 'mig-025', 'mig-026'].every((k) => h0.by[k]?.status === 'ok'), JSON.stringify(['mig-inti', 'mig-016', 'mig-017', 'mig-019', 'mig-021', 'mig-022', 'mig-023', 'mig-025', 'mig-026'].map((k) => h0.by[k]?.status)))
 check('kesehatan: keamanan tamu semua baik pada skema bersih', ['sec-rls', 'sec-anon-tabel', 'sec-anon-fungsi'].every((k) => h0.by[k]?.status === 'ok'), JSON.stringify(['sec-rls', 'sec-anon-tabel', 'sec-anon-fungsi'].map((k) => h0.by[k]?.detail)))
 check('kesehatan: tanpa pg_cron/pg_net dilaporkan bermasalah, bukan galat', h0.by['push-ext']?.status === 'bad' && h0.by['push-jadwal']?.status === 'bad' && !h0.by['push-error'])
 check('kesehatan: perangkat terdaftar dihitung', h0.by['push-perangkat']?.status === 'warn' && /0 perangkat/.test(h0.by['push-perangkat'].detail))
@@ -677,10 +677,54 @@ for (let i = 0; i < 300; i++) await onl('online-dev-0001')
 check('online: baris basi (lebih dari 1 jam) dibersihkan', (await db.query(`select count(*)::int n from public_chat_online where seen_at < now() - interval '1 hour'`)).rows[0].n === 0)
 await db.exec(`delete from public_chat_online where seen_at is not null`)
 
+// ---- Batas login (026) ----
+const LS = (e) => as('', `select login_gate_status('${e}') n`, 'anon').then((r) => (r.error ? r : r.rows[0].n))
+const LF = (e) => as('', `select login_gate_fail('${e}') n`, 'anon').then((r) => (r.error ? r : r.rows[0].n))
+await db.exec(`delete from login_attempts where id > 0`)
+check('login: awal tidak terkunci', (await LS('u0@x.id')) === 0)
+check('login: salah ke-1 dan ke-2 belum mengunci', (await LF('u0@x.id')) === 0 && (await LF('u0@x.id')) === 0 && (await LS('u0@x.id')) === 0)
+const lk = await LF('u0@x.id')
+check('login: salah ke-3 mengunci sekitar 5 jam: ' + lk, lk > 17990 && lk <= 18000 && (await LS('u0@x.id')) > 17990)
+check('login: huruf besar/kecil dan spasi dianggap email yang sama', (await LS('  U0@X.ID ')) > 17990)
+check('login: email lain tidak ikut terkunci', (await LS('u1@x.id')) === 0)
+await LF('u0@x.id'); await LF('u0@x.id')
+check('login: percobaan saat terkunci tidak memperpanjang kunci', (await db.query(`select count(*)::int n from login_attempts`)).rows[0].n === 3)
+await db.exec(`update login_attempts set at = now() - interval '4 hours 59 minutes'`)
+const left = await LS('u0@x.id')
+check('login: kunci habis sampai 5 jam setelah salah terakhir: ' + left, left > 0 && left <= 60)
+await db.exec(`update login_attempts set at = now() - interval '5 hours 1 minute'`)
+check('login: lewat 5 jam terbuka lagi', (await LS('u0@x.id')) === 0)
+check('login: email tak terdaftar dihitung sama (tidak membocorkan)', (await LF('tidak-ada@x.id')) === 0 && (await LF('tidak-ada@x.id')) === 0 && (await LF('tidak-ada@x.id')) > 17990)
+check('login: email kosong atau aneh diabaikan, tanpa galat', (await LF('')) === 0 && (await LS('a')) === 0)
+check('login: tamu tidak bisa membaca atau menulis tabel hitungan', !!(await as('', 'select * from login_attempts', 'anon')).error && !!(await as('', `insert into login_attempts (key) values ('a')`, 'anon')).error)
+check('login: tamu tidak bisa memanggil reset atau hook', !!(await as('', 'select login_gate_reset()', 'anon')).error && !!(await as('', `select hook_password_verification('{}'::jsonb)`, 'anon')).error && !!(await as(A, `select hook_password_verification('{}'::jsonb)`)).error)
+await db.exec(`delete from login_attempts where id > 0`)
+await LF('u1@x.id'); await LF('u1@x.id')
+await as(B, 'select login_gate_reset()')
+check('login: reset dari akun yang sudah masuk menghapus hitungannya', (await LS('u1@x.id')) === 0 && (await db.query(`select count(*)::int n from login_attempts`)).rows[0].n === 0)
+await LF('u1@x.id'); await LF('u1@x.id')
+await as(A, 'select login_gate_reset()')
+check('login: reset hanya menghapus milik akun sendiri', (await db.query(`select count(*)::int n from login_attempts`)).rows[0].n === 2)
+await as(B, 'select login_gate_reset()')
+// Hook verifikasi kata sandi (peran supabase_auth_admin).
+const HK = async (uid, valid) => { await db.exec('set role supabase_auth_admin'); try { return (await db.query(`select hook_password_verification($1::jsonb) r`, [JSON.stringify({ user_id: uid, valid })])).rows[0].r } catch (e) { return { error: e.message } } finally { await db.exec('reset role') } }
+await db.exec(`delete from login_attempts where id > 0`)
+check('hook: peran Auth boleh memanggil, hasil continue pada salah ke-1 dan ke-2', (await HK(A, false)).decision === 'continue' && (await HK(A, false)).decision === 'continue')
+check('hook: salah ke-3 tetap continue (ditolak Auth sendiri), lalu terkunci', (await HK(A, false)).decision === 'continue' && (await LS('u0@x.id')) > 17990)
+const rej = await HK(A, true)
+check('hook: saat terkunci, kata sandi benar pun ditolak dengan pesan: ' + rej.message, rej.decision === 'reject' && /5 jam/.test(rej.message))
+await db.exec(`delete from login_attempts where id > 0`)
+await HK(A, false)
+check('hook: laporan aplikasi tidak menghitung dua kali percobaan yang sama', (await LF('u0@x.id')) === 0 && (await db.query(`select count(*)::int n from login_attempts`)).rows[0].n === 1)
+await HK(A, true)
+check('hook: kata sandi benar saat tidak terkunci menghapus hitungan', (await db.query(`select count(*)::int n from login_attempts`)).rows[0].n === 0)
+check('hook: user_id tidak dikenal tidak membuat galat', (await HK('00000000-0000-0000-0000-0000000000ff', false)).decision === 'continue')
+await db.exec(`delete from login_attempts where id > 0`)
+
 const unsafeDelete = readdirSync('supabase').filter((f) => f.endsWith('.sql') && !/cek_keamanan/.test(f)).flatMap((f) => (readFileSync(`supabase/${f}`, 'utf8').match(/^\s*delete from [\w.]+\s*;/gim) ?? []).map((m) => `${f}: ${m.trim()}`))
 check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase): ${unsafeDelete}`, unsafeDelete.length === 0)
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online')
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 

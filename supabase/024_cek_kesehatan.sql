@@ -1,5 +1,5 @@
 -- DUOSPACE Tahap 20: halaman Cek Kesehatan (Pengaturan > Cek kesehatan sistem).
--- Jalankan di SQL Editor, SETELAH 025_obrolan_online.sql (aman diulang: memakai create or replace).
+-- Jalankan di SQL Editor, SETELAH 026_batas_login.sql (aman diulang: memakai create or replace).
 --
 -- Fungsi health_check() hanya membaca dan hanya bisa dipanggil anggota ruang yang sudah masuk. Hasilnya daftar
 -- pemeriksaan (id, grup, label, status, detail) untuk: migrasi yang sudah dijalankan, keamanan akses tamu,
@@ -20,7 +20,7 @@ declare
   v jsonb := '[]'::jsonb;
   -- Fungsi yang SENGAJA terbuka untuk tamu (samakan dengan supabase/cek_keamanan.sql dan tests/rls-audit.mjs).
   v_open text[] := array['public_story', 'public_favorites', 'public_favorite_image', 'public_access', 'check_access_pin',
-    'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online'];
+    'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail'];
   v_names text;
   v_n int;
   v_m int;
@@ -78,6 +78,11 @@ begin
       and exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'public_chat_online');
   v := v || public.health_row('mig-025', 'Database', 'Pengunjung online (025)', case when v_ok then 'ok' else 'bad' end,
     case when v_ok then 'Tabel dan fungsi hitungan pengunjung ada.' else 'Belum dijalankan: supabase/025_obrolan_online.sql.' end);
+
+  v_ok := to_regclass('public.login_attempts') is not null
+      and exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'login_gate_fail');
+  v := v || public.health_row('mig-026', 'Database', 'Batas login (026)', case when v_ok then 'ok' else 'bad' end,
+    case when v_ok then 'Tabel hitungan dan fungsi batas login ada.' else 'Belum dijalankan: supabase/026_batas_login.sql.' end);
 
   -- ---------- Keamanan: apa yang bisa dilakukan tamu (anon) ----------
   begin

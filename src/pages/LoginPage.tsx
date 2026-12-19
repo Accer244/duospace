@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/Input'
 import { playLoginTransition } from '@/lib/loginTransition'
 import { env } from '@/lib/env'
 import { getSupabase } from '@/lib/supabase'
+import { clearLoginFailures, lockMessage, loginLockSeconds, reportLoginFailure } from '@/services/loginGateService'
 import { authErrorMessage } from '@/utils/authErrors'
 
 export function LoginPage() {
@@ -18,13 +19,30 @@ export function LoginPage() {
     e.preventDefault()
     setBusy(true)
     setError(null)
+    const mail = email.trim()
     try {
-      const { error } = await getSupabase().auth.signInWithPassword({ email: email.trim(), password })
-      if (error) throw error
+      const locked = await loginLockSeconds(mail)
+      if (locked > 0) {
+        setError(lockMessage(locked))
+        setBusy(false)
+        return
+      }
+      const { error } = await getSupabase().auth.signInWithPassword({ email: mail, password })
+      if (error) {
+        if (/Invalid login credentials/i.test(error.message)) {
+          const after = await reportLoginFailure(mail)
+          if (after > 0) throw new Error('LOGIN_LOCKED:' + after)
+        }
+        throw error
+      }
+      void clearLoginFailures()
       // Animasi sukses diputar di lapisan global, karena GuestOnly segera melepas halaman ini.
       playLoginTransition()
     } catch (err) {
-      setError(authErrorMessage(err))
+      const raw = (err as { message?: string } | null)?.message ?? ''
+      const lock = /^LOGIN_LOCKED:(\d+)$/.exec(raw)
+      // Pesan dari hook Supabase Auth (bila diaktifkan) sudah berbahasa Indonesia dan ditampilkan apa adanya.
+      setError(lock ? lockMessage(Number(lock[1])) : raw.startsWith('Login terkunci') ? raw : authErrorMessage(err))
       setBusy(false)
     }
   }
