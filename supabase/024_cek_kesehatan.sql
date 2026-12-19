@@ -1,5 +1,5 @@
 -- DUOSPACE Tahap 20: halaman Cek Kesehatan (Pengaturan > Cek kesehatan sistem).
--- Jalankan sekali di SQL Editor, SETELAH 023_nama_unik_pembatas.sql.
+-- Jalankan di SQL Editor, SETELAH 025_obrolan_online.sql (aman diulang: memakai create or replace).
 --
 -- Fungsi health_check() hanya membaca dan hanya bisa dipanggil anggota ruang yang sudah masuk. Hasilnya daftar
 -- pemeriksaan (id, grup, label, status, detail) untuk: migrasi yang sudah dijalankan, keamanan akses tamu,
@@ -9,18 +9,18 @@
 begin;
 
 -- Pembentuk satu baris hasil. Hanya dipakai health_check(); tidak bisa dipanggil dari luar.
-create function public.health_row(p_id text, p_group text, p_label text, p_status text, p_detail text) returns jsonb
+create or replace function public.health_row(p_id text, p_group text, p_label text, p_status text, p_detail text) returns jsonb
 language sql immutable set search_path = '' as $$
   select jsonb_build_object('id', p_id, 'group', p_group, 'label', p_label, 'status', p_status, 'detail', p_detail)
 $$;
 
-create function public.health_check() returns jsonb
+create or replace function public.health_check() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v jsonb := '[]'::jsonb;
   -- Fungsi yang SENGAJA terbuka untuk tamu (samakan dengan supabase/cek_keamanan.sql dan tests/rls-audit.mjs).
   v_open text[] := array['public_story', 'public_favorites', 'public_favorite_image', 'public_access', 'check_access_pin',
-    'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick'];
+    'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online'];
   v_names text;
   v_n int;
   v_m int;
@@ -73,6 +73,11 @@ begin
       and exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'chat_name_taken');
   v := v || public.health_row('mig-023', 'Database', 'Nama unik dan pembatas (023)', case when v_ok then 'ok' else 'bad' end,
     case when v_ok then 'Indeks nama unik dan pembatas perangkat baru ada.' else 'Belum dijalankan: supabase/023_nama_unik_pembatas.sql.' end);
+
+  v_ok := to_regclass('public.public_chat_online') is not null
+      and exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'public_chat_online');
+  v := v || public.health_row('mig-025', 'Database', 'Pengunjung online (025)', case when v_ok then 'ok' else 'bad' end,
+    case when v_ok then 'Tabel dan fungsi hitungan pengunjung ada.' else 'Belum dijalankan: supabase/025_obrolan_online.sql.' end);
 
   -- ---------- Keamanan: apa yang bisa dilakukan tamu (anon) ----------
   begin

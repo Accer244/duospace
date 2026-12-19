@@ -19,7 +19,7 @@ const tintFor = (name: string) => TINTS[[...name].reduce((a, c) => a + c.charCod
 export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
   const toast = useToast()
   const [open, setOpen] = useState(false)
-  const { messages, reminders, enabled, unavailable, unread, me, receivedAt, refresh } = usePublicChat(open)
+  const { messages, reminders, enabled, unavailable, online, unread, me, receivedAt, refresh } = usePublicChat(open)
   const nm = useChatName(me, receivedAt, open)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -131,7 +131,7 @@ export function PublicChat({ canModerate = false }: { canModerate?: boolean }) {
               <h2 className="text-sm font-medium">Obrolan umum</h2>
               <p className="flex items-center gap-1.5 text-xs text-ink-soft">
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-ok" />
-                Langsung · tanpa akun
+                {online !== null && online > 0 ? `${online} online` : 'Langsung'} · tanpa akun
               </p>
             </div>
             <button

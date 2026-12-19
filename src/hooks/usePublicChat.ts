@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ChatError,
   fetchChat,
+  pingOnline,
   pickChatName,
   rollChatName,
   type ChatMe,
@@ -80,6 +81,7 @@ export function usePublicChat(open: boolean) {
   const [enabled, setEnabled] = useState<boolean | null>(null)
   const [unavailable, setUnavailable] = useState(false)
   const [unread, setUnread] = useState(0)
+  const [online, setOnline] = useState<number | null>(null)
   const [me, setMe] = useState<ChatMe | null>(null)
   const [reminders, setReminders] = useState<ChatReminder[]>([])
   const [unreadRem, setUnreadRem] = useState(0)
@@ -159,7 +161,10 @@ export function usePublicChat(open: boolean) {
       if (stopped) return
       if (document.visibilityState === 'visible') {
         tick.current += 1
-        await load(lastId.current === 0 || tick.current % FULL_EVERY === 0)
+        await Promise.all([
+          load(lastId.current === 0 || tick.current % FULL_EVERY === 0),
+          pingOnline().then((n) => !stopped && setOnline(n)).catch(() => undefined),
+        ])
       }
       if (!stopped) timer = window.setTimeout(run, openRef.current ? OPEN_MS : CLOSED_MS)
     }
@@ -182,8 +187,11 @@ export function usePublicChat(open: boolean) {
 
   // Buka panel: segera segarkan supaya tidak menunggu giliran polling berikutnya.
   useEffect(() => {
-    if (open) void load(true)
+    if (open) {
+      void load(true)
+      void pingOnline().then(setOnline).catch(() => undefined)
+    }
   }, [open, load])
 
-  return { messages, reminders, enabled, unavailable, unread: unread + unreadRem, me, receivedAt, refresh: (full = false) => load(full) }
+  return { messages, reminders, enabled, unavailable, online, unread: unread + unreadRem, me, receivedAt, refresh: (full = false) => load(full) }
 }

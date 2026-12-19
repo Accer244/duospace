@@ -69,6 +69,13 @@ export async function fetchChat(after = 0): Promise<ChatSnapshot | null> {
   return { enabled: d.enabled, messages: d.messages, me: d.me ?? null, reminders: Array.isArray(d.reminders) ? d.reminders : null }
 }
 
+/** Catat bahwa perangkat ini sedang membuka situs dan ambil jumlah perangkat yang online. Gagal (mis. migrasi 025 belum jalan) = null. */
+export async function pingOnline(): Promise<number | null> {
+  if (!env.isSupabaseConfigured) return null
+  const { data, error } = await getSupabase().rpc('public_chat_online', { p_device: getDeviceId() })
+  return error || typeof data !== 'number' || data < 0 ? null : data
+}
+
 /** Sisa kunci dibulatkan ke atas dalam jam, mis. "24 jam"; di bawah satu jam: "kurang dari 1 jam". */
 function lockText(seconds: number): string {
   return seconds < 3600 ? 'kurang dari 1 jam' : `${Math.ceil(seconds / 3600)} jam`
