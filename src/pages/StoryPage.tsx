@@ -7,81 +7,14 @@ import { PublicChat } from '@/components/public/PublicChat'
 import { PhotoViewer } from '@/components/public/PhotoViewer'
 import { Reveal } from '@/components/public/Reveal'
 import { Spinner } from '@/components/ui/Spinner'
-import { STORY } from '@/data/story'
 import { useAuth } from '@/hooks/useAuth'
 import { useNow } from '@/hooks/useNow'
+import { DAY, keyTime, useStoryView, validKey, type StoryView } from '@/hooks/useStoryView'
 import { env } from '@/lib/env'
 import { fetchPublicFavoriteImage, fetchPublicFavorites } from '@/services/favoriteService'
-import { fetchStory } from '@/services/storyService'
 import { DEFAULT_FAVORITE_TITLE, type FavoritesData } from '@/types/favorites'
 import { cn } from '@/utils/cn'
 import { dateKey, formatDateKey } from '@/utils/jakarta'
-
-/** Bentuk cerita yang siap ditampilkan (tanggal ISO, gambar sudah berupa alamat). */
-interface View {
-  title: string
-  intro: string
-  since: string
-  closing: string
-  chapters: { key: string; date: string; title: string; text: string; src: string | null }[]
-}
-
-const DAY = 86_400_000
-const keyTime = (key: string) => Date.parse(`${key}T00:00:00Z`)
-const validKey = (key: string) => /^\d{4}-\d{2}-\d{2}$/.test(key) && !Number.isNaN(keyTime(key))
-
-/** Terima "tanggal-bulan-tahun" (14-03-2025, juga 14/03/2025) dan ubah ke "YYYY-MM-DD"; format ISO tetap diterima. */
-function toKey(input: string): string {
-  const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(input.trim())
-  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : input.trim()
-}
-
-/** Isi bawaan dari src/data/story.ts, dipakai selama cerita di database masih kosong. */
-function fromFile(): View {
-  return {
-    title: STORY.title,
-    intro: STORY.intro,
-    since: toKey(STORY.since),
-    closing: STORY.closing,
-    chapters: STORY.chapters.map((c, i) => ({
-      key: `f${i}`,
-      date: toKey(c.date),
-      title: c.title,
-      text: c.text,
-      src: c.image ? `${import.meta.env.BASE_URL}story/${c.image.replace(/^\/?(story\/)?/, '')}` : null,
-    })),
-  }
-}
-
-/** Memuat cerita dari database; bila kosong atau gagal (mis. migrasi belum dijalankan), pakai isi file. */
-function useStoryView() {
-  const [view, setView] = useState<View | null>(null)
-  useEffect(() => {
-    let alive = true
-    const done = (v: View) => alive && setView(v)
-    if (!env.isSupabaseConfigured) {
-      done(fromFile())
-      return
-    }
-    fetchStory().then(
-      (data) => {
-        if (!data.settings && data.chapters.length === 0) return done(fromFile())
-        done({
-          title: data.settings?.title ?? 'Cerita Kami',
-          intro: data.settings?.intro ?? '',
-          since: data.settings?.since ?? '',
-          closing: data.settings?.closing ?? '',
-          chapters: data.chapters.map((c) => ({ key: c.id, date: c.date, title: c.title, text: c.text, src: c.image })),
-        })
-      },
-      () => done(fromFile()),
-    )
-    return () => {
-      alive = false
-    }
-  }, [])
-  return view
-}
 
 /** Favorit dimuat terpisah dan diam-diam: gagal (mis. migrasi 015 belum jalan) atau kosong = bagian disembunyikan. */
 function useFavorites(enabled: boolean) {
@@ -138,7 +71,7 @@ function Together({ since, className }: { since: string; className?: string }) {
   )
 }
 
-function Chapter({ item, index }: { item: View['chapters'][number]; index: number }) {
+function Chapter({ item, index }: { item: StoryView['chapters'][number]; index: number }) {
   const left = index % 2 === 0
   return (
     <li className="relative pl-10 lg:grid lg:grid-cols-2 lg:gap-16 lg:pl-0">

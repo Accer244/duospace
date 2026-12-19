@@ -36,20 +36,30 @@ export function MoneySummary({ workspaceId, today }: { workspaceId: string; toda
       ) : data!.length === 0 ? (
         <p className="mt-3 text-ink-soft">Belum ada transaksi bulan ini.</p>
       ) : (
-        <dl className="mt-3 space-y-2">
-          <div className="flex justify-between gap-3">
-            <dt className="text-ink-soft">Pemasukan</dt>
-            <dd className="font-medium text-ok">{formatRupiah(summary.income)}</dd>
+        <>
+          <div
+            role="img"
+            aria-label={`Pemasukan ${formatRupiah(summary.income)}, pengeluaran ${formatRupiah(summary.expense)}`}
+            className="mt-4 flex h-2 gap-1 overflow-hidden rounded-full"
+          >
+            <span className="bg-ok" style={{ flexGrow: summary.income }} />
+            <span className="bg-bad" style={{ flexGrow: summary.expense }} />
           </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-ink-soft">Pengeluaran</dt>
-            <dd className="font-medium text-bad">{formatRupiah(summary.expense)}</dd>
-          </div>
-          <div className="flex justify-between gap-3 border-t border-line pt-2">
-            <dt className="text-ink-soft">Selisih</dt>
-            <dd className="font-medium">{formatRupiah(summary.balance)}</dd>
-          </div>
-        </dl>
+          <dl className="mt-4 space-y-2">
+            <div className="flex justify-between gap-3">
+              <dt className="text-ink-soft">Pemasukan</dt>
+              <dd className="font-medium text-ok">{formatRupiah(summary.income)}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-ink-soft">Pengeluaran</dt>
+              <dd className="font-medium text-bad">{formatRupiah(summary.expense)}</dd>
+            </div>
+            <div className="flex justify-between gap-3 border-t border-line pt-2">
+              <dt className="text-ink-soft">Selisih</dt>
+              <dd className="font-medium">{formatRupiah(summary.balance)}</dd>
+            </div>
+          </dl>
+        </>
       )}
     </Card>
   )

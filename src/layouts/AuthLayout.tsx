@@ -2,22 +2,39 @@ import { ArrowLeft } from 'lucide-react'
 import { Link, Outlet } from 'react-router-dom'
 import { BrandMark } from '@/components/system/BrandMark'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
+import { useStoryView, validKey } from '@/hooks/useStoryView'
+
+/** Foto bab terbaru yang punya gambar; null bila belum ada, lalu panel tampil polos. */
+function usePhoto(): string | null {
+  const view = useStoryView()
+  if (!view) return null
+  const withPhoto = view.chapters.filter((c) => c.src)
+  if (withPhoto.length === 0) return null
+  return withPhoto.reduce((a, b) => (validKey(b.date) && b.date > a.date ? b : a)).src
+}
+
+const TAGLINE = 'Dua orang,\nsatu ruang'
 
 export function AuthLayout() {
+  const photo = usePhoto()
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-      <aside className="relative hidden border-r border-line bg-surface-2 lg:block">
-        <div className="absolute inset-x-0 top-0 flex items-center gap-3 p-14">
+      <aside className="relative hidden overflow-hidden border-r border-line bg-surface-2 lg:block">
+        {photo && (
+          <>
+            <img src={photo} alt="" className="absolute inset-0 size-full object-cover object-[50%_35%]" />
+            <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/75 via-black/10 to-black/30" />
+          </>
+        )}
+        <div className={`absolute inset-x-0 top-0 flex items-center gap-3 p-14 ${photo ? 'text-white' : ''}`}>
           <BrandMark size={36} />
           <p className="text-lg font-medium">Duospace</p>
         </div>
-        <div className="absolute inset-x-0 bottom-0 max-w-md p-14">
-          <p className="text-4xl leading-tight font-medium tracking-tight">
-            Dua orang,
-            <br />
-            satu ruang
+        <div className={`absolute inset-x-0 bottom-0 max-w-md p-14 ${photo ? 'text-white' : ''}`}>
+          <p className="text-4xl leading-tight font-medium tracking-tight whitespace-pre-line">{TAGLINE}</p>
+          <p className={`mt-4 ${photo ? 'text-white/85' : 'text-ink-soft'}`}>
+            Tempat pribadi untuk cerita, rencana, dan catatan kecil yang kalian simpan berdua.
           </p>
-          <p className="mt-4 text-ink-soft">Tempat pribadi untuk cerita, rencana, dan catatan kecil yang kalian simpan berdua.</p>
         </div>
       </aside>
 
@@ -30,11 +47,20 @@ export function AuthLayout() {
           <ThemeToggle />
         </div>
         <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-6">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <BrandMark size={36} />
-            <div>
-              <p className="text-lg font-medium">Duospace</p>
-              <p className="text-sm text-ink-soft">Ruang pribadi berdua</p>
+          <div className="lg:hidden">
+            {photo && (
+              <div className="relative mb-6 h-40 overflow-hidden rounded-3xl">
+                <img src={photo} alt="" className="size-full object-cover object-[50%_35%]" />
+                <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/70 to-transparent" />
+                <p className="absolute bottom-4 left-5 text-2xl leading-tight font-medium whitespace-pre-line text-white">{TAGLINE}</p>
+              </div>
+            )}
+            <div className="mb-6 flex items-center gap-3">
+              <BrandMark size={32} />
+              <div>
+                <p className="text-lg leading-tight font-medium">Duospace</p>
+                <p className="text-sm text-ink-soft">Ruang pribadi berdua</p>
+              </div>
             </div>
           </div>
           <Outlet />

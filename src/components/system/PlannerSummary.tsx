@@ -50,7 +50,7 @@ export function PlannerSummary({ workspaceId, userId, now }: { workspaceId: stri
   )
 
   return (
-    <div className="grid gap-6 md:grid-cols-2">
+    <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <Card>
           <h2><Link to="/tasks" className="hover:underline">Tugas</Link></h2>
           {tasks.error ? failure(tasks.error, tasks.reload) : !tasks.data ? <Skeleton className="mt-4 h-14" /> : (
@@ -59,7 +59,7 @@ export function PlannerSummary({ workspaceId, userId, now }: { workspaceId: stri
                 {stats.map(([label, value]) => (
                   <div key={label}>
                     <dt className="text-sm text-ink-soft">{label}</dt>
-                    <dd className="text-2xl font-medium">{value}</dd>
+                    <dd className={`text-4xl leading-tight font-medium tracking-tight ${label === 'Terlambat' && value > 0 ? 'text-bad' : ''}`}>{value}</dd>
                   </div>
                 ))}
               </dl>
