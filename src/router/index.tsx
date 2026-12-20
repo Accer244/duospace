@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { Spinner } from '@/components/ui/Spinner'
 import { LoginAreaGuard } from '@/components/auth/LoginAreaGuard'
+import { TermsGate } from '@/components/public/TermsGate'
 import { GuestOnly, RequireMember, RequireNoWorkspace } from '@/components/auth/Guards'
 import { AppLayout } from '@/layouts/AppLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
@@ -36,29 +37,45 @@ const loading = (
 export const router = createBrowserRouter(
   [
     // Halaman depan: cerita kami untuk tamu; anggota yang sudah masuk dialihkan ke /dashboard.
+    // Pintu persyaratan: tamu menyetujui dulu sebelum halaman depan atau halaman masuk dibuat.
     {
-      path: '/',
-      lazy: page(() => import('@/pages/StoryPage'), 'StoryPage'),
+      element: <TermsGate />,
       errorElement: <RouteErrorPage />,
       hydrateFallbackElement: loading,
+      children: [
+        {
+          path: '/',
+          lazy: page(() => import('@/pages/StoryPage'), 'StoryPage'),
+          errorElement: <RouteErrorPage />,
+          hydrateFallbackElement: loading,
+        },
+        {
+          element: <AuthLayout />,
+          errorElement: <RouteErrorPage />,
+          hydrateFallbackElement: loading,
+          children: [
+            {
+              element: <GuestOnly />,
+              children: [
+                {
+                  element: <LoginAreaGuard />,
+                  children: [
+                    { path: 'login', element: <LoginPage /> },
+                    { path: 'forgot-password', lazy: page(() => import('@/pages/ForgotPasswordPage'), 'ForgotPasswordPage') },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
     },
+    // Tautan pemulihan kata sandi dan penyiapan ruang hanya untuk akun yang sudah ada, jadi tanpa pintu persyaratan.
     {
       element: <AuthLayout />,
       errorElement: <RouteErrorPage />,
       hydrateFallbackElement: loading,
       children: [
-        {
-          element: <GuestOnly />,
-          children: [
-            {
-              element: <LoginAreaGuard />,
-              children: [
-                { path: 'login', element: <LoginPage /> },
-                { path: 'forgot-password', lazy: page(() => import('@/pages/ForgotPasswordPage'), 'ForgotPasswordPage') },
-              ],
-            },
-          ],
-        },
         { path: 'reset-password', lazy: page(() => import('@/pages/ResetPasswordPage'), 'ResetPasswordPage') },
         { element: <RequireNoWorkspace />, children: [{ path: 'onboarding', lazy: page(() => import('@/pages/OnboardingPage'), 'OnboardingPage') }] },
       ],

@@ -602,7 +602,7 @@ check('kesehatan: orang luar (bukan anggota) ditolak', !!(await as(X, 'select he
 check('kesehatan: pembentuk baris tidak bisa dipanggil pemakai', !!(await as(A, `select health_row('a','b','c','ok','d')`)).error)
 const h0 = await HC()
 check('kesehatan: anggota mendapat daftar pemeriksaan: ' + h0.error, !h0.error && Object.keys(h0.by).length >= 15 && !!h0.at)
-check('kesehatan: semua migrasi terdeteksi terpasang', ['mig-inti', 'mig-016', 'mig-017', 'mig-019', 'mig-021', 'mig-022', 'mig-023', 'mig-025', 'mig-026'].every((k) => h0.by[k]?.status === 'ok'), JSON.stringify(['mig-inti', 'mig-016', 'mig-017', 'mig-019', 'mig-021', 'mig-022', 'mig-023', 'mig-025', 'mig-026'].map((k) => h0.by[k]?.status)))
+check('kesehatan: semua migrasi terdeteksi terpasang', ['mig-inti', 'mig-016', 'mig-017', 'mig-019', 'mig-021', 'mig-022', 'mig-023', 'mig-025', 'mig-026', 'mig-027'].every((k) => h0.by[k]?.status === 'ok'), JSON.stringify(['mig-inti', 'mig-016', 'mig-017', 'mig-019', 'mig-021', 'mig-022', 'mig-023', 'mig-025', 'mig-026', 'mig-027'].map((k) => h0.by[k]?.status)))
 check('kesehatan: keamanan tamu semua baik pada skema bersih', ['sec-rls', 'sec-anon-tabel', 'sec-anon-fungsi'].every((k) => h0.by[k]?.status === 'ok'), JSON.stringify(['sec-rls', 'sec-anon-tabel', 'sec-anon-fungsi'].map((k) => h0.by[k]?.detail)))
 check('kesehatan: tanpa pg_cron/pg_net dilaporkan bermasalah, bukan galat', h0.by['push-ext']?.status === 'bad' && h0.by['push-jadwal']?.status === 'bad' && !h0.by['push-error'])
 check('kesehatan: perangkat terdaftar dihitung', h0.by['push-perangkat']?.status === 'warn' && /0 perangkat/.test(h0.by['push-perangkat'].detail))
@@ -721,10 +721,49 @@ check('hook: kata sandi benar saat tidak terkunci menghapus hitungan', (await db
 check('hook: user_id tidak dikenal tidak membuat galat', (await HK('00000000-0000-0000-0000-0000000000ff', false)).decision === 'continue')
 await db.exec(`delete from login_attempts where id > 0`)
 
+// ---- Persyaratan sebelum membuka website ----
+{
+  const pt = async () => (await as('', 'select public_terms() s', 'anon')).rows[0]?.s
+  const save = (uid, en, title, body, agree, freq, reask = false) =>
+    as(uid, `select terms_save(${en}, $q$${title}$q$, $q$${body}$q$, $q$${agree}$q$, '${freq}', ${reask}) v`)
+  await db.exec(`delete from site_terms where workspace_id is not null`)
+  const d0 = await pt()
+  check('persyaratan: tanpa simpanan memakai teks bawaan yang aktif (versi 1, sekali)', d0?.enabled === true && d0.version === 1 && d0.frequency === 'once' && d0.title === 'Sebelum melanjutkan' && d0.body.length > 50 && d0.agree_label.length > 10)
+  check('persyaratan: bawaan tidak membocorkan workspace_id', Object.keys(d0).sort().join() === 'agree_label,body,enabled,frequency,title,version')
+  check('persyaratan: tabel tertutup untuk tamu, anggota, orang luar', !!(await as('', 'select * from site_terms', 'anon')).error && !!(await as(A, 'select * from site_terms')).error && !!(await as(X, 'select * from site_terms')).error)
+  check('persyaratan: fungsi pengelola ditolak untuk tamu dan orang luar', !!(await as('', 'select terms_get()', 'anon')).error && !!(await as(X, 'select terms_get()')).error && !!(await save(X, true, 'J', 'B', 'S', 'once')).error && !!(await as('', `select terms_save(true,'J','B','S','once',false)`, 'anon')).error)
+  check('persyaratan: tamu tidak bisa memanggil fungsi bawaan internal', !!(await as('', 'select site_terms_default()', 'anon')).error)
+  check('persyaratan: anggota membaca bawaan lewat terms_get', (await as(A, 'select terms_get() s')).rows[0]?.s?.version === 1)
+  const s1 = await save(A, true, 'Rahasia Kami', 'Jangan dibagikan.\r\n- Satu\r\n- Dua', 'Saya setuju.', 'once')
+  check('persyaratan: simpan pertama = versi 1', !s1.error && s1.rows[0].v === 1, s1.error)
+  const d1 = await pt()
+  check('persyaratan: tamu menerima isi tersimpan (baris baru dinormalkan)', d1.title === 'Rahasia Kami' && d1.body === 'Jangan dibagikan.\n- Satu\n- Dua' && d1.agree_label === 'Saya setuju.' && d1.version === 1)
+  check('persyaratan: menyimpan isi yang sama tidak menaikkan versi', (await save(B, true, 'Rahasia Kami', 'Jangan dibagikan.\n- Satu\n- Dua', 'Saya setuju.', 'session')).rows[0]?.v === 1 && (await pt()).frequency === 'session')
+  check('persyaratan: mengubah frekuensi atau hidup/mati tidak menaikkan versi', (await save(A, false, 'Rahasia Kami', 'Jangan dibagikan.\n- Satu\n- Dua', 'Saya setuju.', 'once')).rows[0]?.v === 1 && (await pt()).enabled === false)
+  check('persyaratan: mengubah isi menaikkan versi', (await save(A, true, 'Rahasia Kami', 'Isi baru.', 'Saya setuju.', 'once')).rows[0]?.v === 2 && (await pt()).version === 2)
+  check('persyaratan: mengubah judul menaikkan versi', (await save(A, true, 'Judul Baru', 'Isi baru.', 'Saya setuju.', 'once')).rows[0]?.v === 3)
+  check('persyaratan: mengubah kalimat kotak centang menaikkan versi', (await save(A, true, 'Judul Baru', 'Isi baru.', 'Saya paham.', 'once')).rows[0]?.v === 4)
+  check('persyaratan: "minta setuju lagi" menaikkan versi walau isi sama', (await save(A, true, 'Judul Baru', 'Isi baru.', 'Saya paham.', 'once', true)).rows[0]?.v === 5 && (await pt()).version === 5)
+  check('persyaratan: hanya ada satu baris per ruang', (await db.query('select count(*)::int n from site_terms')).rows[0].n === 1)
+  const bad = [
+    ['judul kosong', ['', 'B', 'S', 'once']], ['judul 81 huruf', ['j'.repeat(81), 'B', 'S', 'once']],
+    ['isi kosong', ['J', '   ', 'S', 'once']], ['isi 3001 huruf', ['J', 'b'.repeat(3001), 'S', 'once']],
+    ['kalimat kosong', ['J', 'B', '', 'once']], ['kalimat 201 huruf', ['J', 'B', 's'.repeat(201), 'once']],
+    ['frekuensi tak dikenal', ['J', 'B', 'S', 'tiap-jam']],
+  ]
+  for (const [label, a] of bad) check(`persyaratan: ${label} ditolak`, !!(await save(A, true, ...a)).error)
+  check('persyaratan: karakter kontrol di judul ditolak', !!(await as(A, `select terms_save(true, E'ab\\x01c', 'B', 'S', 'once', false)`)).error)
+  check('persyaratan: karakter kontrol di isi ditolak', !!(await as(A, `select terms_save(true, 'J', E'ab\\x07c', 'S', 'once', false)`)).error)
+  check('persyaratan: isi 3000 huruf diterima', !(await save(A, true, 'J', 'b'.repeat(3000), 'S', 'once')).error)
+  check('persyaratan: gagal simpan tidak mengubah yang tersimpan', (await pt()).body === 'b'.repeat(3000))
+  check('persyaratan: HTML disimpan apa adanya sebagai teks', (await save(A, true, 'J', '<script>x</script>', 'S', 'once')).rows[0] && (await pt()).body === '<script>x</script>')
+  await db.exec(`delete from site_terms where workspace_id is not null`)
+}
+
 const unsafeDelete = readdirSync('supabase').filter((f) => f.endsWith('.sql') && !/cek_keamanan/.test(f)).flatMap((f) => (readFileSync(`supabase/${f}`, 'utf8').match(/^\s*delete from [\w.]+\s*;/gim) ?? []).map((m) => `${f}: ${m.trim()}`))
 check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase): ${unsafeDelete}`, unsafeDelete.length === 0)
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail')
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 

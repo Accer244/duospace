@@ -2,6 +2,7 @@ import { BookHeart, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { AccessManager } from '@/components/story/AccessManager'
 import { PublicChatManager } from '@/components/story/PublicChatManager'
+import { TermsManager } from '@/components/story/TermsManager'
 import { FavoriteManager } from '@/components/story/FavoriteManager'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -241,6 +242,7 @@ function StoryEditor({ workspaceId }: { workspaceId: string }) {
 
       <AccessManager />
       <PublicChatManager />
+      <TermsManager />
 
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Tambah bab' : 'Ubah bab'} variant="sheet">
         {editing && (
