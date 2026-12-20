@@ -1,5 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
+import { useSyncExternalStore } from 'react'
 import { Link, Outlet } from 'react-router-dom'
+import { PhotoStage } from '@/components/auth/PhotoStage'
 import { BrandMark } from '@/components/system/BrandMark'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { useStoryView, validKey } from '@/hooks/useStoryView'
@@ -13,19 +15,29 @@ function usePhoto(): string | null {
   return withPhoto.reduce((a, b) => (validKey(b.date) && b.date > a.date ? b : a)).src
 }
 
+const WIDE = '(min-width: 1024px)'
+/** True di layar lebar (panel foto di kiri); hanya satu foto, jadi hanya satu adegan 3D, yang dipasang. */
+function useWide(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia(WIDE)
+      m.addEventListener('change', cb)
+      return () => m.removeEventListener('change', cb)
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => false,
+  )
+}
+
 const TAGLINE = 'Dua orang,\nsatu ruang'
 
 export function AuthLayout() {
   const photo = usePhoto()
+  const wide = useWide()
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
       <aside className="relative hidden overflow-hidden border-r border-line bg-surface-2 lg:block">
-        {photo && (
-          <>
-            <img src={photo} alt="" className="absolute inset-0 size-full object-cover object-[50%_35%]" />
-            <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/75 via-black/10 to-black/30" />
-          </>
-        )}
+        {photo && wide && <PhotoStage photo={photo} region="inset-x-14 top-28 bottom-56" shade="bg-linear-to-t from-black/75 via-black/10 to-black/30" />}
         <div className={`absolute inset-x-0 top-0 flex items-center gap-3 p-14 ${photo ? 'text-white' : ''}`}>
           <BrandMark size={36} />
           <p className="text-lg font-medium">Duospace</p>
@@ -48,11 +60,10 @@ export function AuthLayout() {
         </div>
         <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-6">
           <div className="lg:hidden">
-            {photo && (
+            {photo && !wide && (
               <div className="relative mb-6 h-40 overflow-hidden rounded-3xl">
-                <img src={photo} alt="" className="size-full object-cover object-[50%_35%]" />
-                <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/70 to-transparent" />
-                <p className="absolute bottom-4 left-5 text-2xl leading-tight font-medium whitespace-pre-line text-white">{TAGLINE}</p>
+                <PhotoStage photo={photo} region="inset-y-2 right-3 w-[46%]" shade="bg-linear-to-t from-black/70 to-transparent" />
+                <p className="absolute bottom-4 left-5 max-w-[48%] text-2xl leading-tight font-medium whitespace-pre-line text-white">{TAGLINE}</p>
               </div>
             )}
             <div className="mb-6 flex items-center gap-3">

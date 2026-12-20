@@ -141,3 +141,7 @@ Jalankan juga `supabase/027_persyaratan.sql` (setelah 026, sekali) lalu `supabas
 
 Arah tampilan (hasil unslop, 19 Des 2026): tenang, hangat, rapi; dunia buku catatan bersama; tanda khas dua lingkaran solid (biru dan lavender) hanya di logo. Aturan yang dijaga: satu aksen di tampilan (`sky-deep`), lavender hanya untuk bot, seri kedua pada grafik dan logo; tanpa gradasi warna, cahaya, atau lingkaran hiasan; bobot huruf 400 dan 500; radius kontrol 10, kartu kecil 12, panel 20 (skala diatur di `@theme` pada `src/styles/index.css`, nama kelas Tailwind tetap); label tanpa huruf kapital berjarak lebar; teks terkecil 11px; gerak masuk singkat satu kali, tanpa animasi berulang kecuali indikator memuat.
 
+
+### Kartu foto 3D di halaman masuk
+
+Panel foto di halaman masuk (spanduk di HP) menampilkan foto bab terbaru dari Cerita Kami sebagai kartu cetak tipis 3D yang miring halus mengikuti kursor, atau bergoyang pelan sendiri di layar sentuh. Foto di belakangnya diburamkan. Kodenya: `src/components/auth/PhotoStage.tsx` (pengatur) dan `PhotoCard3D.tsx` (adegan Three.js). Three.js (sekitar 132 KB gzip) berada di berkas terpisah dan baru diunduh di halaman masuk. Kembali ke foto penuh seperti biasa bila: pengguna memilih gerak dikurangi (`prefers-reduced-motion`), mode hemat data aktif, WebGL tidak tersedia, atau foto gagal dimuat (foto dari asal lain harus mengirim header CORS). Animasi berhenti saat tab tersembunyi atau panel tidak terlihat. Hanya satu adegan yang dipasang sesuai lebar layar (batas 1024 px).
