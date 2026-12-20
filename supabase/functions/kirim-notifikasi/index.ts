@@ -22,6 +22,14 @@ const cors = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
+/** Perbandingan rahasia dengan waktu yang tidak bergantung pada letak karakter yang berbeda. */
+function sameSecret(a: string | null, b: string): boolean {
+  if (a === null || a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...cors } })
 
@@ -32,7 +40,7 @@ Deno.serve(async (req) => {
   // (bukan x-cron-secret) dan HANYA dikirim ke perangkat milik pemakai itu sendiri.
   const bearer = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
   const secret = Deno.env.get('CRON_SECRET')
-  const isCron = !!secret && req.headers.get('x-cron-secret') === secret
+  const isCron = !!secret && sameSecret(req.headers.get('x-cron-secret'), secret)
   const isTest = !isCron && bearer !== '' && (await req.clone().json().catch(() => ({})))?.tes === true
   if (!isCron && !isTest) return json({ error: 'forbidden' }, 403)
 
