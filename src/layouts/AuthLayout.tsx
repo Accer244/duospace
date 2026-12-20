@@ -6,13 +6,15 @@ import { BrandMark } from '@/components/system/BrandMark'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { useStoryView, validKey } from '@/hooks/useStoryView'
 
-/** Foto bab terbaru yang punya gambar; null bila belum ada, lalu panel tampil polos. */
-function usePhoto(): string | null {
+/** Foto bab-bab yang punya gambar, terbaru dulu (maks. 8); kosong bila belum ada. Yang pertama dipakai sebagai foto statis. */
+function usePhotos(): string[] {
   const view = useStoryView()
-  if (!view) return null
-  const withPhoto = view.chapters.filter((c) => c.src)
-  if (withPhoto.length === 0) return null
-  return withPhoto.reduce((a, b) => (validKey(b.date) && b.date > a.date ? b : a)).src
+  if (!view) return []
+  return view.chapters
+    .filter((c) => c.src)
+    .sort((a, b) => (validKey(b.date) ? b.date : '').localeCompare(validKey(a.date) ? a.date : ''))
+    .slice(0, 8)
+    .map((c) => c.src as string)
 }
 
 const WIDE = '(min-width: 1024px)'
@@ -32,12 +34,13 @@ function useWide(): boolean {
 const TAGLINE = 'Dua orang,\nsatu ruang'
 
 export function AuthLayout() {
-  const photo = usePhoto()
+  const photos = usePhotos()
+  const photo = photos[0] ?? null
   const wide = useWide()
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
       <aside className="relative hidden overflow-hidden border-r border-line bg-surface-2 lg:block">
-        {photo && wide && <PhotoStage photo={photo} region="inset-x-14 top-28 bottom-56" shade="bg-linear-to-t from-black/75 via-black/10 to-black/30" />}
+        {photo && wide && <PhotoStage photos={photos} shade="bg-linear-to-t from-black/75 via-black/10 to-black/30" />}
         <div className={`absolute inset-x-0 top-0 flex items-center gap-3 p-14 ${photo ? 'text-white' : ''}`}>
           <BrandMark size={36} />
           <p className="text-lg font-medium">Duospace</p>
@@ -62,7 +65,7 @@ export function AuthLayout() {
           <div className="lg:hidden">
             {photo && !wide && (
               <div className="relative mb-6 h-40 overflow-hidden rounded-3xl">
-                <PhotoStage photo={photo} region="inset-y-2 right-3 w-[46%]" shade="bg-linear-to-t from-black/70 to-transparent" />
+                <PhotoStage photos={photos} compact shade="bg-linear-to-t from-black/70 to-transparent" />
                 <p className="absolute bottom-4 left-5 max-w-[48%] text-2xl leading-tight font-medium whitespace-pre-line text-white">{TAGLINE}</p>
               </div>
             )}
