@@ -11,6 +11,7 @@ import { authErrorMessage } from '@/utils/authErrors'
 import { cn } from '@/utils/cn'
 
 const FREQUENCY: { value: TermsFrequency; title: string; text: string }[] = [
+  { value: 'every5h', title: 'Setiap 5 jam', text: 'Ditanya lagi 5 jam setelah menyetujui, juga bila halaman dibiarkan terbuka. Pengingat yang terus muncul.' },
   { value: 'once', title: 'Sekali per perangkat', text: 'Ditanya lagi hanya bila persyaratan diubah.' },
   { value: 'session', title: 'Setiap membuka website', text: 'Ditanya lagi setiap pengunjung membuka website di tab atau jendela baru.' },
 ]

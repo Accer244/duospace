@@ -1,5 +1,5 @@
 -- DUOSPACE Tahap 20: halaman Cek Kesehatan (Pengaturan > Cek kesehatan sistem).
--- Jalankan di SQL Editor, SETELAH 027_persyaratan.sql (aman diulang: memakai create or replace).
+-- Jalankan di SQL Editor, SETELAH 028_persyaratan_5jam.sql (aman diulang: memakai create or replace).
 --
 -- Fungsi health_check() hanya membaca dan hanya bisa dipanggil anggota ruang yang sudah masuk. Hasilnya daftar
 -- pemeriksaan (id, grup, label, status, detail) untuk: migrasi yang sudah dijalankan, keamanan akses tamu,
@@ -88,6 +88,10 @@ begin
       and exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'public_terms');
   v := v || public.health_row('mig-027', 'Database', 'Persyaratan sebelum membuka website (027)', case when v_ok then 'ok' else 'bad' end,
     case when v_ok then 'Tabel dan fungsi persyaratan ada.' else 'Belum dijalankan: supabase/027_persyaratan.sql.' end);
+
+  v_ok := exists (select 1 from pg_constraint where conrelid = 'public.site_terms'::regclass and conname = 'site_terms_frequency_check' and pg_get_constraintdef(oid) like '%every5h%');
+  v := v || public.health_row('mig-028', 'Database', 'Persyaratan tampil tiap 5 jam (028)', case when v_ok then 'ok' else 'bad' end,
+    case when v_ok then 'Pilihan frekuensi 5 jam tersedia.' else 'Belum dijalankan: supabase/028_persyaratan_5jam.sql.' end);
 
   -- ---------- Keamanan: apa yang bisa dilakukan tamu (anon) ----------
   begin

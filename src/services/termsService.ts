@@ -5,7 +5,7 @@ import { DEFAULT_TERMS, type Terms } from '@/types/terms'
 function parse(d: unknown): Terms | null {
   const t = d as Partial<Terms> | null
   if (!t || typeof t.enabled !== 'boolean' || typeof t.title !== 'string' || typeof t.body !== 'string' || typeof t.agree_label !== 'string') return null
-  if (t.frequency !== 'once' && t.frequency !== 'session') return null
+  if (t.frequency !== 'once' && t.frequency !== 'session' && t.frequency !== 'every5h') return null
   if (typeof t.version !== 'number' || t.version < 1) return null
   return { enabled: t.enabled, title: t.title, body: t.body, agree_label: t.agree_label, frequency: t.frequency, version: t.version }
 }

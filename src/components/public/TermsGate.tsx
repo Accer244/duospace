@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Spinner } from '@/components/ui/Spinner'
 import { useAuth } from '@/hooks/useAuth'
-import { hasAgreed, rememberAgreement } from '@/lib/termsConsent'
+import { hasAgreed, msUntilExpiry, rememberAgreement } from '@/lib/termsConsent'
 import { fetchTerms } from '@/services/termsService'
 import type { Terms } from '@/types/terms'
 
@@ -68,7 +68,9 @@ function TermsScreen({ terms, onAgree }: { terms: Terms; onAgree: () => void }) 
               <p className="mt-4 text-sm text-ink-soft">
                 {terms.frequency === 'session'
                   ? 'Kamu akan ditanya lagi setiap membuka website ini di tab baru.'
-                  : 'Persetujuanmu diingat di perangkat ini sampai persyaratan berubah.'}
+                  : terms.frequency === 'every5h'
+                    ? 'Persetujuanmu berlaku 5 jam; setelah itu kamu akan ditanya lagi.'
+                    : 'Persetujuanmu diingat di perangkat ini sampai persyaratan berubah.'}
               </p>
             </>
           )}
@@ -85,7 +87,7 @@ function TermsScreen({ terms, onAgree }: { terms: Terms; onAgree: () => void }) 
 export function TermsGate() {
   const { loading, session } = useAuth()
   const [terms, setTerms] = useState<Terms | null>(null)
-  const [agreedNow, setAgreedNow] = useState(false)
+  const [tick, setTick] = useState(0) // dinaikkan agar pemeriksaan persetujuan diulang (setelah setuju, saat kedaluwarsa, saat tab kembali dibuka)
 
   useEffect(() => {
     let alive = true
@@ -101,19 +103,37 @@ export function TermsGate() {
     if (member && terms) rememberAgreement(terms.frequency, terms.version)
   }, [member, terms])
 
+  // Mode 5 jam: layar muncul lagi saat persetujuan kedaluwarsa, termasuk bila halaman dibiarkan terbuka.
+  // Pengatur waktu bisa tertunda di tab tersembunyi, jadi dicek ulang juga saat tab kembali terlihat.
+  useEffect(() => {
+    if (!terms || member || !terms.enabled) return
+    const left = msUntilExpiry(terms.frequency, terms.version)
+    const timer = left === null ? undefined : window.setTimeout(() => setTick((n) => n + 1), Math.min(left + 50, 2_000_000_000))
+    const recheck = () => {
+      if (document.visibilityState === 'visible' && msUntilExpiry(terms.frequency, terms.version) === 0) setTick((n) => n + 1)
+    }
+    document.addEventListener('visibilitychange', recheck)
+    window.addEventListener('focus', recheck)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', recheck)
+      window.removeEventListener('focus', recheck)
+    }
+  }, [terms, member, tick])
+
   if (loading || !terms)
     return (
       <div className="grid min-h-dvh place-items-center">
         <Spinner className="size-8 text-sky-deep" />
       </div>
     )
-  if (member || !terms.enabled || agreedNow || hasAgreed(terms.frequency, terms.version)) return <Outlet />
+  if (member || !terms.enabled || hasAgreed(terms.frequency, terms.version)) return <Outlet />
   return (
     <TermsScreen
       terms={terms}
       onAgree={() => {
         rememberAgreement(terms.frequency, terms.version)
-        setAgreedNow(true)
+        setTick((n) => n + 1)
       }}
     />
   )
