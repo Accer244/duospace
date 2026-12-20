@@ -65,9 +65,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (userId) await load(userId)
   }, [userId, load])
 
+  // Keluar harus selalu berhasil di perangkat ini. Bila Supabase gagal (kunci tab macet, server menolak, sinyal buruk),
+  // sesi di perangkat ini dihapus sendiri dari penyimpanan; token di server kedaluwarsa dengan sendirinya.
   const signOut = useCallback(async () => {
-    const { error } = (await supabase?.auth.signOut({ scope: 'local' })) ?? { error: null }
-    if (error) throw error
+    try {
+      const { error } = (await supabase?.auth.signOut({ scope: 'local' })) ?? { error: null }
+      if (error) throw error
+    } catch {
+      try {
+        for (const key of Object.keys(localStorage)) {
+          if (/^sb-.+-auth-token(-code-verifier|-user)?$/.test(key)) localStorage.removeItem(key)
+        }
+      } catch {
+        /* penyimpanan diblokir: sesi di memori tetap dibuang di bawah */
+      }
+      setSession(null)
+    }
     clearLoginPass()
   }, [])
 
