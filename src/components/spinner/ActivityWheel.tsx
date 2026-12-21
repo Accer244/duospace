@@ -4,7 +4,7 @@ import type { ActivityOption } from '@/types/spinner'
 import { randomIndex, randomUnit, targetRotation } from '@/utils/spinner'
 
 const R = 140
-const SPIN_MS = 5200
+const SPIN_MS = 30000
 
 function point(angleDeg: number, r: number): [number, number] {
   const a = ((angleDeg - 90) * Math.PI) / 180
