@@ -13,7 +13,7 @@ export type SpinSpeed = 'fast' | 'normal' | 'slow'
 
 /** Lama putaran (milidetik) dan jumlah putaran penuh minimum untuk tiap pilihan; putaran tambahan acak 0..extra-1. */
 export const SPEEDS: Record<SpinSpeed, { label: string; ms: number; turns: number; extra: number }> = {
-  fast: { label: 'Cepat', ms: 2500, turns: 3, extra: 2 },
-  normal: { label: 'Sedang', ms: 5200, turns: 5, extra: 3 },
-  slow: { label: 'Lama', ms: 9000, turns: 8, extra: 3 },
+  fast: { label: 'Cepat', ms: 10000, turns: 9, extra: 2 },
+  normal: { label: 'Sedang', ms: 25000, turns: 20, extra: 3 },
+  slow: { label: 'Lama', ms: 50000, turns: 48, extra: 3 },
 }
