@@ -9,6 +9,7 @@
     "test:upcoming": "node tests/upcoming.mjs",
     "test:backup": "node tests/backup.mjs",
     "test:pass": "node tests/login-pass.mjs",
+    "test:spinner": "node tests/spinner.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/spa-fallback.mjs",
     "typecheck": "tsc -b",

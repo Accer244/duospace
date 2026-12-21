@@ -762,6 +762,26 @@ await db.exec(`delete from login_attempts where id > 0`)
   await db.exec(`delete from site_terms where workspace_id is not null`)
 }
 
+// ---- Spinner aktivitas (029) ----
+await as(A, `delete from activity_options where id is not null`)
+const ins = (u, w, title) => as(u, `insert into activity_options (workspace_id,title) values ('${w}','${title}')`)
+check('spinner: anggota menambah aktivitas', !(await ins(A, ws, 'Nonton film')).error)
+check('spinner: pasangan ikut membaca daftar', (await as(B, 'select * from activity_options')).rows.length === 1)
+check('spinner: nama sama (beda huruf) ditolak', !!(await ins(B, ws, ' nonton FILM ')).error)
+check('spinner: judul kosong ditolak', !!(await ins(A, ws, '   ')).error)
+check('spinner: judul lebih dari 60 karakter ditolak', !!(await ins(A, ws, 'x'.repeat(61))).error)
+check('spinner: orang luar tidak bisa menambah ke ruang ini', !!(await ins(X, ws, 'Curang')).error)
+check('spinner: orang luar tidak melihat daftar', (await as(X, 'select * from activity_options')).rows.length === 0)
+check('spinner: pasangan boleh mematikan aktivitas', !(await as(B, `update activity_options set enabled = false where title = 'Nonton film'`)).error && (await as(A, `select enabled from activity_options`)).rows[0].enabled === false)
+check('spinner: pembuat tidak bisa diubah lewat update', !!(await as(B, `update activity_options set created_by = '${B}' where id is not null`)).error)
+for (let i = 2; i <= 20; i++) await ins(A, ws, 'Aktivitas ' + i)
+check('spinner: tepat 20 aktivitas tersimpan', (await as(A, 'select * from activity_options')).rows.length === 20)
+check('spinner: aktivitas ke-21 ditolak', !!(await ins(A, ws, 'Terlalu banyak')).error)
+check('spinner: pasangan boleh menghapus', !(await as(B, `delete from activity_options where title = 'Aktivitas 2'`)).error && (await as(A, 'select * from activity_options')).rows.length === 19)
+check('spinner: orang luar tidak bisa menghapus', ((await as(X, `delete from activity_options where id is not null`)).rowCount ?? 0) === 0 && (await as(A, 'select * from activity_options')).rows.length === 19)
+check('spinner: anon ditolak', !!(await as('', 'select * from activity_options', 'anon')).error)
+await as(A, `delete from activity_options where id is not null`)
+
 const unsafeDelete = readdirSync('supabase').filter((f) => f.endsWith('.sql') && !/cek_keamanan/.test(f)).flatMap((f) => (readFileSync(`supabase/${f}`, 'utf8').match(/^\s*delete from [\w.]+\s*;/gim) ?? []).map((m) => `${f}: ${m.trim()}`))
 check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase): ${unsafeDelete}`, unsafeDelete.length === 0)
 

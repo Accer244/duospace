@@ -3,6 +3,7 @@ import {
   CircleCheckBig,
   Gift,
   House,
+  Dices,
   Images,
   BookHeart,
   MessagesSquare,
@@ -87,6 +88,15 @@ export const NAV_ITEMS: NavItem[] = [
     stage: 8,
     emptyTitle: 'Belum ada target',
     emptyDescription: 'Target pribadi maupun bersama beserta progresnya akan tampil di sini.',
+  },
+  {
+    to: '/spinner',
+    label: 'Spinner',
+    icon: Dices,
+    description: 'Putar roda untuk memilih aktivitas secara acak.',
+    stage: 23,
+    emptyTitle: 'Belum ada aktivitas',
+    emptyDescription: 'Tambahkan aktivitas yang ingin kalian lakukan, lalu putar rodanya.',
   },
   {
     to: '/gallery',

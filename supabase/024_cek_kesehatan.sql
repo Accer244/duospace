@@ -84,6 +84,10 @@ begin
   v := v || public.health_row('mig-026', 'Database', 'Batas login (026)', case when v_ok then 'ok' else 'bad' end,
     case when v_ok then 'Tabel hitungan dan fungsi batas login ada.' else 'Belum dijalankan: supabase/026_batas_login.sql.' end);
 
+  v_ok := to_regclass('public.activity_options') is not null;
+  v := v || public.health_row('mig-029', 'Database', 'Spinner aktivitas (029)', case when v_ok then 'ok' else 'bad' end,
+    case when v_ok then 'Tabel daftar aktivitas ada.' else 'Belum dijalankan: supabase/029_spinner_aktivitas.sql.' end);
+
   v_ok := to_regclass('public.site_terms') is not null
       and exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'public_terms');
   v := v || public.health_row('mig-027', 'Database', 'Persyaratan sebelum membuka website (027)', case when v_ok then 'ok' else 'bad' end,
