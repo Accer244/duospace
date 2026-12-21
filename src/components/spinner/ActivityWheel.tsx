@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
-import type { ActivityOption } from '@/types/spinner'
+import { SPEEDS, type ActivityOption, type SpinSpeed } from '@/types/spinner'
 import { randomIndex, randomUnit, targetRotation } from '@/utils/spinner'
 
 const R = 140
-const SPIN_MS = 30000
 
 function point(angleDeg: number, r: number): [number, number] {
   const a = ((angleDeg - 90) * Math.PI) / 180
@@ -38,13 +37,15 @@ interface WheelProps {
   onResult: (option: ActivityOption) => void
   winnerId: string | null
   onSpinStart: () => void
+  speed: SpinSpeed
 }
 
 /** Roda pemilih acak. Hasil ditentukan lebih dulu dengan crypto, lalu roda diputar sampai berhenti tepat di irisan itu. */
-export function ActivityWheel({ options, onResult, winnerId, onSpinStart }: WheelProps) {
+export function ActivityWheel({ options, onResult, winnerId, onSpinStart, speed }: WheelProps) {
   const n = options.length
   const [rotation, setRotation] = useState(0)
   const [spinning, setSpinning] = useState(false)
+  const [duration, setDuration] = useState<number>(SPEEDS[speed].ms)
   const timer = useRef<number | undefined>(undefined)
   const pending = useRef<ActivityOption | null>(null)
 
@@ -65,13 +66,15 @@ export function ActivityWheel({ options, onResult, winnerId, onSpinStart }: Whee
     if (spinning || n < 2) return
     const index = randomIndex(n)
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const next = targetRotation(rotation, index, n, reduce ? 0 : 5 + randomIndex(3), randomUnit())
+    const cfg = SPEEDS[speed]
+    setDuration(cfg.ms)
+    const next = targetRotation(rotation, index, n, reduce ? 0 : cfg.turns + randomIndex(cfg.extra), randomUnit())
     pending.current = options[index]!
     onSpinStart()
     setSpinning(true)
     setRotation(next)
     // Cadangan bila transisi tidak pernah selesai (tab tersembunyi, gerak dikurangi).
-    timer.current = window.setTimeout(finish, reduce ? 50 : SPIN_MS + 400)
+    timer.current = window.setTimeout(finish, reduce ? 50 : cfg.ms + 400)
   }
 
   const fontSize = n <= 8 ? 13 : n <= 14 ? 12 : 11
@@ -84,7 +87,7 @@ export function ActivityWheel({ options, onResult, winnerId, onSpinStart }: Whee
           <g
             style={{
               transform: `rotate(${rotation}deg)`,
-              transition: spinning ? `transform ${SPIN_MS}ms cubic-bezier(0.14, 0.62, 0.12, 1)` : 'none',
+              transition: spinning ? `transform ${duration}ms cubic-bezier(0.14, 0.62, 0.12, 1)` : 'none',
               transformOrigin: '0 0',
             }}
             onTransitionEnd={finish}

@@ -8,10 +8,11 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useAuth } from '@/hooks/useAuth'
 import { useLive } from '@/hooks/useLive'
+import { useSpinSpeed } from '@/hooks/useSpinSpeed'
 import { useToast } from '@/hooks/useToast'
 import { addActivity, deleteActivity, listActivities, setActivityEnabled } from '@/services/spinnerService'
 import type { Membership } from '@/types/auth'
-import { MAX_ACTIVITIES, type ActivityOption } from '@/types/spinner'
+import { MAX_ACTIVITIES, SPEEDS, type ActivityOption, type SpinSpeed } from '@/types/spinner'
 import { authErrorMessage } from '@/utils/authErrors'
 import { QUICK_IDEAS } from '@/utils/spinner'
 
@@ -35,6 +36,8 @@ function Spinner({ membership }: { membership: Membership }) {
   const [title, setTitle] = useState('')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<ActivityOption | null>(null)
+  const { speed, setSpeed } = useSpinSpeed()
+  const [spinning, setSpinning] = useState(false)
 
   const all = data ?? []
   const active = all.filter((o) => o.enabled)
@@ -77,8 +80,35 @@ function Spinner({ membership }: { membership: Membership }) {
           {data === null ? (
             <Skeleton className="mx-auto aspect-square w-full max-w-[22rem] rounded-full" />
           ) : (
-            <ActivityWheel options={active} winnerId={result?.id ?? null} onSpinStart={() => setResult(null)} onResult={setResult} />
+            <ActivityWheel
+              options={active}
+              winnerId={result?.id ?? null}
+              speed={speed}
+              onSpinStart={() => {
+                setResult(null)
+                setSpinning(true)
+              }}
+              onResult={(o) => {
+                setSpinning(false)
+                setResult(o)
+              }}
+            />
           )}
+          <div role="radiogroup" aria-label="Lama putaran" className="mx-auto mt-5 grid max-w-[22rem] grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1">
+            {(Object.keys(SPEEDS) as SpinSpeed[]).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={speed === k}
+                disabled={spinning}
+                onClick={() => setSpeed(k)}
+                className={`min-h-10 rounded-lg text-sm transition-colors disabled:opacity-60 ${speed === k ? 'bg-surface font-medium text-ink shadow-sm' : 'text-ink-soft hover:text-ink'}`}
+              >
+                {SPEEDS[k].label}
+              </button>
+            ))}
+          </div>
           <div aria-live="polite" className="mt-6 min-h-16 text-center">
             {result && (
               <>
