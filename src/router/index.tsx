@@ -44,6 +44,12 @@ export const router = createBrowserRouter(
       hydrateFallbackElement: loading,
       children: [
         {
+          path: '/game',
+          lazy: page(() => import('@/pages/GamePage'), 'GamePage'),
+          errorElement: <RouteErrorPage />,
+          hydrateFallbackElement: loading,
+        },
+        {
           path: '/',
           lazy: page(() => import('@/pages/StoryPage'), 'StoryPage'),
           errorElement: <RouteErrorPage />,

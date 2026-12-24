@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Gamepad2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
@@ -12,10 +12,12 @@ interface Props {
   member: boolean
   /** Tujuan tombol "Kembali" untuk anggota. */
   backTo: string
+  /** Halaman publik yang sedang dibuka, untuk menandai tautannya. */
+  current?: 'game'
 }
 
 /** Kepala halaman depan: merek, tema, dan tombol Masuk (anggota: Kembali). */
-export function PublicHeader({ member, backTo }: Props) {
+export function PublicHeader({ member, backTo, current }: Props) {
   const access = useAccess()
   const navigate = useNavigate()
   const [asking, setAsking] = useState(false)
@@ -35,6 +37,20 @@ export function PublicHeader({ member, backTo }: Props) {
           Duospace
         </span>
         <div className="flex items-center gap-1">
+          {current === 'game' ? (
+            <Link to="/" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm text-ink-soft transition-colors hover:text-ink">
+              Beranda
+            </Link>
+          ) : (
+            <Link
+              to="/game"
+              aria-label="Main catur"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm text-ink-soft transition-colors hover:text-ink"
+            >
+              <Gamepad2 className="size-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Game</span>
+            </Link>
+          )}
           <ThemeToggle />
           {member ? (
             <Link

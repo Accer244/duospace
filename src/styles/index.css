@@ -284,3 +284,11 @@
     animation: none;
   }
 }
+
+/* Bidak catur: putih berisi terang, hitam berisi gelap, garis tepi kebalikannya agar terbaca di kedua warna petak. */
+.piece-w { fill: #fbfbfd; stroke: #2a3040; }
+.piece-b { fill: #2a3040; stroke: #f1f3f8; }
+.piece-w .piece-eye { fill: #2a3040; stroke: none; }
+.piece-b .piece-eye { fill: #f1f3f8; stroke: none; }
+.piece-w .piece-line { fill: none; stroke: #2a3040; }
+.piece-b .piece-line { fill: none; stroke: #f1f3f8; }
