@@ -56,6 +56,21 @@ export function MonopolyPage() {
     return () => clearInterval(id)
   }, [session, call])
 
+  // Hasil lemparan ditahan 10 detik: selama dadu berputar, yang tampil masih keadaan sebelumnya.
+  const [settled, setSettled] = useState<{ key: string; state: State } | null>(null)
+  const latest = room?.state
+  const rollKey = latest?.msg.includes(' melempar ') ? `${latest.round}|${latest.msg}` : ''
+  const rolling = settled !== null && rollKey !== '' && rollKey !== settled.key
+  useEffect(() => {
+    if (!latest) setSettled(null)
+    else if (!rolling) setSettled((old) => ({ key: rollKey || (old?.key ?? ''), state: latest }))
+  }, [latest, rolling, rollKey])
+  useEffect(() => {
+    if (!rolling) return
+    const id = setTimeout(() => setSettled((old) => old && { ...old, key: rollKey }), 10000)
+    return () => clearTimeout(id)
+  }, [rolling, rollKey])
+
   async function enter(action: 'create' | 'join') {
     setBusy(true)
     const s = { code: action === 'join' ? code.trim().toUpperCase() : '', token: newToken() }
@@ -117,7 +132,8 @@ export function MonopolyPage() {
     )
   }
 
-  const { state: s, me } = room
+  const { me } = room
+  const s = rolling ? settled.state : room.state
   const mine = s.turn === me && !s.players[me]?.out
   const here = s.players[me]?.pos ?? 0
 
@@ -156,7 +172,7 @@ export function MonopolyPage() {
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
         <div ref={view} className="min-h-[18rem] flex-1 overflow-auto" style={{ touchAction: 'pan-x pan-y' }}>
-          <Board players={s.players} owner={s.owner} turn={s.turn} size={size * zoom} dice={s.dice} round={s.round} msg={s.msg} picked={picked} onPick={setPicked} />
+          <Board players={s.players} owner={s.owner} turn={s.turn} size={size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} msg={s.msg} picked={picked} onPick={setPicked} />
         </div>
         <aside className="flex shrink-0 flex-col gap-2 lg:w-72 lg:justify-center">
           <ul className="grid grid-cols-2 gap-2 lg:grid-cols-1">
@@ -183,11 +199,11 @@ export function MonopolyPage() {
             <div className="sticky bottom-0 flex gap-2">
               {mine && s.phase === 'buy' ? (
                 <>
-                  <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy} onClick={() => { setPicked(null); void act('buy') }}>Beli {NAMES[here]} ({priceOf(here)})</button>
-                  <button className={`${btn} min-h-14 bg-surface`} disabled={busy} onClick={() => void act('skip')}>Lewati</button>
+                  <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || rolling} onClick={() => { setPicked(null); void act('buy') }}>Beli {NAMES[here]} ({priceOf(here)})</button>
+                  <button className={`${btn} min-h-14 bg-surface`} disabled={busy || rolling} onClick={() => void act('skip')}>Lewati</button>
                 </>
               ) : (
-                <button className={`${primary} min-h-14 flex-1 text-base`} disabled={!mine || busy} onClick={() => { setPicked(null); void act('roll') }}>{mine ? 'Lempar dadu' : `Giliran ${s.players[s.turn]?.name}`}</button>
+                <button className={`${primary} min-h-14 flex-1 text-base`} disabled={!mine || busy || rolling} onClick={() => { setPicked(null); void act('roll') }}>{rolling ? 'Dadu berputar…' : mine ? 'Lempar dadu' : `Giliran ${s.players[s.turn]?.name}`}</button>
               )}
               {!mine && (room.idle ?? 0) > 120 && <button className={`${btn} bg-surface`} onClick={() => void act('timeout')}>Keluarkan yang diam</button>}
             </div>

@@ -24,9 +24,35 @@ const BANDS = ['#f59e0b', '#14b8a6', '#ec4899', '#84cc16']
 const cell = (i: number): [number, number] => (i < 7 ? [8, 8 - i] : i < 14 ? [15 - i, 1] : i < 21 ? [1, i - 13] : [i - 20, 8])
 const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]
 
-export function Die({ value }: { value: number }) {
+// Tiga posisi rumah di sekeliling petak.
+const HOUSES = ['left-[0.1em] top-[0.65em]', 'right-[0.1em] top-[0.65em]', 'right-[0.1em] bottom-[0.15em]']
+
+function House({ color, delay, className }: { color: string; delay: number; className: string }) {
   return (
-    <span role="img" aria-label={`Dadu ${value}`} className="grid grid-cols-3 grid-rows-3 rounded-[22%] bg-white p-[0.35em] shadow-[0_0.3em_0_#b9c4cc] motion-safe:animate-[roll_.45s_ease-out]" style={{ width: '3.6em', height: '3.6em' }}>
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={`pointer-events-none absolute size-[1.35em] motion-safe:animate-[build_.7s_cubic-bezier(.3,1.6,.5,1)_both] ${className}`} style={{ animationDelay: `${delay}s` }}>
+      <path d="M12 2 1 11h3v11h16V11h3z" fill={color} stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M10 22v-7h4v7z" fill="#fff" />
+    </svg>
+  )
+}
+
+export function Die({ value: final, rolling }: { value: number; rolling: boolean }) {
+  const [face, setFace] = useState(final)
+  useEffect(() => {
+    if (!rolling) return
+    let id = 0
+    let wait = 80
+    const spin = () => {
+      setFace(1 + Math.floor(Math.random() * 6))
+      wait = Math.min(450, wait * 1.03) // makin lama makin pelan
+      id = window.setTimeout(spin, wait)
+    }
+    spin()
+    return () => clearTimeout(id)
+  }, [rolling])
+  const value = rolling ? face : final
+  return (
+    <span role="img" aria-label={rolling ? 'Dadu berputar' : `Dadu ${value}`} className="grid grid-cols-3 grid-rows-3 rounded-[22%] bg-white p-[0.35em] shadow-[0_0.3em_0_#b9c4cc] " style={{ width: '3.6em', height: '3.6em', animation: rolling ? 'tumble 1s cubic-bezier(.4,.1,.6,.9) infinite' : undefined }}>
       {Array.from({ length: 9 }, (_, i) => <span key={i} className={`m-auto size-[0.65em] rounded-full ${PIPS[value]?.includes(i) ? 'bg-[#10262f]' : ''}`} />)}
     </span>
   )
@@ -55,17 +81,18 @@ interface Props {
   turn: number
   size: number
   dice?: number[]
+  rolling: boolean
   round: number
   msg: string
   picked: number | null
   onPick: (i: number) => void
 }
 
-export function Board({ players, owner, turn, size, dice, round, msg, picked, onPick }: Props) {
+export function Board({ players, owner, turn, size, dice, rolling, round, msg, picked, onPick }: Props) {
   const shown = useWalk(players)
   return (
     <div className="relative mx-auto grid grid-cols-8 grid-rows-8 gap-[0.25em] rounded-[1.4em] bg-[#0b2e3a] p-[0.5em] shadow-xl" style={{ width: size, height: size, fontSize: size / 42 }}>
-      <style>{'@keyframes roll{from{transform:rotate(-200deg) scale(.5)}}'}</style>
+      <style>{'@keyframes tumble{25%{transform:translateY(-.7em) rotate(90deg)}50%{transform:rotate(180deg) scale(1.1)}75%{transform:translateY(-.4em) rotate(270deg)}to{transform:rotate(360deg)}}@keyframes build{from{transform:translateY(-1.5em) scale(0);opacity:0}}'}</style>
       {NAMES.map((label, i) => {
         const [row, col] = cell(i)
         const special = SPECIAL[i]
@@ -78,6 +105,7 @@ export function Board({ players, owner, turn, size, dice, round, msg, picked, on
             {special ? <special.Icon style={{ width: '1.8em', height: '1.8em' }} /> : <span className="absolute inset-x-0 top-0 h-[0.55em]" style={{ background: BANDS[Math.floor(i / 7)] }} />}
             <span className="mt-[0.3em] max-w-full truncate px-[0.1em] font-medium" style={{ fontSize: label.length > 8 ? '0.78em' : '0.95em' }}>{label}</span>
             {!special && <span className="mt-[0.2em] text-[0.8em] opacity-70">{priceOf(i)}</span>}
+            {own !== undefined && HOUSES.map((pos, h) => <House key={`${own}-${h}`} color={COLORS[own]!} delay={h * 0.25} className={pos} />)}
             {here.length > 0 && (
               <span className="absolute inset-0 flex flex-wrap items-end justify-center gap-[0.1em] pb-[0.15em]">
                 {here.map(({ p, n }) => (
@@ -91,10 +119,10 @@ export function Board({ players, owner, turn, size, dice, round, msg, picked, on
       <div className="flex flex-col items-center justify-center gap-[0.8em] rounded-[1em] bg-[radial-gradient(circle,#1a6374,#0f4352)] p-[1em] text-center text-white" style={{ gridRow: '2 / 8', gridColumn: '2 / 8' }}>
         <p className="text-[2.2em] font-medium leading-none">Juragan Kota</p>
         <p className="opacity-75">Putaran {round} dari 20</p>
-        <div key={`${round}-${turn}-${dice?.join()}`} className="flex gap-[1em]">
-          {(dice ?? [1, 1]).map((d, i) => <Die key={i} value={d} />)}
+        <div className="flex gap-[1em]">
+          {(dice ?? [1, 1]).map((d, i) => <Die key={i} value={d} rolling={rolling} />)}
         </div>
-        <p aria-live="polite" className="max-w-full rounded-[0.8em] bg-black/25 px-[0.9em] py-[0.5em] text-[1.1em]">{msg}</p>
+        <p aria-live="polite" className="max-w-full rounded-[0.8em] bg-black/25 px-[0.9em] py-[0.5em] text-[1.1em]">{rolling ? 'Dadu sedang berputar…' : msg}</p>
       </div>
     </div>
   )
