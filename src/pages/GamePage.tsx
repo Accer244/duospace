@@ -1,5 +1,6 @@
+import { Link } from 'react-router-dom'
 import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
-import { Check, Copy, FlipVertical2, Flag, LogOut, Menu, Plus, Undo2, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react'
+import { Check, Copy, FlipVertical2, Flag, LogOut, Plus, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ChessBoard, type BoardCell } from '@/components/game/ChessBoard'
@@ -11,7 +12,6 @@ import { Modal } from '@/components/ui/Modal'
 import { useAuth } from '@/hooks/useAuth'
 import { useChessEngine } from '@/hooks/useChessEngine'
 import { useChessRoom } from '@/hooks/useChessRoom'
-import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { LEVELS, type Level } from '@/lib/chess/engine'
 import { COLOR_NAME, PIECE_NAMES, replay, statusOf } from '@/lib/chess/status'
 import { normalizeCode, CODE_RE } from '@/services/chessRoomService'
@@ -28,19 +28,6 @@ interface Saved {
 }
 
 const KEY = 'duospace-chess'
-const ZOOM_KEY = 'duospace-chess-zoom'
-const ZOOM_MIN = 0.5
-const ZOOM_MAX = 1.5
-
-function loadZoom(): number {
-  try {
-    const z = Number(localStorage.getItem(ZOOM_KEY))
-    if (z >= ZOOM_MIN && z <= ZOOM_MAX) return z
-  } catch {
-    /* penyimpanan diblokir: pakai ukuran pas layar */
-  }
-  return 1
-}
 const VALUE: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
 
 function load(): Saved {
@@ -97,9 +84,6 @@ export function GamePage() {
   const [manualFlip, setManualFlip] = useState(false)
   const [copied, setCopied] = useState<'kode' | 'tautan' | null>(null)
   const [codeInput, setCodeInput] = useState('')
-  const [menu, setMenu] = useState(false)
-  const [zoom, setZoom] = useState(loadZoom)
-  const wide = useMediaQuery('(min-width: 1024px)')
   const [params, setParams] = useSearchParams()
   const [selected, setSelected] = useState<Square | null>(null)
   const [thinking, setThinking] = useState(false)
@@ -123,7 +107,7 @@ export function GamePage() {
   const waiting = online && !!room.room && !room.room.joined
   const flipped = (myColor === 'b' && (mode === 'ai' || !!room.room)) !== manualFlip
 
-  // Tautan undangan: /game?room=KODE langsung bergabung ke room itu.
+  // Tautan undangan: /catur?room=KODE langsung bergabung ke room itu.
   const invited = params.get('room')
   const { join: joinRoomNow, session: roomSession } = room
   useEffect(() => {
@@ -284,43 +268,10 @@ export function GamePage() {
   const pairs: [string, string | undefined][] = []
   for (let i = 0; i < activeSans.length; i += 2) pairs.push([activeSans[i]!, activeSans[i + 1]])
 
-  const changeZoom = (z: number) => {
-    const v = Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)) * 10) / 10
-    setZoom(v)
-    try {
-      localStorage.setItem(ZOOM_KEY, String(v))
-    } catch {
-      /* diabaikan */
-    }
-  }
-
-  // Ukuran papan = ukuran yang muat di layar (lebar di HP, tinggi di laptop) dikali zoom.
-  const fit = wide ? 'min(calc(100vw - 31rem), calc(100dvh - 12rem), 60rem)' : 'min(100%, calc(100dvh - 15rem))'
-  const boardWidth = `calc(${fit} * ${zoom})`
-
-  const act = (fn: () => void) => () => {
-    setMenu(false)
-    fn()
-  }
-  const MenuRow = ({ icon: Icon, label, onClick, disabled, danger }: { icon: LucideIcon; label: string; onClick: () => void; disabled?: boolean; danger?: boolean }) => (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        'flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-base transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50',
-        danger && 'text-bad',
-      )}
-    >
-      <Icon className="size-5 shrink-0" aria-hidden="true" />
-      {label}
-    </button>
-  )
-
   const copy = (what: 'kode' | 'tautan') => {
     const code = room.room?.code
     if (!code) return
-    const text = what === 'kode' ? code : new URL(`game?room=${code}`, location.origin + import.meta.env.BASE_URL).href
+    const text = what === 'kode' ? code : new URL(`catur?room=${code}`, location.origin + import.meta.env.BASE_URL).href
     void navigator.clipboard?.writeText(text).then(
       () => {
         setCopied(what)
@@ -330,258 +281,200 @@ export function GamePage() {
     )
   }
 
-  const settings = (
-    <>
-      <Seg
-        label="Mode"
-        value={mode}
-        options={[
-          { value: 'ai', label: 'Lawan komputer' },
-          { value: 'online', label: 'Online' },
-        ]}
-        onChange={(v) => {
-          setMode(v)
-          setSelected(null)
-        }}
-      />
-      {mode === 'ai' && (
-        <>
-          <Seg
-            label="Tingkat"
-            value={level}
-            options={(Object.keys(LEVELS) as Level[]).map((l) => ({ value: l, label: LEVELS[l].label }))}
-            onChange={setLevel}
-          />
-          <Seg
-            label="Warna kamu"
-            value={human}
-            options={[
-              { value: 'w', label: 'Putih' },
-              { value: 'b', label: 'Hitam' },
-              { value: 'random' as never, label: 'Acak' },
-            ]}
-            onChange={(v) => (v === human ? undefined : guard({ kind: 'side', side: v as Side }))}
-          />
-        </>
-      )}
-    </>
-  )
-
-  const onlineCard = (
-    <div className="rounded-3xl border border-line bg-surface p-4">
-                  {room.room ? (
-                    <>
-                      <h2 className="text-sm font-medium">Kode room</h2>
-                      <p className="mt-1 text-3xl font-medium tracking-[0.2em] tabular-nums" aria-label={`Kode room ${room.room.code.split('').join(' ')}`}>
-                        {room.room.code}
-                      </p>
-                      <p className="mt-2 text-sm text-ink-soft">
-                        Kamu main {room.room.color === 'w' ? 'putih' : 'hitam'}.
-                        {waiting && ' Bagikan kode atau tautan ini ke temanmu.'}
-                        {room.offline && ' Koneksi terputus, mencoba lagi.'}
-                      </p>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <Button variant="secondary" onClick={() => copy('kode')}>
-                          {copied === 'kode' ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-                          {copied === 'kode' ? 'Tersalin' : 'Salin kode'}
-                        </Button>
-                        <Button variant="secondary" onClick={() => copy('tautan')}>
-                          {copied === 'tautan' ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-                          {copied === 'tautan' ? 'Tersalin' : 'Salin tautan'}
-                        </Button>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <h2 className="text-sm font-medium">Main online</h2>
-                      <p className="mt-1 text-sm text-ink-soft">Satu orang membuat room dan jadi putih. Yang lain memasukkan kodenya dan jadi hitam.</p>
-                      <Button className="mt-3" onClick={() => void room.create()} disabled={room.busy}>
-                        <Plus className="size-4" aria-hidden="true" />
-                        Buat room
-                      </Button>
-                      <form
-                        className="mt-4 flex gap-2"
-                        onSubmit={(e) => {
-                          e.preventDefault()
-                          if (CODE_RE.test(codeInput)) void room.join(codeInput)
-                        }}
-                      >
-                        <label className="sr-only" htmlFor="kode-room">
-                          Kode room
-                        </label>
-                        <input
-                          id="kode-room"
-                          value={codeInput}
-                          onChange={(e) => setCodeInput(normalizeCode(e.target.value))}
-                          placeholder="Kode room"
-                          autoComplete="off"
-                          autoCapitalize="characters"
-                          spellCheck={false}
-                          maxLength={6}
-                          className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-3 text-base tracking-[0.2em] uppercase placeholder:tracking-normal placeholder:normal-case"
-                        />
-                        <Button type="submit" variant="secondary" disabled={room.busy || !CODE_RE.test(codeInput)}>
-                          Gabung
-                        </Button>
-                      </form>
-                    </>
-                  )}
-                  {room.error && (
-                    <p role="alert" className="mt-3 text-sm text-bad">
-                      {room.error}
-                    </p>
-                  )}
-                </div>
-  )
-
-  const info = (
-    <>
-      <div className="rounded-3xl border border-line bg-surface p-4">
-        <h2 className="mb-2 text-sm font-medium">Bidak tertangkap</h2>
-        {(['w', 'b'] as const).map((c) => (
-          <div key={c} className="flex min-h-8 items-center gap-2 text-sm">
-            <span className="w-12 text-ink-soft">{c === 'w' ? 'Putih' : 'Hitam'}</span>
-            <span className="flex flex-wrap">
-              {captured.got[c === 'w' ? 'b' : 'w'].map((p, i) => (
-                <PieceIcon key={i} type={p} color={c === 'w' ? 'b' : 'w'} className="-mr-2 size-7" />
-              ))}
-            </span>
-            {captured.diff !== 0 && (c === 'w' ? captured.diff > 0 : captured.diff < 0) && (
-              <span className="ml-auto text-xs tabular-nums text-ink-soft">+{Math.abs(captured.diff)}</span>
-            )}
-          </div>
-        ))}
-      </div>
-
-      <div className="rounded-3xl border border-line bg-surface p-4">
-        <h2 className="mb-2 text-sm font-medium">Langkah</h2>
-        {pairs.length === 0 ? (
-          <p className="text-sm text-ink-soft">Belum ada langkah.</p>
-        ) : (
-          <ol className="grid max-h-48 grid-cols-[auto_1fr_1fr] gap-x-4 gap-y-1 overflow-y-auto text-sm tabular-nums">
-            {pairs.map(([w, b], i) => (
-              <li key={i} className="contents">
-                <span className="text-ink-soft">{i + 1}.</span>
-                <span>{w}</span>
-                <span>{b}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
-    </>
-  )
-
-  // Bilah kode room untuk layar sempit: kode selalu terlihat tanpa membuka menu.
-  const codeBar = room.room && (
-    <div className="mb-2 flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-1.5 text-sm">
-      <span className="text-ink-soft">Kode room</span>
-      <span className="font-medium tracking-[0.2em] tabular-nums" aria-label={`Kode room ${room.room.code.split('').join(' ')}`}>
-        {room.room.code}
-      </span>
-      <button type="button" onClick={() => copy('kode')} className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-ink-soft hover:text-ink">
-        {copied === 'kode' ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-        {copied === 'kode' ? 'Tersalin' : 'Salin'}
-      </button>
-    </div>
-  )
-
   return (
     <div className="min-h-dvh bg-mist text-ink">
       <PublicHeader member={!!session} backTo="/dashboard" current="game" />
-      <main className="mx-auto grid max-w-7xl gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-10 lg:py-6">
+      <p className="mx-auto max-w-3xl px-4 pt-3 text-sm"><Link className="underline" to="/game">Pilih game lain</Link></p>
+      <main className="mx-auto grid max-w-5xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,34rem)_1fr] lg:gap-10 lg:py-10">
         <section aria-label="Papan" className="min-w-0">
-          <p role="status" aria-live="polite" className={cn('mb-2 min-h-6 text-base', gameOver ? 'font-medium' : 'text-ink-soft')}>
+          <p role="status" aria-live="polite" className={cn('mb-3 min-h-6 text-base', gameOver ? 'font-medium' : 'text-ink-soft')}>
             {statusText}
           </p>
-          {!wide && codeBar}
-          <div className="overflow-x-auto">
-            <div style={{ width: boardWidth }} className="mx-auto shrink-0 lg:mx-0">
-              <ChessBoard
-                cells={cells}
-                flipped={flipped}
-                selected={selected}
-                targets={targets}
-                lastMove={last ? { from: last.from, to: last.to } : null}
-                checkSquare={checkSquare}
-                enabled={!gameOver && !aiTurn && !thinking && (!online || (!!room.room && !waiting && turn === myColor))}
-                onSquare={onSquare}
-              />
-            </div>
-          </div>
-          <div className="mx-auto mt-3 flex items-center gap-2 lg:mx-0" style={wide ? { width: boardWidth } : undefined}>
-            <Button className="px-4!" onClick={() => setMenu(true)} aria-haspopup="dialog">
-              <Menu className="size-4" aria-hidden="true" />
-              Menu
-            </Button>
-            <Button variant="secondary" className="px-3!" aria-label="Putar papan" onClick={() => setManualFlip((f) => !f)}>
-              <FlipVertical2 className="size-4" aria-hidden="true" />
-            </Button>
-            <div role="group" aria-label="Ukuran papan" className="ml-auto flex items-center gap-1">
-              <Button variant="secondary" className="px-3!" aria-label="Perkecil papan" disabled={zoom <= ZOOM_MIN} onClick={() => changeZoom(zoom - 0.1)}>
-                <ZoomOut className="size-4" aria-hidden="true" />
-              </Button>
-              <button
-                type="button"
-                aria-label="Kembalikan ukuran pas layar"
-                title="Pas layar"
-                onClick={() => changeZoom(1)}
-                className="min-h-11 min-w-11 rounded-xl px-1 text-sm tabular-nums text-ink-soft transition-colors hover:text-ink"
-              >
-                {Math.round(zoom * 100)}%
-              </button>
-              <Button variant="secondary" className="px-3!" aria-label="Perbesar papan" disabled={zoom >= ZOOM_MAX} onClick={() => changeZoom(zoom + 0.1)}>
-                <ZoomIn className="size-4" aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
-          {!wide && online && !room.room && <div className="mt-4">{onlineCard}</div>}
-        </section>
-
-        {wide && (
-          <aside className="min-w-0 space-y-5">
-            <div>
-              <h1 className="text-2xl font-medium">Catur</h1>
-              <p className="mt-1 text-sm text-ink-soft">
-                Terbuka untuk semua pengunjung, tanpa akun. Lawan komputer atau main online dua perangkat dengan kode room.
-              </p>
-            </div>
-            {settings}
-            {online && onlineCard}
-            {info}
-          </aside>
-        )}
-        {!wide && <h1 className="sr-only">Catur</h1>}
-      </main>
-
-      <Modal open={menu} onClose={() => setMenu(false)} title="Menu catur" variant="sheet">
-        {menu && (
-          <div className="space-y-4">
-            <div className="-mx-3">
-              {online ? (
-                room.room && (
-                  <>
-                    <MenuRow icon={Flag} label="Menyerah" danger disabled={!room.room.joined || gameOver} onClick={act(() => guard({ kind: 'resign' }))} />
-                    <MenuRow icon={LogOut} label="Keluar room" onClick={act(() => guard({ kind: 'leave' }))} />
-                  </>
-                )
-              ) : (
+          <ChessBoard
+            cells={cells}
+            flipped={flipped}
+            selected={selected}
+            targets={targets}
+            lastMove={last ? { from: last.from, to: last.to } : null}
+            checkSquare={checkSquare}
+            enabled={!gameOver && !aiTurn && !thinking && (!online || (!!room.room && !waiting && turn === myColor))}
+            onSquare={onSquare}
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            {online ? (
+              room.room && (
                 <>
-                  <MenuRow icon={Plus} label="Game baru" onClick={act(() => guard({ kind: 'new' }))} />
-                  <MenuRow icon={Undo2} label="Batalkan langkah" disabled={sans.length === 0 || thinking} onClick={act(undo)} />
+                  <Button variant="secondary" onClick={() => guard({ kind: 'resign' })} disabled={!room.room.joined || gameOver}>
+                    <Flag className="size-4" aria-hidden="true" />
+                    Menyerah
+                  </Button>
+                  <Button variant="secondary" onClick={() => guard({ kind: 'leave' })}>
+                    <LogOut className="size-4" aria-hidden="true" />
+                    Keluar room
+                  </Button>
                 </>
-              )}
-              <MenuRow icon={FlipVertical2} label="Putar papan" onClick={act(() => setManualFlip((f) => !f))} />
-            </div>
-            {!wide && (
+              )
+            ) : (
               <>
-                {settings}
-                {info}
+                <Button variant="secondary" onClick={() => guard({ kind: 'new' })}>
+                  <Plus className="size-4" aria-hidden="true" />
+                  Game baru
+                </Button>
+                <Button variant="secondary" onClick={undo} disabled={sans.length === 0 || thinking}>
+                  <Undo2 className="size-4" aria-hidden="true" />
+                  Batalkan langkah
+                </Button>
               </>
             )}
+            <Button variant="secondary" onClick={() => setManualFlip((f) => !f)}>
+              <FlipVertical2 className="size-4" aria-hidden="true" />
+              Putar papan
+            </Button>
           </div>
-        )}
-      </Modal>
+        </section>
+
+        <aside className="min-w-0 space-y-5">
+          <div>
+            <h1 className="text-2xl font-medium">Catur</h1>
+            <p className="mt-1 text-sm text-ink-soft">
+              Terbuka untuk semua pengunjung, tanpa akun. Lawan komputer atau main online dua perangkat dengan kode room.
+            </p>
+          </div>
+          <Seg
+            label="Mode"
+            value={mode}
+            options={[
+              { value: 'ai', label: 'Lawan komputer' },
+              { value: 'online', label: 'Online' },
+            ]}
+            onChange={(v) => {
+              setMode(v)
+              setSelected(null)
+            }}
+          />
+          {mode === 'ai' && (
+            <>
+              <Seg
+                label="Tingkat"
+                value={level}
+                options={(Object.keys(LEVELS) as Level[]).map((l) => ({ value: l, label: LEVELS[l].label }))}
+                onChange={setLevel}
+              />
+              <Seg
+                label="Warna kamu"
+                value={human}
+                options={[
+                  { value: 'w', label: 'Putih' },
+                  { value: 'b', label: 'Hitam' },
+                  { value: 'random' as never, label: 'Acak' },
+                ]}
+                onChange={(v) => (v === human ? undefined : guard({ kind: 'side', side: v as Side }))}
+              />
+            </>
+          )}
+
+          {online && (
+            <div className="rounded-3xl border border-line bg-surface p-4">
+              {room.room ? (
+                <>
+                  <h2 className="text-sm font-medium">Kode room</h2>
+                  <p className="mt-1 text-3xl font-medium tracking-[0.2em] tabular-nums" aria-label={`Kode room ${room.room.code.split('').join(' ')}`}>
+                    {room.room.code}
+                  </p>
+                  <p className="mt-2 text-sm text-ink-soft">
+                    Kamu main {room.room.color === 'w' ? 'putih' : 'hitam'}.
+                    {waiting && ' Bagikan kode atau tautan ini ke temanmu.'}
+                    {room.offline && ' Koneksi terputus, mencoba lagi.'}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button variant="secondary" onClick={() => copy('kode')}>
+                      {copied === 'kode' ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+                      {copied === 'kode' ? 'Tersalin' : 'Salin kode'}
+                    </Button>
+                    <Button variant="secondary" onClick={() => copy('tautan')}>
+                      {copied === 'tautan' ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+                      {copied === 'tautan' ? 'Tersalin' : 'Salin tautan'}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h2 className="text-sm font-medium">Main online</h2>
+                  <p className="mt-1 text-sm text-ink-soft">Satu orang membuat room dan jadi putih. Yang lain memasukkan kodenya dan jadi hitam.</p>
+                  <Button className="mt-3" onClick={() => void room.create()} disabled={room.busy}>
+                    <Plus className="size-4" aria-hidden="true" />
+                    Buat room
+                  </Button>
+                  <form
+                    className="mt-4 flex gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      if (CODE_RE.test(codeInput)) void room.join(codeInput)
+                    }}
+                  >
+                    <label className="sr-only" htmlFor="kode-room">
+                      Kode room
+                    </label>
+                    <input
+                      id="kode-room"
+                      value={codeInput}
+                      onChange={(e) => setCodeInput(normalizeCode(e.target.value))}
+                      placeholder="Kode room"
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      maxLength={6}
+                      className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-3 text-base tracking-[0.2em] uppercase placeholder:tracking-normal placeholder:normal-case"
+                    />
+                    <Button type="submit" variant="secondary" disabled={room.busy || !CODE_RE.test(codeInput)}>
+                      Gabung
+                    </Button>
+                  </form>
+                </>
+              )}
+              {room.error && (
+                <p role="alert" className="mt-3 text-sm text-bad">
+                  {room.error}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="rounded-3xl border border-line bg-surface p-4">
+            <h2 className="mb-2 text-sm font-medium">Bidak tertangkap</h2>
+            {(['w', 'b'] as const).map((c) => (
+              <div key={c} className="flex min-h-8 items-center gap-2 text-sm">
+                <span className="w-12 text-ink-soft">{c === 'w' ? 'Putih' : 'Hitam'}</span>
+                <span className="flex flex-wrap">
+                  {captured.got[c === 'w' ? 'b' : 'w'].map((p, i) => (
+                    <PieceIcon key={i} type={p} color={c === 'w' ? 'b' : 'w'} className="-mr-2 size-7" />
+                  ))}
+                </span>
+                {captured.diff !== 0 && (c === 'w' ? captured.diff > 0 : captured.diff < 0) && (
+                  <span className="ml-auto text-xs tabular-nums text-ink-soft">+{Math.abs(captured.diff)}</span>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-3xl border border-line bg-surface p-4">
+            <h2 className="mb-2 text-sm font-medium">Langkah</h2>
+            {pairs.length === 0 ? (
+              <p className="text-sm text-ink-soft">Belum ada langkah.</p>
+            ) : (
+              <ol className="grid max-h-48 grid-cols-[auto_1fr_1fr] gap-x-4 gap-y-1 overflow-y-auto text-sm tabular-nums">
+                {pairs.map(([w, b], i) => (
+                  <li key={i} className="contents">
+                    <span className="text-ink-soft">{i + 1}.</span>
+                    <span>{w}</span>
+                    <span>{b}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </aside>
+      </main>
 
       <Modal open={!!promo} onClose={() => setPromo(null)} title="Promosi pion" description="Pilih bidak pengganti.">
         <div className="grid grid-cols-4 gap-2">

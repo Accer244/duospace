@@ -49,6 +49,10 @@ export const router = createBrowserRouter(
         },
         {
           path: '/game',
+          lazy: page(() => import('@/pages/GameMenuPage'), 'GameMenuPage'),
+        },
+        {
+          path: '/catur',
           lazy: page(() => import('@/pages/GamePage'), 'GamePage'),
           errorElement: <RouteErrorPage />,
           hydrateFallbackElement: loading,
