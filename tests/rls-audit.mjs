@@ -853,9 +853,28 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
     await L('react', T, '👋')
   }
   check('lobi: riwayat dibatasi 20', (await L('state', T)).feed.length === 20)
+
+  // Keluar turnamen (034)
+  const V = '33333333-3333-3333-3333-333333333333'
+  const join = (token, nama) => call('', `tournament('join','${tc}','${token}','${nama}')`, 'anon')
+  const leave = (uid, token, idx, role) => call(uid, `tournament_leave('${tc}',${token ? `'${token}'` : 'null'},${idx ?? 'null'})`, role)
+  await join(U, 'Budi'); await join(V, 'Cici'); await L('roll', V)
+  check('keluar: tamu tidak bisa mengeluarkan orang lain', (await leave('', T, 1, 'anon')).error === 'admin')
+  check('keluar: token asing ditolak', (await leave('', '44444444-4444-4444-4444-444444444444', null, 'anon')).error === 'not_found')
+  check('keluar: pemain keluar sendiri', (await leave('', T, null, 'anon')).ok)
+  const after = await call(A, `tournament('state','${tc}')`)
+  check('keluar: hilang dari daftar', after.data.players.join() === 'Budi,Cici')
+  const lb = await L('state', V)
+  check('keluar: skor ikut bergeser', lb.scores['1']?.rolls === 1 && !lb.scores['0'] && !lb.scores['2'])
+  await db.query(`update tournaments set lobby = jsonb_set(lobby, '{seen,0}', '1') where code = '${tc}'`)
+  check('hadir: pemain diam ditandai', (await L('state', V)).away.includes(0))
+  await join(T, 'Ani'); await call(A, `tournament('next','${tc}')`)
+  await leave('', T, null, 'anon'); await leave(A, null, 1)
+  const end = await call(A, `tournament('state','${tc}')`)
+  check('keluar saat berjalan: sisa satu jadi juara', end.data.status === 'done' && end.data.players[end.data.champion] === 'Budi')
 }
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby')
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 

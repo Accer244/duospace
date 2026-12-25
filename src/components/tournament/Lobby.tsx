@@ -1,10 +1,10 @@
-import { Check, Copy, Crown, Dices, Link2 } from 'lucide-react'
+import { Check, Copy, Crown, Dices, Link2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { COLORS, Die } from '@/components/monopoly/Board'
 import { getSupabase } from '@/lib/supabase'
 
 interface Item { n: number; who: number; emoji?: string; dice?: [number, number] }
-interface State { feed: Item[]; scores: Record<string, { total: number; rolls: number; best: number }> }
+interface State { away?: number[]; feed: Item[]; scores: Record<string, { total: number; rolls: number; best: number }> }
 
 const EMOJI = ['👋', '🔥', '😂', '😎', '🎉', '😱']
 const TIPS = [
@@ -16,7 +16,7 @@ const TIPS = [
   'Pemenang tiap sesi maju sampai tersisa satu juara.',
 ]
 
-export function Lobby({ code, token, players, me, status }: { code: string; token: string; players: string[]; me: number | null; status: string }) {
+export function Lobby({ code, token, players, me, status, onKick }: { code: string; token: string; players: string[]; me: number | null; status: string; onKick?: (i: number) => void }) {
   const [state, setState] = useState<State | null>(null)
   const [off, setOff] = useState('')
   const [copied, setCopied] = useState('')
@@ -107,8 +107,12 @@ export function Lobby({ code, token, players, me, status }: { code: string; toke
         {players.map((p, i) => (
           <li key={i} className={`lobby-tile flex items-center gap-2 rounded-2xl border bg-surface p-2 ${i === me ? 'border-sky-deep border-2' : 'border-line'}`}>
             <span className="lobby-bob grid size-10 shrink-0 place-items-center rounded-full text-base font-medium text-white" style={{ background: COLORS[i % 4], animationDelay: `${(i % 6) * -0.4}s` }}>{p.slice(0, 1).toUpperCase()}</span>
-            <span className="min-w-0 flex-1 truncate text-sm font-medium">{p}{i === me ? ' (kamu)' : ''}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{p}{i === me ? ' (kamu)' : ''}</span>
+              {state?.away?.includes(i) && <span className="block text-xs text-ink-soft">tidak aktif</span>}
+            </span>
             {leader === i && <Crown size={18} className="shrink-0 text-[#d99a00]" aria-label="Pemimpin dadu" />}
+            {onKick && <button className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-soft" aria-label={`Keluarkan ${p}`} onClick={() => onKick(i)}><X size={18} /></button>}
           </li>
         ))}
         {status === 'wait' && players.length < 32 && <li className="grid min-h-14 place-items-center rounded-2xl border border-dashed border-line text-sm text-ink-soft">Kursi kosong</li>}
