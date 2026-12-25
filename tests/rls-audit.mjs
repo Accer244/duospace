@@ -868,10 +868,34 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('keluar: skor ikut bergeser', lb.scores['1']?.rolls === 1 && !lb.scores['0'] && !lb.scores['2'])
   await db.query(`update tournaments set lobby = jsonb_set(lobby, '{seen,0}', '1') where code = '${tc}'`)
   check('hadir: pemain diam ditandai', (await L('state', V)).away.includes(0))
+  check('kunci: tamu ditolak', (await call('', `tournament_lock('${tc}',true)`, 'anon')).error)
+  check('kunci: admin mengunci', (await call(A, `tournament_lock('${tc}',true)`)).ok)
+  check('kunci: pemain baru ditolak', (await join(T, 'Ani')).error === 'locked')
+  check('kunci: pemain lama tetap bisa melihat', (await call('', `tournament('state','${tc}','${U}')`, 'anon')).data?.locked === true)
+  await call(A, `tournament_lock('${tc}',false)`)
+  check('maks: di bawah jumlah pemain ditolak', (await call(A, `tournament_max('${tc}',1)`)).error === 'max')
+  await call(A, `tournament_max('${tc}',2)`)
+  check('maks: penuh menolak pemain baru', (await join(T, 'Ani')).error === 'full')
+  await call(A, `tournament_max('${tc}',8)`)
   await join(T, 'Ani'); await call(A, `tournament('next','${tc}')`)
+  check('gabung setelah mulai ditolak', (await join('55555555-5555-5555-5555-555555555555', 'Dodo')).error === 'full')
+  const live = (await call(A, `tournament('state','${tc}')`)).rooms
+  const sisa = Object.values(live)[0].deadline - Date.now() / 1000
+  check('waktu: sesi dibatasi 25 menit', sisa > 1480 && sisa <= 1501)
   await leave('', T, null, 'anon'); await leave(A, null, 1)
   const end = await call(A, `tournament('state','${tc}')`)
   check('keluar saat berjalan: sisa satu jadi juara', end.data.status === 'done' && end.data.players[end.data.champion] === 'Budi')
+}
+
+// Waktu habis (036)
+{
+  const call = async (sql) => (await as(A, `select ${sql} r`)).rows[0].r
+  const tc = (await call(`tournament('create')`)).code
+  for (const n of [6, 7]) await as('', `select tournament('join','${tc}','${String(n).repeat(8)}-0000-0000-0000-000000000000','P${n}')`, 'anon')
+  await call(`tournament('next','${tc}')`)
+  await db.exec(`alter table monopoly_rooms disable trigger monopoly_deadline; update monopoly_rooms set state = jsonb_set(state, '{deadline}', '1') where state ? 'deadline'; alter table monopoly_rooms enable trigger monopoly_deadline`)
+  const v = await call(`tournament('state','${tc}')`)
+  check('waktu habis: ada juara otomatis', v.data.status === 'done' && v.data.champion !== undefined)
 }
 
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave')

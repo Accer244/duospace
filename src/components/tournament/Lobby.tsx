@@ -16,7 +16,7 @@ const TIPS = [
   'Pemenang tiap sesi maju sampai tersisa satu juara.',
 ]
 
-export function Lobby({ code, token, players, me, status, onKick }: { code: string; token: string; players: string[]; me: number | null; status: string; onKick?: (i: number) => void }) {
+export function Lobby({ code, token, players, me, status, locked, max = 32, onKick }: { code: string; token: string; players: string[]; me: number | null; status: string; locked?: boolean; max?: number; onKick?: (i: number) => void }) {
   const [state, setState] = useState<State | null>(null)
   const [off, setOff] = useState('')
   const [copied, setCopied] = useState('')
@@ -90,9 +90,10 @@ export function Lobby({ code, token, players, me, status, onKick }: { code: stri
           <button className={small} onClick={() => void copy('tautan')}>{copied === 'tautan' ? <Check size={16} /> : <Link2 size={16} />}{copied === 'tautan' ? 'Tersalin' : 'Salin tautan'}</button>
         </div>
         <p role="status" className="mt-3 text-sm">
-          {players.length} dari 32 pemain{status === 'wait' && players.length >= 2 ? ` · ${Math.ceil(players.length / 4)} sesi` : ''}
+          {players.length} dari {max} pemain{status === 'wait' && players.length >= 2 ? ` · ${Math.ceil(players.length / 4)} sesi` : ''}
           {status === 'wait' && <> · {players.length < 2 ? 'butuh minimal 2 pemain' : 'menunggu admin memulai'}<span aria-hidden="true" className="lobby-dots"><i>.</i><i>.</i><i>.</i></span></>}
         </p>
+        {status === 'wait' && locked && <p className="mt-2 text-sm font-medium text-[#ffd966]">🔒 Room dikunci, tidak menerima pemain baru</p>}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           {floats.map((f) => (
             <span key={f.n} className="lobby-float absolute bottom-2 flex flex-col items-center" style={{ left: `${8 + ((f.n * 37) % 80)}%` }}>
@@ -115,7 +116,7 @@ export function Lobby({ code, token, players, me, status, onKick }: { code: stri
             {onKick && <button className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-soft" aria-label={`Keluarkan ${p}`} onClick={() => onKick(i)}><X size={18} /></button>}
           </li>
         ))}
-        {status === 'wait' && players.length < 32 && <li className="grid min-h-14 place-items-center rounded-2xl border border-dashed border-line text-sm text-ink-soft">Kursi kosong</li>}
+        {status === 'wait' && !locked && players.length < max && <li className="grid min-h-14 place-items-center rounded-2xl border border-dashed border-line text-sm text-ink-soft">Kursi kosong</li>}
       </ul>
 
       {off ? <p className="text-sm text-ink-soft">{off}</p> : (

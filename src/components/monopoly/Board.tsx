@@ -89,9 +89,20 @@ interface Props {
   round: number
   picked: number | null
   onPick: (i: number) => void
+  deadline?: number // batas waktu sesi turnamen (detik epoch)
 }
 
-export function Board({ players, owner, level, turn, size, dice, rolling, round, picked, onPick }: Props) {
+function TimeLeft({ until }: { until: number }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  const left = Math.max(0, Math.ceil(until - now / 1000))
+  return <p role="timer" className="text-[1.4em] font-medium tabular-nums">⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</p>
+}
+
+export function Board({ players, owner, level, turn, size, dice, rolling, round, picked, onPick, deadline }: Props) {
   const shown = useWalk(players)
   return (
     <div className="relative mx-auto grid grid-cols-11 grid-rows-11 gap-[0.2em] rounded-[1.4em] bg-[#0b2e3a] p-[0.5em] shadow-xl" style={{ width: size, height: size, fontSize: size / 58 }}>
@@ -131,6 +142,7 @@ export function Board({ players, owner, level, turn, size, dice, rolling, round,
       <div className="flex flex-col items-center justify-center gap-[0.8em] rounded-[1em] bg-[radial-gradient(circle,#1a6374,#0f4352)] p-[1em] text-center text-white" style={{ gridRow: '2 / 11', gridColumn: '2 / 11' }}>
         <p className="text-[2.2em] font-medium leading-none">Juragan Kota</p>
         <p className="opacity-75">Putaran {round}</p>
+        {deadline && <TimeLeft until={deadline} />}
         <div className="flex gap-[1em]">
           {(dice ?? [1, 1]).map((d, i) => <Die key={i} value={d} rolling={rolling} />)}
         </div>

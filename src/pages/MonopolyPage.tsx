@@ -208,7 +208,7 @@ export function MonopolyPage() {
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
         <div ref={view} className="min-h-[18rem] flex-1 overflow-auto" style={{ touchAction: 'pan-x pan-y' }}>
-          <Board players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} picked={picked} onPick={setPicked} />
+          <Board players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} deadline={s.phase === 'end' ? undefined : (s as { deadline?: number }).deadline} picked={picked} onPick={setPicked} />
         </div>
         <aside className="flex shrink-0 flex-col gap-2 lg:min-h-0 lg:w-72 lg:overflow-y-auto">
           <ul className="grid grid-cols-2 gap-2 lg:grid-cols-1">
