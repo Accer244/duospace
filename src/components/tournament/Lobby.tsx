@@ -59,13 +59,13 @@ export function Lobby({ code, token, players, me, status, locked, max = 32, onKi
 
   async function roll() {
     setCool(true); setRolling(true)
-    later(() => setCool(false), 3200)
+    later(() => setCool(false), 3500)
     const res = await call('roll')
     later(() => {
       setRolling(false)
       const mine = res?.feed.filter((f) => f.who === me && f.dice).at(-1)?.dice
       if (mine) setDice(mine)
-    }, 900)
+    }, 2200)
   }
   async function copy(what: 'kode' | 'tautan') {
     const text = what === 'kode' ? code : `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/turnamen?kode=${code}`

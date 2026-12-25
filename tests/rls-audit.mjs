@@ -950,6 +950,22 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   }
 }
 
+// Perlindungan sesi turnamen (040)
+{
+  const call = async (sql) => (await as(A, `select ${sql} r`)).rows[0].r
+  const tc = (await call(`tournament('create')`)).code
+  const tok = ['e', 'f'].map((c) => `${c.repeat(8)}-0000-0000-0000-000000000000`)
+  for (const t of tok) await as('', `select tournament('join','${tc}','${t}','P')`, 'anon')
+  const code = Object.keys((await call(`tournament('next','${tc}')`)).rooms)[0]
+  const room = async (action, t) => (await as('', `select monopoly('${action}','${t}','${code}') r`, 'anon')).rows[0].r
+  check('turnamen: pemain tidak bisa mengakhiri sesi', (await room('finish', tok[0])).error === 'cannot' && (await room('finish', tok[1])).error === 'cannot')
+  await db.exec(`update monopoly_rooms set updated_at = now() - interval '2 hours' where code='${code}'`)
+  await as('', `select monopoly('create','99999999-0000-0000-0000-000000000000',null,'Baru')`, 'anon')
+  check('turnamen: room diam tidak dihapus', (await db.query(`select 1 from monopoly_rooms where code='${code}'`)).rows.length === 1)
+  await call(`tournament('end','${tc}',null,'${code}')`)
+  check('turnamen: main lagi ditolak', (await room('rematch', tok[0])).error === 'cannot')
+}
+
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)

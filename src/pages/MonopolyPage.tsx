@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
-import { Board, COLORS, NAMES, priceOf, SPECIAL, type Player } from '@/components/monopoly/Board'
+import { Pawn, Board, COLORS, NAMES, priceOf, SPECIAL, type Player } from '@/components/monopoly/Board'
 
 interface State { players: Player[]; owner: Record<string, number>; level?: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'sell' | 'end'; msg: string; dice?: number[]; winner?: number; paused?: number; cancelled?: boolean; deadline?: number; log?: string[] }
 interface Room { code: string; me: number; state: State; idle?: number }
@@ -61,7 +61,7 @@ export function MonopolyPage() {
     return () => clearInterval(id)
   }, [session, call])
 
-  // Hasil lemparan ditahan 10 detik: selama dadu berputar, yang tampil masih keadaan sebelumnya.
+  // Hasil lemparan ditahan 2,2 detik (sama dengan lama animasi dadu): selama dadu berputar, yang tampil masih keadaan sebelumnya.
   const [settled, setSettled] = useState<{ key: string; state: State } | null>(null)
   const latest = room?.state
   // Tanpa nomor ronde: "Lewati" oleh pemain terakhir menaikkan ronde tetapi pesannya tetap.
@@ -73,7 +73,7 @@ export function MonopolyPage() {
   }, [latest, rolling, rollKey])
   useEffect(() => {
     if (!rolling) return
-    const id = setTimeout(() => setSettled((old) => old && { ...old, key: rollKey }), 10000)
+    const id = setTimeout(() => setSettled((old) => old && { ...old, key: rollKey }), 2200)
     return () => clearTimeout(id)
   }, [rolling, rollKey])
 
@@ -168,6 +168,8 @@ export function MonopolyPage() {
   const { me } = room
   const s = rolling ? settled.state : room.state
   const mine = s.turn === me && !s.players[me]?.out
+  // hanya sesi turnamen yang membawa kunci deadline (null bila tanpa batas waktu)
+  const tour = 'deadline' in s || !!s.cancelled
   const here = s.players[me]?.pos ?? 0
 
   if (s.phase === 'wait') {
@@ -201,10 +203,10 @@ export function MonopolyPage() {
           if (focus) { if (document.fullscreenElement) void document.exitFullscreen() }
           else void document.documentElement.requestFullscreen?.().catch(() => {})
         }}>{focus ? 'Keluar fokus' : 'Mode fokus'}</button>
-        {s.phase !== 'end' && me === s.players.findIndex((p) => !p.out) && (
+        {!tour && s.phase !== 'end' && me === s.players.findIndex((p) => !p.out) && (
           <button className={`${btn} ml-auto`} disabled={busy || rolling} onClick={() => { if (window.confirm('Akhiri permainan? Pemain terkaya menang')) void act('finish') }}>Akhiri permainan</button>
         )}
-        <button className={`${btn} ${s.phase !== 'end' && me === s.players.findIndex((p) => !p.out) ? '' : 'ml-auto'}`} onClick={() => void leave()}>Keluar room</button>
+        <button className={`${btn} ${!tour && s.phase !== 'end' && me === s.players.findIndex((p) => !p.out) ? '' : 'ml-auto'}`} onClick={() => void leave()}>Keluar room</button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
         <div ref={view} className="min-h-[18rem] flex-1 overflow-auto" style={{ touchAction: 'pan-x pan-y' }}>
@@ -215,7 +217,7 @@ export function MonopolyPage() {
             {s.players.map((p, i) => (
               <li key={i} className={`rounded-xl border-2 bg-surface px-3 py-1.5 ${p.out ? 'opacity-40' : ''}`} style={{ borderColor: s.turn === i && s.phase !== 'end' ? COLORS[i] : 'transparent' }}>
                 <p className="flex items-center gap-2 truncate text-sm">
-                  <span className="size-3 shrink-0 rounded-full" style={{ background: COLORS[i] }} />
+                  <Pawn color={COLORS[i]!} className="h-6 w-[18px] shrink-0" />
                   {p.name}{i === me ? ' (kamu)' : ''}
                 </p>
                 <p className="text-xl font-medium tabular-nums">{p.money}</p>
@@ -289,7 +291,7 @@ export function MonopolyPage() {
                 ))}
             </ol>
             <p className="text-center text-xs text-ink-soft">Total = uang + harga beli properti</p>
-            <button className={`${primary} min-h-14`} disabled={busy} onClick={() => { setPicked(null); void act('rematch') }}>Main lagi</button>
+            {!tour && <button className={`${primary} min-h-14`} disabled={busy} onClick={() => { setPicked(null); void act('rematch') }}>Main lagi</button>}
             </>}
             <button className={btn} onClick={() => void leave()}>Keluar room</button>
             <Link className="text-center text-sm underline" to="/turnamen">Ke halaman turnamen</Link>
