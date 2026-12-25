@@ -1,4 +1,4 @@
-import { Coffee, Flag, Gift, Landmark, Lock, Siren } from 'lucide-react'
+import { Coffee, Flag, Gift, HandHeart, Landmark, Lock, Siren } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 export interface Player { name: string; pos: number; money: number; jail: boolean; tries?: number; out: boolean }
@@ -15,7 +15,7 @@ export const SPECIAL: Record<number, { name: string; info: string; Icon: typeof 
   27: { name: 'Kartu', info: 'Rezeki atau apes, 50 sampai 150', Icon: Gift },
   30: { name: 'Razia', info: 'Masuk penjara', Icon: Siren },
   35: { name: 'Kartu', info: 'Rezeki atau apes, 50 sampai 150', Icon: Gift },
-  38: { name: 'Pajak', info: 'Bayar 100', Icon: Landmark },
+  39: { name: 'Dindin Bersedekah', info: 'Berhenti di sini dapat 300', Icon: HandHeart },
 }
 export const NAMES: string[] = []
 for (let i = 0, c = 0; i < 40; i++) NAMES.push(SPECIAL[i]?.name ?? CITIES[c++]!)
@@ -107,7 +107,7 @@ export function Board({ players, owner, level, turn, size, dice, rolling, round,
             className={`relative flex min-h-0 min-w-0 flex-col items-center justify-center overflow-hidden rounded-[0.55em] leading-none ${special ? 'bg-[#ffd966]' : 'bg-[#fdfaf2]'} text-[#10262f] ${picked === i ? 'outline-3 outline-white' : ''}`}
             style={{ gridRow: row, gridColumn: col, background: own === undefined ? undefined : `color-mix(in srgb, ${COLORS[own]} 28%, #fdfaf2)` }}>
             {special ? <special.Icon style={{ width: '1.8em', height: '1.8em' }} /> : <span className="absolute inset-x-0 top-0 h-[0.55em]" style={{ background: BANDS[Math.floor(i / 10)] }} />}
-            <span className="mt-[0.3em] max-w-full truncate px-[0.1em] font-medium" style={{ fontSize: label.length > 8 ? '0.78em' : '0.95em' }}>{label}</span>
+            <span className={`mt-[0.3em] max-w-full px-[0.1em] font-medium ${i === 39 ? 'text-center' : 'truncate'}`} style={{ fontSize: i === 39 ? '0.7em' : label.length > 8 ? '0.78em' : '0.95em' }}>{label}</span>
             {!special && <span className="mt-[0.2em] text-[0.8em] opacity-70">{priceOf(i)}</span>}
             {own !== undefined && HOUSES.slice(0, level?.[i] ?? 1).map((pos, h) => <House key={`${own}-${h}`} color={COLORS[own]!} delay={0} className={pos} />)}
             {here.length > 0 && (

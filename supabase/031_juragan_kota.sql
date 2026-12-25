@@ -134,7 +134,8 @@ begin
       msg := (s->'players'->me->>'name') || ' melempar ' || d1 || ' + ' || d2;
       own := (s->'owner'->>pos::text)::int; price := 60 + pos * 10;
       s := s || '{"phase":"done"}';
-      if pos in (4, 24, 38) then money := money - 100; msg := msg || ', bayar pajak 100';
+      if pos = 39 then money := money + 300; msg := msg || ', dapat 300 dari Dindin Bersedekah';
+      elsif pos in (4, 24) then money := money - 100; msg := msg || ', bayar pajak 100';
       elsif pos in (7, 17, 27, 35) then
         card := (array[150, 100, 50, -50, -100, -150])[1 + floor(random() * 6)::int];
         money := money + card;
