@@ -483,3 +483,15 @@ Tahap 3 — Authentication & dua pengguna.
   - Cara lanjut di akun lain: unggah point.md + zip project terbaru.
 
 - Diskusi 25 Des 2026 (Dindin Bersedekah masih bisa dibeli): petak itu hanya boleh memberi 300, tidak bisa diperjualbelikan. `031_juragan_kota.sql` terbaru SUDAH benar (uji PGlite: 30x berhenti = selalu +300, tidak pernah ditawari beli), jadi dugaan: database Supabase user masih memakai versi lama 031. Tambahan di `MonopolyPage.tsx`: tombol Beli tidak pernah muncul di petak khusus (diganti peringatan; "Lewati" tetap ada). User perlu: jalankan ulang `031`, hapus room lama (`delete from public.monopoly_rooms where code is not null;`), push `MonopolyPage.tsx`, buat room baru. Menunggu konfirmasi user. BELUM diuji di Supabase asli.
+
+- Diskusi 25 Des 2026 (Juragan Kota 3D, TAHAP DISKUSI, belum ada kode): user bertanya apakah monopoli bisa dibuat 3D. Jawaban: BISA, tanpa mengubah SQL/aturan. Opsi A (disarankan): 3D ringan dengan CSS (papan miring, dadu kubus, rumah & pion berdiri, tombol kembali ke 2D). Opsi B: 3D penuh Three.js (sudah ada di project), kamera bisa diputar; lebih berat di HP, teks petak lebih sulit dibaca, kerja jauh lebih besar. Menunggu pilihan user. Perbaikan Dindin (jalankan ulang 031) belum dikonfirmasi.
+
+- Diskusi 25 Des 2026 (saran game, belum ada kode): user BATAL membuat versi 3D. Saran yang ditawarkan, urut prioritas: (1) riwayat kejadian permainan, (2) batas waktu untuk Beli/Lewati, (3) suara + getar dengan tombol mati, (4) layar pemenang + peringkat + "Main lagi" di room yang sama, (5) tombol "Aturan main" + tautan undangan room, (6) bonus sewa ganda bila menguasai satu sisi/wilayah. Ide lebih besar: tukar properti, lelang, lawan komputer. Menunggu pilihan user.
+
+- Diskusi 25 Des 2026 (riwayat, batas waktu Beli/Lewati, layar pemenang): user minta "kerjakan semua", tanpa error dan responsif. DIBUAT tahap 1 (nomor 1, 2, 4):
+  - Riwayat 30 kejadian terakhir (trigger `monopoly_log`), tampil di panel "Riwayat".
+  - Beli/Lewati: hitung mundur 20 dtk, habis = otomatis Lewati (pemain lain memicu bila yang giliran tidak aktif). Fase jual TIDAK bertimer (tetap bisa dikeluarkan setelah 2 menit). "Lewati" kini tercatat di pesan.
+  - Layar pemenang: peringkat + total kekayaan, tombol "Main lagi" di room yang sama.
+  - Berkas: `supabase/031_juragan_kota.sql` (WAJIB jalankan ulang), `src/pages/MonopolyPage.tsx`, `Board.tsx`.
+  - Uji: simulasi 12 permainan (2-4 pemain) sampai selesai + auto lewati + main lagi tanpa error; test:rls 542/542; typecheck & build lulus; lint 0 error (4 peringatan lama); browser 360/390/1366 tanpa geser samping & tanpa galat (server tiruan). BELUM: Supabase asli, HP asli.
+  - BELUM DIKERJAKAN (menyusul satu per satu): tukar properti, lelang, lawan komputer.

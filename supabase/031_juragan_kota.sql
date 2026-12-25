@@ -72,10 +72,22 @@ begin
   t := (s->>'turn')::int;
   -- Lempar otomatis: siapa pun di room boleh memicu setelah 20 detik (+10 detik animasi dadu sebelumnya).
   if p_action = 'auto' then
-    if s->>'phase' <> 'roll' or now() - r.updated_at < make_interval(secs => case when s->>'msg' like '% melempar %' then 30 else 20 end) then
+    if s->>'phase' = 'buy' and now() - r.updated_at >= interval '30 seconds' then
+      me := t; p_action := 'skip';
+    elsif s->>'phase' <> 'roll' or now() - r.updated_at < make_interval(secs => case when s->>'msg' like '% melempar %' then 30 else 20 end) then
       return jsonb_build_object('code', v_code, 'me', me, 'state', s);
+    else me := t; p_action := 'roll';
     end if;
-    me := t; p_action := 'roll';
+  end if;
+  -- Main lagi: pemain yang sama, mulai dari awal (yang sudah keluar tetap di luar).
+  if p_action = 'rematch' then
+    if s->>'phase' <> 'end' then return jsonb_build_object('code', v_code, 'me', me, 'state', s); end if;
+    select jsonb_agg(jsonb_build_object('name', v->>'name', 'pos', 0, 'money', 1500, 'jail', false,
+        'out', coalesce((v->>'left')::boolean, false), 'left', coalesce((v->>'left')::boolean, false)) order by i)
+      into player from jsonb_array_elements(s->'players') with ordinality as p(v, i);
+    s := jsonb_build_object('players', player, 'owner', '{}'::jsonb, 'turn', 0, 'round', 1, 'phase', 'wait', 'msg', 'Menunggu pemain');
+    update public.monopoly_rooms set state = s, updated_at = now() where code = v_code;
+    return jsonb_build_object('code', v_code, 'me', me, 'state', s);
   end if;
   -- Room langsung dihapus begitu semua pemain sudah keluar.
   if p_action = 'leave' then
@@ -162,6 +174,7 @@ begin
         s := s || jsonb_build_object('level', coalesce(s->'level', '{}') || jsonb_build_object(pos::text, 1));
         s := s || jsonb_build_object('msg', (s->'players'->me->>'name') || ' membeli properti');
       end if;
+      if p_action = 'skip' then s := s || jsonb_build_object('msg', (s->'players'->me->>'name') || ' melewati pembelian'); end if;
       s := s || '{"phase":"done"}';
     elsif p_action = 'sell' and s->>'phase' = 'sell' and (s->'owner'->>v_name)::int = me then
       money := money + (60 + v_name::int * 10) / 2;
@@ -186,6 +199,21 @@ begin
   update public.monopoly_rooms set state = s, updated_at = now() where code = v_code;
   return jsonb_build_object('code', v_code, 'me', array_position(r.tokens, p_token) - 1, 'state', s, 'idle', 0);
 end $$;
+-- Riwayat: 30 kejadian terakhir.
+create or replace function public.monopoly_log() returns trigger language plpgsql set search_path = '' as $$
+declare l jsonb;
+begin
+  if new.state->>'msg' is distinct from old.state->>'msg' then
+    l := coalesce(new.state->'log', '[]') || to_jsonb(new.state->>'msg');
+    if jsonb_array_length(l) > 30 then l := l - 0; end if;
+    new.state := new.state || jsonb_build_object('log', l);
+  end if;
+  return new;
+end $$;
+revoke execute on function public.monopoly_log() from public, anon, authenticated;
+drop trigger if exists monopoly_log on public.monopoly_rooms;
+create trigger monopoly_log before update on public.monopoly_rooms for each row execute function public.monopoly_log();
+
 revoke execute on function public.monopoly(text, uuid, text, text) from public;
 grant execute on function public.monopoly(text, uuid, text, text) to anon, authenticated;
 commit;

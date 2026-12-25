@@ -4,7 +4,7 @@ import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
 import { Board, COLORS, NAMES, priceOf, SPECIAL, type Player } from '@/components/monopoly/Board'
 
-interface State { players: Player[]; owner: Record<string, number>; level?: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'sell' | 'end'; msg: string; dice?: number[]; winner?: number }
+interface State { players: Player[]; owner: Record<string, number>; level?: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'sell' | 'end'; msg: string; dice?: number[]; winner?: number; log?: string[] }
 interface Room { code: string; me: number; state: State; idle?: number }
 
 const KEY = 'duospace-monopoly'
@@ -86,8 +86,8 @@ export function MonopolyPage() {
     return () => clearTimeout(id)
   }, [news])
 
-  // Batas lempar 20 detik; dihitung setelah dadu sebelumnya berhenti.
-  const turnKey = latest?.phase === 'roll' && !rolling ? `${latest.round}|${latest.turn}|${latest.msg}` : ''
+  // Batas 20 detik untuk lempar dan Beli/Lewati; dihitung setelah dadu sebelumnya berhenti.
+  const turnKey = (latest?.phase === 'roll' || latest?.phase === 'buy') && !rolling ? `${latest.round}|${latest.turn}|${latest.msg}` : ''
   const [timer, setTimer] = useState({ key: '', left: 20 })
   useEffect(() => {
     if (!turnKey) return
@@ -100,7 +100,7 @@ export function MonopolyPage() {
   const left = timer.key === turnKey ? timer.left : 20
   useEffect(() => {
     if (!turnKey || !session || !room || left > 0) return
-    if (room.state.turn === room.me) { if (left === 0 || left % 3 === 0) void call('roll', session) }
+    if (room.state.turn === room.me) { if (left === 0 || left % 3 === 0) void call(room.state.phase === 'buy' ? 'skip' : 'roll', session) }
     else if (left <= -3 && left % 3 === 0) void call('auto', session) // pemain yang giliran sedang tidak aktif
   }, [left]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -242,7 +242,7 @@ export function MonopolyPage() {
                   {SPECIAL[here] ? (
                     <p role="alert" className="flex-1 text-sm text-bad">{NAMES[here]} tidak bisa dibeli. Jalankan ulang supabase/031_juragan_kota.sql, lalu buat room baru</p>
                   ) : <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || rolling} onClick={() => { setPicked(null); void act('buy') }}>Beli {NAMES[here]} ({priceOf(here)})</button>}
-                  <button className={`${btn} min-h-14 bg-surface`} disabled={busy || rolling} onClick={() => void act('skip')}>Lewati</button>
+                  <button className={`${btn} min-h-14 bg-surface`} disabled={busy || rolling} onClick={() => void act('skip')}>Lewati ({Math.max(0, left)})</button>
                 </>
               ) : mine && s.players[me]?.jail ? (
                 <>
@@ -256,10 +256,40 @@ export function MonopolyPage() {
             </div>
           )}
           {error && <p role="alert" className="text-sm text-bad">{error}</p>}
+          <details className="rounded-xl bg-surface px-3 text-sm">
+            <summary className="min-h-11 cursor-pointer content-center font-medium">Riwayat</summary>
+            <ol className="max-h-40 space-y-1 overflow-y-auto pb-2 text-ink-soft">
+              {s.log?.length ? s.log.map((m, i) => <li key={i}>{m}</li>).reverse() : <li>Belum ada kejadian</li>}
+            </ol>
+          </details>
         </aside>
       </div>
+      {s.phase === 'end' && !rolling && (
+        <div role="dialog" aria-modal="true" aria-label="Hasil akhir" className="fixed inset-0 z-[70] flex overflow-y-auto bg-black/70 p-4">
+          <div className="m-auto flex w-full max-w-sm flex-col gap-3 rounded-[20px] bg-surface p-5 text-ink shadow-2xl">
+            <h2 className="text-center text-2xl font-medium">🏆 {s.players[s.winner ?? 0]?.name} jadi juragan!</h2>
+            <ol className="space-y-2">
+              {s.players
+                .map((p, i) => ({ p, i, total: p.money + Object.keys(s.owner).filter((k) => s.owner[k] === i).reduce((n, k) => n + priceOf(Number(k)), 0) }))
+                .sort((a, b) => Number(b.i === s.winner) - Number(a.i === s.winner) || Number(a.p.out) - Number(b.p.out) || b.total - a.total)
+                .map(({ p, i, total }, rank) => (
+                  <li key={i} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2">
+                    <span className="w-5 font-medium">{rank + 1}</span>
+                    <span className="size-3 shrink-0 rounded-full" style={{ background: COLORS[i] }} />
+                    <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                    <span className="font-medium tabular-nums">{p.out ? 'Gugur' : total}</span>
+                  </li>
+                ))}
+            </ol>
+            <p className="text-center text-xs text-ink-soft">Total = uang + harga beli properti</p>
+            <button className={`${primary} min-h-14`} disabled={busy} onClick={() => { setPicked(null); void act('rematch') }}>Main lagi</button>
+            <button className={btn} onClick={() => void leave()}>Keluar room</button>
+            {error && <p role="alert" className="text-sm text-bad">{error}</p>}
+          </div>
+        </div>
+      )}
       <div role="status" className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center p-6">
-        {toast && !rolling && (
+        {toast && !rolling && s.phase !== 'end' && (
           <p className="max-w-sm rounded-[20px] border-2 border-white/80 bg-[#0b2e3a]/95 px-6 py-5 text-center text-xl font-medium text-white shadow-2xl motion-safe:animate-[pop_.3s_ease-out] sm:max-w-md sm:text-2xl">{toast}</p>
         )}
       </div>
