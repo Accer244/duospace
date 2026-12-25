@@ -1,7 +1,7 @@
 import { Coffee, Flag, Gift, HandHeart, Landmark, Lock, Siren } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-export interface Player { name: string; pos: number; money: number; jail: boolean; tries?: number; out: boolean }
+export interface Player { name: string; pos: number; money: number; jail: boolean; tries?: number; out: boolean; from?: number }
 
 const CITIES = ['Kupang', 'Ambon', 'Jayapura', 'Kendari', 'Palu', 'Manado', 'Mataram', 'Pontianak', 'Samarinda', 'Banjarmasin', 'Jambi', 'Padang', 'Pekanbaru', 'Palembang', 'Lampung', 'Makassar', 'Medan', 'Aceh', 'Batam', 'Bengkulu', 'Serang', 'Bogor', 'Malang', 'Solo', 'Yogyakarta', 'Semarang', 'Denpasar', 'Bandung', 'Surabaya']
 export const SPECIAL: Record<number, { name: string; info: string; Icon: typeof Flag }> = {
@@ -101,14 +101,23 @@ export function Board({ players, owner, level, turn, size, dice, rolling, round,
         const special = SPECIAL[i]
         const own = owner[i]
         const here = players.map((p, n) => ({ p, n })).filter(({ p, n }) => !p.out && (shown[n] ?? p.pos) === i)
+        const left = players.map((p, n) => ({ p, n })).filter(({ p }) => !p.out && p.from === i && p.pos !== i)
         return (
-          <button key={i} type="button" onClick={() => onPick(i)} aria-label={`${label}${own === undefined ? '' : `, milik ${players[own]?.name}`}`}
+          <button key={i} type="button" onClick={() => onPick(i)} aria-label={`${label}${own === undefined ? '' : `, milik ${players[own]?.name}`}${left.map(({ p }) => `, asal ${p.name}`).join('')}`}
             className={`relative flex min-h-0 min-w-0 flex-col items-center justify-center overflow-hidden rounded-[0.55em] leading-none ${special ? 'bg-[#ffd966]' : 'bg-[#fdfaf2]'} text-[#10262f] ${picked === i ? 'outline-3 outline-white' : ''}`}
             style={{ gridRow: row, gridColumn: col, background: own === undefined ? undefined : `color-mix(in srgb, ${COLORS[own]} 28%, #fdfaf2)` }}>
             {special ? <special.Icon style={{ width: '1.8em', height: '1.8em' }} /> : <span className="absolute inset-x-0 top-0 h-[0.55em]" style={{ background: BANDS[Math.floor(i / 10)] }} />}
             <span className={`mt-[0.3em] max-w-full px-[0.1em] font-medium ${i === 39 ? 'text-center' : 'truncate'}`} style={{ fontSize: i === 39 ? '0.7em' : label.length > 8 ? '0.78em' : '0.95em' }}>{label}</span>
             {!special && <span className="mt-[0.2em] text-[0.8em] opacity-70">{priceOf(i)}</span>}
             {own !== undefined && HOUSES.slice(0, level?.[i] ?? 1).map((pos, h) => <House key={`${own}-${h}`} color={COLORS[own]!} delay={0} className={pos} />)}
+            {left.map(({ n }, k) => <span key={n} aria-hidden="true" className="pointer-events-none absolute rounded-[0.5em] border-[0.22em] border-dashed" style={{ inset: `${k * 0.25}em`, borderColor: COLORS[n] }} />)}
+            {left.length > 0 && (
+              <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 flex justify-center gap-[0.1em]">
+                {left.map(({ p, n }) => (
+                  <span key={n} className="flex size-[1.4em] items-center justify-center rounded-full border-[0.16em] border-dashed bg-white text-[0.85em] font-medium leading-none" style={{ borderColor: COLORS[n], color: COLORS[n] }}>{p.name[0]?.toUpperCase()}</span>
+                ))}
+              </span>
+            )}
             {here.length > 0 && (
               <span className="absolute inset-0 flex flex-wrap items-end justify-center gap-[0.1em] pb-[0.15em]">
                 {here.map(({ p, n }) => (

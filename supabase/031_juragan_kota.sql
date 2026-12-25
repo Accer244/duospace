@@ -145,6 +145,7 @@ begin
       else
         d1 := 1 + floor(random() * 6)::int; d2 := 1 + floor(random() * 6)::int;
       end if;
+      s := jsonb_set(s, array['players', me::text, 'from'], to_jsonb(pos)); -- petak asal, untuk tanda di papan
       if pos + d1 + d2 >= 40 then money := money + 200; end if;
       pos := (pos + d1 + d2) % 40;
       msg := (s->'players'->me->>'name') || ' melempar ' || d1 || ' + ' || d2;

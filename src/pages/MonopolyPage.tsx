@@ -210,7 +210,7 @@ export function MonopolyPage() {
         <div ref={view} className="min-h-[18rem] flex-1 overflow-auto" style={{ touchAction: 'pan-x pan-y' }}>
           <Board players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} picked={picked} onPick={setPicked} />
         </div>
-        <aside className="flex shrink-0 flex-col gap-2 lg:w-72 lg:justify-center">
+        <aside className="flex shrink-0 flex-col gap-2 lg:min-h-0 lg:w-72 lg:overflow-y-auto">
           <ul className="grid grid-cols-2 gap-2 lg:grid-cols-1">
             {s.players.map((p, i) => (
               <li key={i} className={`rounded-xl border-2 bg-surface px-3 py-1.5 ${p.out ? 'opacity-40' : ''}`} style={{ borderColor: s.turn === i && s.phase !== 'end' ? COLORS[i] : 'transparent' }}>
@@ -219,6 +219,7 @@ export function MonopolyPage() {
                   {p.name}{i === me ? ' (kamu)' : ''}
                 </p>
                 <p className="text-xl font-medium tabular-nums">{p.money}</p>
+                {!p.out && p.from !== undefined && p.from !== p.pos && <p className="truncate text-xs">{NAMES[p.from]} → {NAMES[p.pos]}</p>}
                 <p className="text-xs text-ink-soft">{p.out ? 'Keluar' : p.jail ? `Di penjara, gagal ${p.tries ?? 0}/3` : `${worth(i)} kota`}</p>
               </li>
             ))}

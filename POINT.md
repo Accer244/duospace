@@ -497,3 +497,5 @@ Tahap 3 — Authentication & dua pengguna.
   - BELUM DIKERJAKAN (menyusul satu per satu): tukar properti, lelang, lawan komputer.
 
 - Diskusi 25 Des 2026 (tanpa batas putaran): user tidak mau dibatasi 20 putaran. Batas DIHAPUS; permainan selesai bila tinggal satu pemain, atau pembuat room (pemain pertama yang masih main) menekan "Akhiri permainan" (terkaya menang). Berkas: `031` (WAJIB jalankan ulang), `Board.tsx`, `MonopolyPage.tsx`. Batas waktu 20 DETIK untuk lempar/beli tetap ada. BELUM diuji di Supabase asli/HP.
+
+- Diskusi 25 Des 2026 (tanda petak asal): DIBUAT: petak asal lemparan terakhir tiap pemain diberi garis putus-putus + inisial sewarna pemain; kartu pemain menampilkan "asal → posisi". Data `from` disimpan server, jadi sama di semua perangkat. Sekalian diperbaiki: panel kanan di laptop menimpa tombol atas setelah ada Riwayat (kini bisa digulir). Berkas: `031` (WAJIB jalankan ulang), `Board.tsx`, `MonopolyPage.tsx`. Uji: typecheck, build, test:rls 542, browser 360/390/1366 (server tiruan). BELUM: Supabase/HP asli.
