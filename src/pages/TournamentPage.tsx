@@ -5,9 +5,9 @@ import { Lobby } from '@/components/tournament/Lobby'
 import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
 
-interface View { code: string; admin: boolean; me: number | null; data: { players: string[]; matches: Match[]; round: number; status: 'wait' | 'run' | 'done' | 'cancelled'; paused?: boolean; reason?: string; locked?: boolean; max?: number; minutes?: number; champion?: number }; rooms: Record<string, Room> | null }
+interface View { code: string; admin: boolean; me: number | null; data: { players: string[]; matches: Match[]; round: number; status: 'wait' | 'run' | 'done' | 'cancelled'; paused?: boolean; reason?: string; locked?: boolean; max?: number; money?: number; minutes?: number; champion?: number }; rooms: Record<string, Room> | null }
 
-const ERRORS: Record<string, string> = { admin: 'Hanya admin (anggota yang sudah login)', not_found: 'Turnamen tidak ditemukan', full: 'Turnamen penuh atau sudah dimulai', locked: 'Room sudah dikunci admin', max: 'Maksimal tidak boleh di bawah jumlah pemain', cancelled: 'Turnamen sudah dibatalkan', cannot: 'Tidak bisa dilakukan sekarang', minutes: 'Isi 1 sampai 180 menit, atau 0 untuk bebas', name: 'Isi namamu dulu', players: 'Minimal 2 pemain' }
+const ERRORS: Record<string, string> = { admin: 'Hanya admin (anggota yang sudah login)', not_found: 'Turnamen tidak ditemukan', full: 'Turnamen penuh atau sudah dimulai', locked: 'Room sudah dikunci admin', max: 'Maksimal tidak boleh di bawah jumlah pemain', cancelled: 'Turnamen sudah dibatalkan', cannot: 'Tidak bisa dilakukan sekarang', money: 'Isi uang awal 500 sampai 100000', minutes: 'Isi 1 sampai 180 menit, atau 0 untuk bebas', name: 'Isi namamu dulu', players: 'Minimal 2 pemain' }
 const btn = 'min-h-11 rounded-xl border border-line px-4 text-sm font-medium disabled:opacity-40'
 const primary = `${btn} bg-sky-deep text-on-accent`
 
@@ -117,6 +117,15 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
     await call('state', session)
     setError('')
   }
+  async function setMoney(money: number) {
+    const client = getSupabase()
+    if (!client || !session) return
+    const { data, error: err } = await client.rpc('tournament_money', { p_code: session.code, p_money: money })
+    if (err) return setError(err.code === 'PGRST202' ? 'Jalankan dulu supabase/039_uang_awal_turnamen.sql' : 'Tidak bisa terhubung')
+    if (data.error) return setError(ERRORS[data.error] ?? 'Permintaan ditolak')
+    await call('state', session)
+    setError('')
+  }
   async function kick(i: number) {
     if (window.confirm(`Keluarkan ${view?.data.players[i]} dari turnamen?`) && await leave(i) && session) void call('state', session)
   }
@@ -163,6 +172,11 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
                 <select className={`${btn} bg-surface`} value={d.max ?? 32} onChange={(e) => void setMax(Number(e.target.value))}>
                   {Array.from({ length: 31 }, (_, i) => i + 2).map((n) => <option key={n} value={n} disabled={n < d.players.length}>{n}</option>)}
                 </select>
+              </label>}
+              {(d.status === 'wait' || d.status === 'run') && <label className="flex items-center justify-between gap-2 text-sm font-medium">Uang awal pemain{d.status === 'run' ? ' (babak berikutnya)' : ''}
+                <input key={d.money ?? 1500} className={`${btn} w-28 bg-surface`} type="number" inputMode="numeric" min={500} max={100000} step={100} defaultValue={d.money ?? 1500}
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                  onBlur={(e) => { const v = e.currentTarget.value; if (v !== '' && Number(v) !== (d.money ?? 1500)) void setMoney(Math.round(Number(v))) }} />
               </label>}
               {(d.status === 'wait' || d.status === 'run') && <label className="flex items-center justify-between gap-2 text-sm font-medium">Menit per sesi (0 = bebas)
                 <input key={d.minutes ?? 25} className={`${btn} w-24 bg-surface`} type="number" inputMode="numeric" min={0} max={180} defaultValue={d.minutes ?? 25}
