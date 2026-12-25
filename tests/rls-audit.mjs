@@ -834,7 +834,28 @@ await db.exec(`select set_config('request.headers', '', false); delete from ches
 const unsafeDelete = readdirSync('supabase').filter((f) => f.endsWith('.sql') && !/cek_keamanan/.test(f)).flatMap((f) => (readFileSync(`supabase/${f}`, 'utf8').match(/^\s*delete from [\w.]+\s*;/gim) ?? []).map((m) => `${f}: ${m.trim()}`))
 check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase): ${unsafeDelete}`, unsafeDelete.length === 0)
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament')
+// Lobi turnamen (033)
+{
+  const T = '11111111-1111-1111-1111-111111111111', U = '22222222-2222-2222-2222-222222222222'
+  const call = async (uid, sql, role) => { const r = await as(uid, `select ${sql} r`, role); return r.error ? r : r.rows[0].r }
+  const tc = (await call(A, `tournament('create')`)).code
+  await call('', `tournament('join','${tc}','${T}','Ani')`, 'anon')
+  const L = (action, token, arg) => call('', `tournament_lobby('${action}','${tc}','${token}',${arg ? `'${arg}'` : 'null'})`, 'anon')
+  check('lobi: orang asing ditolak', (await L('state', U)).error === 'not_found')
+  const r = await L('roll', T)
+  check('lobi: lempar dadu tercatat', r.scores?.['0']?.rolls === 1 && r.scores['0'].total >= 2 && r.scores['0'].total <= 12)
+  check('lobi: dadu diberi jeda', (await L('roll', T)).error === 'slow')
+  check('lobi: emoji di luar daftar ditolak', (await L('react', T, 'x')).error === 'emoji')
+  check('lobi: emoji masuk', (await L('react', T, '🔥')).feed?.at(-1)?.emoji === '🔥')
+  check('lobi: admin melihat', (await call(A, `tournament_lobby('state','${tc}')`)).feed?.length === 2)
+  for (let i = 0; i < 25; i++) {
+    await db.query(`update tournaments set lobby = jsonb_set(lobby, '{last}', '{}') where code = '${tc}'`)
+    await L('react', T, '👋')
+  }
+  check('lobi: riwayat dibatasi 20', (await L('state', T)).feed.length === 20)
+}
+
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Board, NAMES, type Player } from '@/components/monopoly/Board'
+import { Lobby } from '@/components/tournament/Lobby'
 import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
 
@@ -26,7 +27,7 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
   const [watch, setWatch] = useState('')
   const [view, setView] = useState<View | null>(null)
   const [name, setName] = useState('')
-  const [code, setCode] = useState('')
+  const [code, setCode] = useState(() => new URLSearchParams(window.location.search).get('kode')?.slice(0, 6) ?? '')
   const [error, setError] = useState('')
   const navigate = useNavigate()
 
@@ -69,12 +70,20 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
   const d = view?.data
   const mine = d?.matches.find((m) => view?.me !== null && m.ids.includes(view!.me!))
   const waiting = d?.matches.some((m) => m.winner === null)
+  // Lobi: sebelum mulai, atau pemain yang lolos sambil menunggu babak berikutnya.
+  const lobby = !!d && (admin || !view?.admin) && (d.status === 'wait' || (d.status === 'run' && !view?.admin && mine?.winner === view?.me))
   return (
     <div className="mx-auto flex min-h-[70dvh] w-full max-w-3xl flex-col gap-3 p-4 text-ink">
       <h1 className="text-2xl font-medium">Turnamen Juragan Kota</h1>
       {!session || !view || !d ? (
         <div className="flex w-full max-w-sm flex-col gap-3">
-          {admin ? <button className={primary} onClick={() => void enter('create')}>Buat turnamen</button> : <>
+          {admin ? <>
+          <ol className="space-y-2 rounded-[20px] border border-line bg-surface p-4 text-sm">
+            <li><b className="font-medium">1. Buat turnamen.</b> Kamu mendapat kode 6 huruf.</li>
+            <li><b className="font-medium">2. Bagikan kode atau tautan.</b> Pemain muncul di lobi, maksimal 32.</li>
+            <li><b className="font-medium">3. Mulai.</b> Pemain dibagi sesi, kamu memantau.</li>
+          </ol>
+          <button className={primary} onClick={() => void enter('create')}>Buat turnamen</button></> : <>
           <input className={btn} aria-label="Nama kamu" placeholder="Nama kamu" maxLength={14} value={name} onChange={(e) => setName(e.target.value)} />
           <input className={`${btn} uppercase`} aria-label="Kode turnamen" placeholder="Kode turnamen" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
           <button className={btn} disabled={!name.trim() || code.trim().length !== 6} onClick={() => void enter('join')}>Gabung</button>
@@ -83,9 +92,8 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
         </div>
       ) : (
         <>
-          <p>Kode <span className="text-2xl font-medium tracking-widest">{view.code}</span> · {d.players.length} pemain{d.round ? ` · Babak ${d.round}` : ''}</p>
+          {d.status !== 'wait' && <p>Kode <span className="text-2xl font-medium tracking-widest">{view.code}</span> · {d.players.length} pemain · Babak {d.round}</p>}
           {d.status === 'done' && <p role="status" className="rounded-xl bg-[#ffd966] p-4 text-center text-xl font-medium text-[#10262f]">🏆 Pemain terbaik: {d.players[d.champion!]}</p>}
-          {d.status === 'wait' && <ul className="flex flex-wrap gap-2">{d.players.map((p, i) => <li key={i} className="rounded-xl border border-line px-3 py-1">{p}</li>)}</ul>}
           {view.admin && !admin ? <Link className={`${primary} content-center text-center`} to="/turnamen-admin">Kamu admin turnamen ini, buka panel admin</Link> : view.admin ? (
             <>
               {d.status !== 'done' && <button className={primary} disabled={d.status === 'wait' ? d.players.length < 2 : waiting} onClick={() => void call('next', session)}>{d.status === 'wait' ? 'Mulai turnamen' : 'Babak berikutnya'}</button>}
@@ -120,10 +128,11 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
               )}
             </>
           ) : d.status !== 'done' && (
-            !mine ? <p>{d.status === 'wait' ? 'Menunggu admin memulai' : 'Kamu sudah tersingkir, terima kasih sudah bermain'}</p>
+            !mine ? d.status !== 'wait' && <p>Kamu sudah tersingkir, terima kasih sudah bermain</p>
               : mine.winner === null ? <button className={`${primary} min-h-14`} onClick={() => play(mine.room)}>Masuk ke pertandingan</button>
               : <p>{mine.winner === view.me ? 'Kamu lolos, tunggu babak berikutnya' : 'Kamu tersingkir, terima kasih sudah bermain'}</p>
           )}
+          {lobby && <Lobby code={view.code} token={session.token} players={d.players} me={view.me} status={d.status} />}
           <button className={btn} onClick={quit}>Tutup</button>
         </>
       )}

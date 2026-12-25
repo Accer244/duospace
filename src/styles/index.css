@@ -292,3 +292,61 @@
 .piece-b .piece-eye { fill: #f1f3f8; stroke: none; }
 .piece-w .piece-line { fill: none; stroke: #2a3040; }
 .piece-b .piece-line { fill: none; stroke: #f1f3f8; }
+
+/* Lobi turnamen. */
+.lobby-tile {
+  animation: lobby-pop 450ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+@keyframes lobby-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.lobby-bob {
+  animation: lobby-bob 2.4s ease-in-out infinite;
+}
+@keyframes lobby-bob {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+.lobby-float {
+  animation: lobby-float 2.6s ease-out both;
+}
+@keyframes lobby-float {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.6);
+  }
+  15% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-160px) scale(1.15);
+  }
+}
+.lobby-dots i {
+  animation: lobby-dot 1.2s infinite;
+  font-style: normal;
+}
+.lobby-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.lobby-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes lobby-dot {
+  50% {
+    opacity: 0.2;
+  }
+}
+/* gerak dimatikan: emoji tetap terlihat sebentar, tidak melayang */
+@media (prefers-reduced-motion: reduce) {
+  .lobby-float,
+  .lobby-bob,
+  .lobby-dots i {
+    animation: none !important;
+  }
+}
