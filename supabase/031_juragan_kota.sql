@@ -37,7 +37,7 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_code text := upper(coalesce(p_code, '')); v_name text := left(btrim(coalesce(p_name, '')), 14);
   r public.monopoly_rooms; s jsonb; me int; t int; pos int; money int; price int; rent int; d1 int; d2 int; own int; card int; msg text;
-  player jsonb; v_ip text := public.chat_visitor(); k text;
+  player jsonb; val int; v_ip text := public.chat_visitor(); k text;
 begin
   if p_token is null or p_action is null then return jsonb_build_object('error', 'bad_request'); end if;
   if p_action in ('create', 'join') and v_name = '' then return jsonb_build_object('error', 'name'); end if;
@@ -70,6 +70,13 @@ begin
   end if;
 
   t := (s->>'turn')::int;
+  -- Lempar otomatis: siapa pun di room boleh memicu setelah 20 detik (+10 detik animasi dadu sebelumnya).
+  if p_action = 'auto' then
+    if s->>'phase' <> 'roll' or now() - r.updated_at < make_interval(secs => case when s->>'msg' like '% melempar %' then 30 else 20 end) then
+      return jsonb_build_object('code', v_code, 'me', me, 'state', s);
+    end if;
+    me := t; p_action := 'roll';
+  end if;
   -- Room langsung dihapus begitu semua pemain sudah keluar.
   if p_action = 'leave' then
     s := jsonb_set(s, array['players', me::text, 'left'], 'true');
@@ -137,7 +144,8 @@ begin
         if own is null and money >= price then s := s || '{"phase":"buy"}';
         elsif own is not null and own <> me then
           rent := price / 4 * coalesce((s->'level'->>pos::text)::int, 1); money := money - rent;
-          s := jsonb_set(s, array['players', own::text, 'money'], to_jsonb((s->'players'->own->>'money')::int + greatest(0, rent + least(money, 0))));
+          s := jsonb_set(s, array['players', own::text, 'money'], to_jsonb((s->'players'->own->>'money')::int + greatest(0, rent + least(0, money
+            + coalesce((select sum((60 + e.key::int * 10) / 2) from jsonb_each_text(s->'owner') e where e.value::int = me), 0)::int))));
           msg := msg || ', bayar sewa ' || rent;
         elsif own = me and coalesce((s->'level'->>pos::text)::int, 1) < 4 then
           card := coalesce((s->'level'->>pos::text)::int, 1) + 1;
@@ -154,11 +162,19 @@ begin
         s := s || jsonb_build_object('msg', (s->'players'->me->>'name') || ' membeli properti');
       end if;
       s := s || '{"phase":"done"}';
+    elsif p_action = 'sell' and s->>'phase' = 'sell' and (s->'owner'->>v_name)::int = me then
+      money := money + (60 + v_name::int * 10) / 2;
+      s := s || jsonb_build_object('owner', (s->'owner') - v_name,
+        'msg', (s->'players'->me->>'name') || ' menjual properti seharga ' || (60 + v_name::int * 10) / 2,
+        'phase', case when money >= 0 then 'done' else 'sell' end);
     else return jsonb_build_object('error', 'cannot');
     end if;
     s := jsonb_set(s, array['players', me::text, 'pos'], to_jsonb(pos));
     s := jsonb_set(s, array['players', me::text, 'money'], to_jsonb(money));
-    if money < 0 then
+    val := coalesce((select sum((60 + e.key::int * 10) / 2) from jsonb_each_text(s->'owner') e where e.value::int = me), 0);
+    if money < 0 and money + val >= 0 then
+      s := s || jsonb_build_object('phase', 'sell');
+    elsif money < 0 then
       s := jsonb_set(s, array['players', me::text, 'out'], 'true');
       select coalesce(jsonb_object_agg(key, value), '{}') into player from jsonb_each(s->'owner') where value::text <> me::text;
       s := s || jsonb_build_object('owner', player, 'phase', 'done', 'msg', (s->>'msg') || '. Bangkrut!');
@@ -167,7 +183,7 @@ begin
   end if;
 
   update public.monopoly_rooms set state = s, updated_at = now() where code = v_code;
-  return jsonb_build_object('code', v_code, 'me', me, 'state', s, 'idle', 0);
+  return jsonb_build_object('code', v_code, 'me', array_position(r.tokens, p_token) - 1, 'state', s, 'idle', 0);
 end $$;
 revoke execute on function public.monopoly(text, uuid, text, text) from public;
 grant execute on function public.monopoly(text, uuid, text, text) to anon, authenticated;

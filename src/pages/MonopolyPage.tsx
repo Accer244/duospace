@@ -4,7 +4,7 @@ import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
 import { Board, COLORS, NAMES, priceOf, SPECIAL, type Player } from '@/components/monopoly/Board'
 
-interface State { players: Player[]; owner: Record<string, number>; level?: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'end'; msg: string; dice?: number[]; winner?: number }
+interface State { players: Player[]; owner: Record<string, number>; level?: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'sell' | 'end'; msg: string; dice?: number[]; winner?: number }
 interface Room { code: string; me: number; state: State; idle?: number }
 
 const KEY = 'duospace-monopoly'
@@ -71,6 +71,24 @@ export function MonopolyPage() {
     return () => clearTimeout(id)
   }, [rolling, rollKey])
 
+  // Batas lempar 20 detik; dihitung setelah dadu sebelumnya berhenti.
+  const turnKey = latest?.phase === 'roll' && !rolling ? `${latest.round}|${latest.turn}|${latest.msg}` : ''
+  const [timer, setTimer] = useState({ key: '', left: 20 })
+  useEffect(() => {
+    if (!turnKey) return
+    const end = Date.now() + 20000
+    const tick = () => setTimer({ key: turnKey, left: Math.ceil((end - Date.now()) / 1000) })
+    tick()
+    const id = setInterval(tick, 1000)
+    return () => clearInterval(id)
+  }, [turnKey])
+  const left = timer.key === turnKey ? timer.left : 20
+  useEffect(() => {
+    if (!turnKey || !session || !room || left > 0) return
+    if (room.state.turn === room.me) { if (left === 0 || left % 3 === 0) void call('roll', session) }
+    else if (left <= -3 && left % 3 === 0) void call('auto', session) // pemain yang giliran sedang tidak aktif
+  }, [left]) // eslint-disable-line react-hooks/exhaustive-deps
+
   async function enter(action: 'create' | 'join') {
     setBusy(true)
     const s = { code: action === 'join' ? code.trim().toUpperCase() : '', token: newToken() }
@@ -78,10 +96,10 @@ export function MonopolyPage() {
     if (res) { const next = { code: res.code, token: s.token }; save(next); setSession(next) }
     setBusy(false)
   }
-  async function act(action: string) {
+  async function act(action: string, arg?: string) {
     if (!session || busy) return
     setBusy(true)
-    await call(action, session)
+    await call(action, session, arg)
     setBusy(false)
   }
   async function leave() {
@@ -197,18 +215,25 @@ export function MonopolyPage() {
             <p role="status" className="rounded-xl bg-[#ffd966] p-4 text-center text-lg font-medium text-[#10262f]">{s.players[s.winner ?? 0]?.name} jadi juragan!</p>
           ) : (
             <div className="sticky bottom-0 flex gap-2">
-              {mine && s.phase === 'buy' ? (
+              {mine && s.phase === 'sell' ? (
+                <div className="flex max-h-48 flex-1 flex-col gap-1.5 overflow-y-auto rounded-xl bg-surface p-2">
+                  <p className="text-sm font-medium text-bad">Uangmu kurang {-(s.players[me]?.money ?? 0)}, jual properti</p>
+                  {Object.keys(s.owner).filter((k) => s.owner[k] === me).map((k) => (
+                    <button key={k} className={btn} disabled={busy || rolling} onClick={() => void act('sell', k)}>Jual {NAMES[Number(k)]} (+{priceOf(Number(k)) / 2})</button>
+                  ))}
+                </div>
+              ) : mine && s.phase === 'buy' ? (
                 <>
                   <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || rolling} onClick={() => { setPicked(null); void act('buy') }}>Beli {NAMES[here]} ({priceOf(here)})</button>
                   <button className={`${btn} min-h-14 bg-surface`} disabled={busy || rolling} onClick={() => void act('skip')}>Lewati</button>
                 </>
               ) : mine && s.players[me]?.jail ? (
                 <>
-                  <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || rolling} onClick={() => { setPicked(null); void act('roll') }}>{rolling ? 'Dadu berputar…' : 'Lempar (butuh 12)'}</button>
+                  <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || rolling} onClick={() => { setPicked(null); void act('roll') }}>{rolling ? 'Dadu berputar…' : `Lempar, butuh 12 (${Math.max(0, left)})`}</button>
                   <button className={`${btn} min-h-14 bg-surface`} disabled={busy || rolling || s.players[me].money < 500} onClick={() => void act('pay')}>Bayar 500</button>
                 </>
               ) : (
-                <button className={`${primary} min-h-14 flex-1 text-base`} disabled={!mine || busy || rolling} onClick={() => { setPicked(null); void act('roll') }}>{rolling ? 'Dadu berputar…' : mine ? 'Lempar dadu' : `Giliran ${s.players[s.turn]?.name}`}</button>
+                <button className={`${primary} min-h-14 flex-1 text-base`} disabled={!mine || busy || rolling} onClick={() => { setPicked(null); void act('roll') }}>{rolling ? 'Dadu berputar…' : `${mine ? 'Lempar dadu' : `Giliran ${s.players[s.turn]?.name}`}${turnKey ? ` (${Math.max(0, left)})` : ''}`}</button>
               )}
               {!mine && (room.idle ?? 0) > 120 && <button className={`${btn} bg-surface`} onClick={() => void act('timeout')}>Keluarkan yang diam</button>}
             </div>
