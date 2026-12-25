@@ -10,6 +10,7 @@ import {
   NotebookPen,
   Settings,
   Target,
+  Trophy,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
@@ -115,6 +116,15 @@ export const NAV_ITEMS: NavItem[] = [
     stage: 12,
     emptyTitle: 'Belum ada cerita',
     emptyDescription: 'Bab-bab perjalanan kalian akan tampil di halaman depan sebelum login.',
+  },
+  {
+    to: '/turnamen-admin',
+    label: 'Turnamen',
+    icon: Trophy,
+    description: 'Buat dan pantau turnamen Juragan Kota.',
+    stage: 24,
+    emptyTitle: 'Belum ada turnamen',
+    emptyDescription: 'Turnamen yang kamu buat akan tampil di sini.',
   },
   {
     to: '/chat',

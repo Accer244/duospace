@@ -53,7 +53,7 @@ export function GameMenuPage() {
             </li>
           ))}
         </ul>
-        <Link to="/turnamen" className="mt-4 block min-h-11 rounded-xl border border-line bg-surface p-4 text-center font-medium">🏆 Turnamen Juragan Kota</Link>
+        <Link to="/turnamen" className="mt-4 block min-h-11 rounded-xl border border-line bg-surface p-4 text-center font-medium">🏆 Gabung turnamen Juragan Kota</Link>
       </main>
     </div>
   )

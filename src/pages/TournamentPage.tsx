@@ -1,31 +1,34 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { NAMES, type Player } from '@/components/monopoly/Board'
+import { Board, NAMES, type Player } from '@/components/monopoly/Board'
 import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
 
 interface Match { room: string; ids: number[]; winner: number | null }
-interface View { code: string; admin: boolean; me: number | null; data: { players: string[]; matches: Match[]; round: number; status: 'wait' | 'run' | 'done'; champion?: number }; rooms: Record<string, { players: Player[]; turn: number; msg: string }> | null }
+interface View { code: string; admin: boolean; me: number | null; data: { players: string[]; matches: Match[]; round: number; status: 'wait' | 'run' | 'done'; champion?: number }; rooms: Record<string, { players: Player[]; turn: number; msg: string; round: number; owner: Record<string, number>; level?: Record<string, number>; dice?: number[] }> | null }
 
-const KEY = 'duospace-tour'
 const ERRORS: Record<string, string> = { admin: 'Hanya admin (anggota yang sudah login)', not_found: 'Turnamen tidak ditemukan', full: 'Turnamen penuh atau sudah dimulai', name: 'Isi namamu dulu', players: 'Minimal 2 pemain' }
 const btn = 'min-h-11 rounded-xl border border-line px-4 text-sm font-medium disabled:opacity-40'
 const primary = `${btn} bg-sky-deep text-on-accent`
 
-function load(): { code: string; token: string } | null {
+function load(KEY: string): { code: string; token: string } | null {
   try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') } catch { return null }
 }
 
-export function TournamentPage() {
-  const [session, setSession] = useState(load)
+// Halaman publik untuk pemain; panel admin hanya lewat rute di dalam login.
+export function TournamentAdminPage() {
+  return <TournamentPage admin />
+}
+
+export function TournamentPage({ admin = false }: { admin?: boolean }) {
+  const KEY = admin ? 'duospace-tour-admin' : 'duospace-tour'
+  const [session, setSession] = useState(() => load(KEY))
+  const [watch, setWatch] = useState('')
   const [view, setView] = useState<View | null>(null)
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
-  const [isMember, setMember] = useState(false)
   const navigate = useNavigate()
-
-  useEffect(() => { void getSupabase()?.auth.getSession().then((r) => setMember(!!r.data.session)) }, [])
 
   const call = useCallback(async (action: string, s: { code: string; token: string }, arg?: string) => {
     const client = getSupabase()
@@ -41,7 +44,7 @@ export function TournamentPage() {
   useEffect(() => {
     if (!session) return
     void call('state', session)
-    const id = setInterval(() => { if (!document.hidden) void call('state', session) }, 3000)
+    const id = setInterval(() => { if (!document.hidden) void call('state', session) }, 2000)
     return () => clearInterval(id)
   }, [session, call])
 
@@ -67,14 +70,15 @@ export function TournamentPage() {
   const mine = d?.matches.find((m) => view?.me !== null && m.ids.includes(view!.me!))
   const waiting = d?.matches.some((m) => m.winner === null)
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-3 p-4 text-ink">
+    <div className="mx-auto flex min-h-[70dvh] w-full max-w-3xl flex-col gap-3 p-4 text-ink">
       <h1 className="text-2xl font-medium">Turnamen Juragan Kota</h1>
       {!session || !view || !d ? (
         <div className="flex w-full max-w-sm flex-col gap-3">
-          {isMember && <button className={primary} onClick={() => void enter('create')}>Buat turnamen (admin)</button>}
+          {admin ? <button className={primary} onClick={() => void enter('create')}>Buat turnamen</button> : <>
           <input className={btn} aria-label="Nama kamu" placeholder="Nama kamu" maxLength={14} value={name} onChange={(e) => setName(e.target.value)} />
           <input className={`${btn} uppercase`} aria-label="Kode turnamen" placeholder="Kode turnamen" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
           <button className={btn} disabled={!name.trim() || code.trim().length !== 6} onClick={() => void enter('join')}>Gabung</button>
+          </>}
           {session && <button className={btn} onClick={quit}>Lupakan turnamen lama</button>}
         </div>
       ) : (
@@ -82,7 +86,7 @@ export function TournamentPage() {
           <p>Kode <span className="text-2xl font-medium tracking-widest">{view.code}</span> · {d.players.length} pemain{d.round ? ` · Babak ${d.round}` : ''}</p>
           {d.status === 'done' && <p role="status" className="rounded-xl bg-[#ffd966] p-4 text-center text-xl font-medium text-[#10262f]">🏆 Pemain terbaik: {d.players[d.champion!]}</p>}
           {d.status === 'wait' && <ul className="flex flex-wrap gap-2">{d.players.map((p, i) => <li key={i} className="rounded-xl border border-line px-3 py-1">{p}</li>)}</ul>}
-          {view.admin ? (
+          {view.admin && !admin ? <Link className={`${primary} content-center text-center`} to="/turnamen-admin">Kamu admin turnamen ini, buka panel admin</Link> : view.admin ? (
             <>
               {d.status !== 'done' && <button className={primary} disabled={d.status === 'wait' ? d.players.length < 2 : waiting} onClick={() => void call('next', session)}>{d.status === 'wait' ? 'Mulai turnamen' : 'Babak berikutnya'}</button>}
               <div className="grid gap-3 sm:grid-cols-2">
@@ -103,11 +107,17 @@ export function TournamentPage() {
                         })}
                       </ul>
                       {room && <p className="text-xs text-ink-soft">{room.msg}</p>}
+                      {room && <button className={btn} aria-expanded={watch === m.room} onClick={() => setWatch(watch === m.room ? '' : m.room)}>{watch === m.room ? 'Tutup papan' : 'Lihat papan'}</button>}
                       {m.winner === null && room && <button className={btn} onClick={() => { if (window.confirm('Akhiri sesi? Pemain terkaya menang')) void call('end', session, m.room) }}>Akhiri sesi</button>}
                     </section>
                   )
                 })}
               </div>
+              {view.rooms?.[watch] && (
+                <div className="overflow-auto">
+                  <Board {...view.rooms[watch]!} size={Math.max(320, Math.min(window.innerWidth - 32, 640))} rolling={false} picked={null} onPick={() => {}} />
+                </div>
+              )}
             </>
           ) : d.status !== 'done' && (
             !mine ? <p>{d.status === 'wait' ? 'Menunggu admin memulai' : 'Kamu sudah tersingkir, terima kasih sudah bermain'}</p>
@@ -118,7 +128,7 @@ export function TournamentPage() {
         </>
       )}
       {error && <p role="alert" className="text-sm text-bad">{error}</p>}
-      <Link className="text-sm underline" to="/game">Kembali ke Game</Link>
-    </main>
+      {!admin && <Link className="text-sm underline" to="/game">Kembali ke Game</Link>}
+    </div>
   )
 }
