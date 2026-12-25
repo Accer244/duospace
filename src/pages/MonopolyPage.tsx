@@ -239,7 +239,9 @@ export function MonopolyPage() {
                 </div>
               ) : mine && s.phase === 'buy' ? (
                 <>
-                  <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || rolling} onClick={() => { setPicked(null); void act('buy') }}>Beli {NAMES[here]} ({priceOf(here)})</button>
+                  {SPECIAL[here] ? (
+                    <p role="alert" className="flex-1 text-sm text-bad">{NAMES[here]} tidak bisa dibeli. Jalankan ulang supabase/031_juragan_kota.sql, lalu buat room baru</p>
+                  ) : <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || rolling} onClick={() => { setPicked(null); void act('buy') }}>Beli {NAMES[here]} ({priceOf(here)})</button>}
                   <button className={`${btn} min-h-14 bg-surface`} disabled={busy || rolling} onClick={() => void act('skip')}>Lewati</button>
                 </>
               ) : mine && s.players[me]?.jail ? (

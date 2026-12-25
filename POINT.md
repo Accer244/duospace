@@ -481,3 +481,5 @@ Tahap 3 — Authentication & dua pengguna.
   - Uji: typecheck, build lulus; lint 0 error (4 peringatan lama); browser Chromium 390 & 1366 px dengan server tiruan: "Lewati" tidak memutar dadu lagi, notifikasi hilang sendiri. BELUM: HP asli, Supabase asli, dua pemain nyata.
   - Perlu dari user: salin 2 berkas + POINT.md, `git add src POINT.md`, `git commit -m "Perbaiki dadu ganda dan notifikasi"`, `git push`, tunggu Actions hijau.
   - Cara lanjut di akun lain: unggah point.md + zip project terbaru.
+
+- Diskusi 25 Des 2026 (Dindin Bersedekah masih bisa dibeli): petak itu hanya boleh memberi 300, tidak bisa diperjualbelikan. `031_juragan_kota.sql` terbaru SUDAH benar (uji PGlite: 30x berhenti = selalu +300, tidak pernah ditawari beli), jadi dugaan: database Supabase user masih memakai versi lama 031. Tambahan di `MonopolyPage.tsx`: tombol Beli tidak pernah muncul di petak khusus (diganti peringatan; "Lewati" tetap ada). User perlu: jalankan ulang `031`, hapus room lama (`delete from public.monopoly_rooms where code is not null;`), push `MonopolyPage.tsx`, buat room baru. Menunggu konfirmasi user. BELUM diuji di Supabase asli.
