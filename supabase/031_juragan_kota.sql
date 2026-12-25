@@ -44,7 +44,7 @@ begin
   player := jsonb_build_object('name', v_name, 'pos', 0, 'money', 1500, 'jail', false, 'out', false);
 
   if p_action = 'create' then
-    delete from public.monopoly_rooms where updated_at < now() - interval '24 hours';
+    delete from public.monopoly_rooms where updated_at < now() - interval '30 minutes';
     if (select count(*) from public.monopoly_rooms) >= 2000 then return jsonb_build_object('error', 'busy'); end if;
     if v_ip <> '?' and (select count(*) from public.monopoly_rooms m where m.ip_hash = v_ip) >= 5 then return jsonb_build_object('error', 'too_many'); end if;
     select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + floor(random() * 32)::int, 1), '') into v_code from generate_series(1, 6);
@@ -70,6 +70,18 @@ begin
   end if;
 
   t := (s->>'turn')::int;
+  -- Room langsung dihapus begitu semua pemain sudah keluar.
+  if p_action = 'leave' then
+    s := jsonb_set(s, array['players', me::text, 'left'], 'true');
+    if not exists (select 1 from jsonb_array_elements(s->'players') p where not coalesce((p->>'left')::boolean, false)) then
+      delete from public.monopoly_rooms where code = v_code;
+      return jsonb_build_object('code', v_code, 'me', me, 'state', s);
+    end if;
+    if s->>'phase' = 'end' then
+      update public.monopoly_rooms set state = s where code = v_code;
+      return jsonb_build_object('code', v_code, 'me', me, 'state', s);
+    end if;
+  end if;
   if s->>'phase' = 'end' then return jsonb_build_object('error', 'ended'); end if;
 
   if p_action = 'start' then

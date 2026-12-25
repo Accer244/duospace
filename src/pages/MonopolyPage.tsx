@@ -86,7 +86,7 @@ export function MonopolyPage() {
   }
   async function leave() {
     if (!window.confirm('Keluar dari room?')) return
-    if (session && room?.state.phase !== 'end') await call('leave', session)
+    if (session) await call('leave', session)
     save(null); setSession(null); setRoom(null)
     if (document.fullscreenElement) void document.exitFullscreen()
   }
