@@ -834,7 +834,7 @@ await db.exec(`select set_config('request.headers', '', false); delete from ches
 const unsafeDelete = readdirSync('supabase').filter((f) => f.endsWith('.sql') && !/cek_keamanan/.test(f)).flatMap((f) => (readFileSync(`supabase/${f}`, 'utf8').match(/^\s*delete from [\w.]+\s*;/gim) ?? []).map((m) => `${f}: ${m.trim()}`))
 check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase): ${unsafeDelete}`, unsafeDelete.length === 0)
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly')
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 

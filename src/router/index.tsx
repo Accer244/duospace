@@ -44,6 +44,10 @@ export const router = createBrowserRouter(
       hydrateFallbackElement: loading,
       children: [
         {
+          path: '/turnamen',
+          lazy: page(() => import('@/pages/TournamentPage'), 'TournamentPage'),
+        },
+        {
           path: '/monopoli',
           lazy: page(() => import('@/pages/MonopolyPage'), 'MonopolyPage'),
         },

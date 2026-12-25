@@ -288,6 +288,7 @@ export function MonopolyPage() {
             <p className="text-center text-xs text-ink-soft">Total = uang + harga beli properti</p>
             <button className={`${primary} min-h-14`} disabled={busy} onClick={() => { setPicked(null); void act('rematch') }}>Main lagi</button>
             <button className={btn} onClick={() => void leave()}>Keluar room</button>
+            <Link className="text-center text-sm underline" to="/turnamen">Ke halaman turnamen</Link>
             {error && <p role="alert" className="text-sm text-bad">{error}</p>}
           </div>
         </div>
