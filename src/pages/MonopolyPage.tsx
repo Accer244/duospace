@@ -201,7 +201,10 @@ export function MonopolyPage() {
           if (focus) { if (document.fullscreenElement) void document.exitFullscreen() }
           else void document.documentElement.requestFullscreen?.().catch(() => {})
         }}>{focus ? 'Keluar fokus' : 'Mode fokus'}</button>
-        <button className={`${btn} ml-auto`} onClick={() => void leave()}>Keluar room</button>
+        {s.phase !== 'end' && me === s.players.findIndex((p) => !p.out) && (
+          <button className={`${btn} ml-auto`} disabled={busy || rolling} onClick={() => { if (window.confirm('Akhiri permainan? Pemain terkaya menang')) void act('finish') }}>Akhiri permainan</button>
+        )}
+        <button className={`${btn} ${s.phase !== 'end' && me === s.players.findIndex((p) => !p.out) ? '' : 'ml-auto'}`} onClick={() => void leave()}>Keluar room</button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
         <div ref={view} className="min-h-[18rem] flex-1 overflow-auto" style={{ touchAction: 'pan-x pan-y' }}>

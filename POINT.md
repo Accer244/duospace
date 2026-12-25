@@ -495,3 +495,5 @@ Tahap 3 — Authentication & dua pengguna.
   - Berkas: `supabase/031_juragan_kota.sql` (WAJIB jalankan ulang), `src/pages/MonopolyPage.tsx`, `Board.tsx`.
   - Uji: simulasi 12 permainan (2-4 pemain) sampai selesai + auto lewati + main lagi tanpa error; test:rls 542/542; typecheck & build lulus; lint 0 error (4 peringatan lama); browser 360/390/1366 tanpa geser samping & tanpa galat (server tiruan). BELUM: Supabase asli, HP asli.
   - BELUM DIKERJAKAN (menyusul satu per satu): tukar properti, lelang, lawan komputer.
+
+- Diskusi 25 Des 2026 (tanpa batas putaran): user tidak mau dibatasi 20 putaran. Batas DIHAPUS; permainan selesai bila tinggal satu pemain, atau pembuat room (pemain pertama yang masih main) menekan "Akhiri permainan" (terkaya menang). Berkas: `031` (WAJIB jalankan ulang), `Board.tsx`, `MonopolyPage.tsx`. Batas waktu 20 DETIK untuk lempar/beli tetap ada. BELUM diuji di Supabase asli/HP.

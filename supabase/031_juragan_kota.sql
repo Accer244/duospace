@@ -16,17 +16,16 @@ begin
     loop
       t := (t + 1) % n;
       if t = 0 then r := r + 1; end if;
-      exit when r > 20;
       if (s->'players'->t->>'out')::boolean then continue; end if;
       exit;
     end loop;
   end if;
-  if alive <= 1 or r > 20 then
+  if alive <= 1 or coalesce((s->>'finish')::boolean, false) then
     -- kekayaan = uang + harga beli properti
     select i - 1 into w from jsonb_array_elements(s->'players') with ordinality as p(v, i)
       where not (v->>'out')::boolean
       order by (v->>'money')::int + coalesce((select sum(60 + k::int * 10) from jsonb_each_text(s->'owner') o(k, o_) where o_::int = i - 1), 0) desc limit 1;
-    return s || jsonb_build_object('phase', 'end', 'winner', w, 'round', least(r, 20));
+    return s || jsonb_build_object('phase', 'end', 'winner', w, 'round', r);
   end if;
   return s || jsonb_build_object('phase', 'roll', 'turn', t, 'round', r);
 end $$;
@@ -109,6 +108,11 @@ begin
     then return jsonb_build_object('error', 'cannot'); end if;
     s := s || '{"phase":"roll","msg":"Permainan dimulai"}';
     if (s->'players'->0->>'out')::boolean then s := public.monopoly_next(s); end if;
+  elsif p_action = 'finish' then
+    -- Hanya pemain pertama yang masih bermain; terkaya menang.
+    if s->>'phase' = 'wait' or me <> (select min(i) - 1 from jsonb_array_elements(s->'players') with ordinality as p(v, i) where not (v->>'out')::boolean)
+    then return jsonb_build_object('error', 'cannot'); end if;
+    s := public.monopoly_next(s || '{"finish":true,"msg":"Permainan diakhiri"}');
   elsif p_action = 'leave' or (p_action = 'timeout' and s->>'phase' <> 'wait' and now() - r.updated_at > interval '2 minutes') then
     k := case when p_action = 'leave' then me::text else t::text end;
     s := jsonb_set(s, array['players', k, 'out'], 'true');

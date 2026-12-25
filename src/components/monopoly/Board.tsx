@@ -121,7 +121,7 @@ export function Board({ players, owner, level, turn, size, dice, rolling, round,
       })}
       <div className="flex flex-col items-center justify-center gap-[0.8em] rounded-[1em] bg-[radial-gradient(circle,#1a6374,#0f4352)] p-[1em] text-center text-white" style={{ gridRow: '2 / 11', gridColumn: '2 / 11' }}>
         <p className="text-[2.2em] font-medium leading-none">Juragan Kota</p>
-        <p className="opacity-75">Putaran {round} dari 20</p>
+        <p className="opacity-75">Putaran {round}</p>
         <div className="flex gap-[1em]">
           {(dice ?? [1, 1]).map((d, i) => <Die key={i} value={d} rolling={rolling} />)}
         </div>
