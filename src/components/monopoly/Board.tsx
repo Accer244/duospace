@@ -87,16 +87,15 @@ interface Props {
   dice?: number[]
   rolling: boolean
   round: number
-  msg: string
   picked: number | null
   onPick: (i: number) => void
 }
 
-export function Board({ players, owner, level, turn, size, dice, rolling, round, msg, picked, onPick }: Props) {
+export function Board({ players, owner, level, turn, size, dice, rolling, round, picked, onPick }: Props) {
   const shown = useWalk(players)
   return (
     <div className="relative mx-auto grid grid-cols-11 grid-rows-11 gap-[0.2em] rounded-[1.4em] bg-[#0b2e3a] p-[0.5em] shadow-xl" style={{ width: size, height: size, fontSize: size / 58 }}>
-      <style>{'@keyframes tumble{25%{transform:translateY(-.7em) rotate(90deg)}50%{transform:rotate(180deg) scale(1.1)}75%{transform:translateY(-.4em) rotate(270deg)}to{transform:rotate(360deg)}}@keyframes build{from{transform:translateY(-1.5em) scale(0);opacity:0}}'}</style>
+      <style>{'@keyframes tumble{25%{transform:translateY(-.7em) rotate(90deg)}50%{transform:rotate(180deg) scale(1.1)}75%{transform:translateY(-.4em) rotate(270deg)}to{transform:rotate(360deg)}}@keyframes pop{from{transform:scale(.8);opacity:0}}@keyframes build{from{transform:translateY(-1.5em) scale(0);opacity:0}}'}</style>
       {NAMES.map((label, i) => {
         const [row, col] = cell(i)
         const special = SPECIAL[i]
@@ -126,7 +125,7 @@ export function Board({ players, owner, level, turn, size, dice, rolling, round,
         <div className="flex gap-[1em]">
           {(dice ?? [1, 1]).map((d, i) => <Die key={i} value={d} rolling={rolling} />)}
         </div>
-        <p aria-live="polite" className="max-w-full rounded-[0.8em] bg-black/25 px-[0.9em] py-[0.5em] text-[1.1em]">{rolling ? 'Dadu sedang berputar…' : msg}</p>
+        {rolling && <p className="max-w-full rounded-[0.8em] bg-black/25 px-[0.9em] py-[0.5em] text-[1.1em]">Dadu sedang berputar…</p>}
       </div>
     </div>
   )

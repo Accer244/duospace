@@ -34,11 +34,16 @@ export function MonopolyPage() {
   const [focus, setFocus] = useState(true)
   const [picked, setPicked] = useState<number | null>(null)
   const view = useRef<HTMLDivElement>(null)
+  const version = useRef(0) // naik setiap aksi, supaya jawaban polling yang basi diabaikan
 
   const call = useCallback(async (action: string, s: { code: string; token: string }, playerName?: string) => {
     const client = getSupabase()
     if (!client) return setError('Server belum dikonfigurasi')
+    if (action !== 'state') version.current++
+    const sent = version.current
     const { data, error: err } = await client.rpc('monopoly', { p_action: action, p_token: s.token, p_code: s.code || null, p_name: playerName ?? null })
+    if (action === 'state' && sent !== version.current) return
+    if (action !== 'state') version.current++
     if (err) return setError(err.code === 'PGRST202' ? 'Jalankan dulu supabase/031_juragan_kota.sql' : 'Tidak bisa terhubung')
     if (data.error) {
       if (data.error === 'not_found') { save(null); setSession(null); setRoom(null) }
@@ -59,7 +64,8 @@ export function MonopolyPage() {
   // Hasil lemparan ditahan 10 detik: selama dadu berputar, yang tampil masih keadaan sebelumnya.
   const [settled, setSettled] = useState<{ key: string; state: State } | null>(null)
   const latest = room?.state
-  const rollKey = latest?.msg.includes(' melempar ') ? `${latest.round}|${latest.msg}` : ''
+  // Tanpa nomor ronde: "Lewati" oleh pemain terakhir menaikkan ronde tetapi pesannya tetap.
+  const rollKey = latest?.msg.includes(' melempar ') ? latest.msg : ''
   const rolling = settled !== null && rollKey !== '' && rollKey !== settled.key
   useEffect(() => {
     if (!latest) setSettled(null)
@@ -70,6 +76,15 @@ export function MonopolyPage() {
     const id = setTimeout(() => setSettled((old) => old && { ...old, key: rollKey }), 10000)
     return () => clearTimeout(id)
   }, [rolling, rollKey])
+
+  // Notifikasi di tengah layar, muncul sebentar setelah dadu berhenti.
+  const news = rolling ? settled.state.msg : (latest?.msg ?? '')
+  const [toast, setToast] = useState('')
+  useEffect(() => {
+    setToast(news)
+    const id = setTimeout(() => setToast(''), 3500)
+    return () => clearTimeout(id)
+  }, [news])
 
   // Batas lempar 20 detik; dihitung setelah dadu sebelumnya berhenti.
   const turnKey = latest?.phase === 'roll' && !rolling ? `${latest.round}|${latest.turn}|${latest.msg}` : ''
@@ -190,7 +205,7 @@ export function MonopolyPage() {
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
         <div ref={view} className="min-h-[18rem] flex-1 overflow-auto" style={{ touchAction: 'pan-x pan-y' }}>
-          <Board players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} msg={s.msg} picked={picked} onPick={setPicked} />
+          <Board players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} picked={picked} onPick={setPicked} />
         </div>
         <aside className="flex shrink-0 flex-col gap-2 lg:w-72 lg:justify-center">
           <ul className="grid grid-cols-2 gap-2 lg:grid-cols-1">
@@ -240,6 +255,11 @@ export function MonopolyPage() {
           )}
           {error && <p role="alert" className="text-sm text-bad">{error}</p>}
         </aside>
+      </div>
+      <div role="status" className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center p-6">
+        {toast && !rolling && (
+          <p className="max-w-sm rounded-[20px] border-2 border-white/80 bg-[#0b2e3a]/95 px-6 py-5 text-center text-xl font-medium text-white shadow-2xl motion-safe:animate-[pop_.3s_ease-out] sm:max-w-md sm:text-2xl">{toast}</p>
+        )}
       </div>
     </main>
   )
