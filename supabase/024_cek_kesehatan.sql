@@ -20,7 +20,7 @@ declare
   v jsonb := '[]'::jsonb;
   -- Fungsi yang SENGAJA terbuka untuk tamu (samakan dengan supabase/cek_keamanan.sql dan tests/rls-audit.mjs).
   v_open text[] := array['public_story', 'public_favorites', 'public_favorite_image', 'public_access', 'check_access_pin',
-    'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave'];
+    'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react'];
   v_names text;
   v_n int;
   v_m int;
@@ -94,6 +94,10 @@ begin
     case when v_ok then 'Tabel room dan fungsi catur online ada.' else 'Belum dijalankan: supabase/030_catur_online.sql.' end);
 
   v_ok := exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_lobby');
+  v := v || public.health_row('mig-043', 'Database', 'Wilayah 3-4 kota (043)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'monopoly' and prosrc like '%satu warna (3-4 kota)%') then 'ok' else 'bad' end,
+    'Perlu supaya bonus wilayah cukup 3-4 kota (supabase/043_wilayah_kecil.sql).');
+  v := v || public.health_row('mig-042', 'Database', 'Bonus wilayah dan reaksi (042)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'monopoly_react') then 'ok' else 'bad' end,
+    'Perlu untuk bonus wilayah dan reaksi emoji (supabase/042_wilayah_reaksi.sql).');
   v := v || public.health_row('mig-041', 'Database', 'Ambil alih petak (041)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'monopoly' and prosrc like '%mengambil alih%') then 'ok' else 'bad' end,
     'Perlu supaya petak lawan bisa dibeli setelah bayar sewa (supabase/041_ambil_alih.sql).');
   v := v || public.health_row('mig-040', 'Database', 'Perbaikan turnamen (040)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_room') then 'ok' else 'bad' end,

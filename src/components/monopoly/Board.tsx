@@ -21,8 +21,10 @@ export const NAMES: string[] = []
 for (let i = 0, c = 0; i < 40; i++) NAMES.push(SPECIAL[i]?.name ?? CITIES[c++]!)
 export const COLORS = ['#e5484d', '#3b82f6', '#22a06b', '#a855f7']
 export const priceOf = (i: number) => 60 + i * 10
-// Tema "Negeri Ceria": warna isi dan bingkai per sisi papan.
-const SIDES = [['#ffedd1', '#f0a53a'], ['#d6f5ee', '#2fb8a0'], ['#fde0ee', '#e8689f'], ['#e8f6cf', '#83bb36']]
+// Tema "Negeri Ceria": warna isi dan bingkai tiap petak.
+// Wilayah bonus sewa (sama dengan supabase/043): tiap warna 3-4 kota.
+export const REGIONS = [[1, 2, 3], [5, 6, 8, 9], [11, 12, 13, 14], [15, 16, 18, 19], [21, 22, 23], [25, 26, 28, 29], [31, 32, 33, 34], [36, 37, 38]]
+const REGION_LOOK = [['#ffedd1', '#f0a53a'], ['#ffe0dc', '#e8564a'], ['#d6f5ee', '#1f9e88'], ['#dbeafe', '#3f7fe0'], ['#fde0ee', '#e0559a'], ['#eee3fd', '#8b5cd6'], ['#e8f6cf', '#72a82c'], ['#efe3d6', '#9a6b43']]
 const SPECIAL_LOOK: Record<string, [string, string]> = {
   Start: ['#ffe0e0', '#e5676b'], Pajak: ['#e9e2fb', '#8f75d6'], Kartu: ['#fff1b8', '#e0ab12'], Penjara: ['#e2e8f0', '#7c8ca3'],
   Warung: ['#d9ecff', '#4a93d9'], Razia: ['#ffdccc', '#e9773f'], 'Dindin Bersedekah': ['#dcf5d8', '#4fae55'],
@@ -177,7 +179,7 @@ export function Board({ players, owner, level, turn, size, dice, rolling, round,
         const [row, col] = cell(i, cols, rows)
         const special = SPECIAL[i]
         const own = owner[i]
-        const [fill, edge] = special ? SPECIAL_LOOK[special.name]! : SIDES[Math.floor(i / 10)]!
+        const [fill, edge] = special ? SPECIAL_LOOK[special.name]! : REGION_LOOK[REGIONS.findIndex((r) => r.includes(i))]!
         const standing = players.filter((p, n) => !p.out && (shown[n] ?? p.pos) === i).map((p) => p.name)
         const left = players.map((p, n) => ({ p, n })).filter(({ p }) => !p.out && p.from === i && p.pos !== i)
         return (

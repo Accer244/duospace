@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
-import { Pawn, Board, COLORS, NAMES, priceOf, SPECIAL, type Player } from '@/components/monopoly/Board'
-import { playDice, setSound, soundOn, unlockSound } from '@/lib/diceSound'
+import { Reactions } from '@/components/monopoly/Reactions'
+import { REGIONS, Pawn, Board, COLORS, NAMES, priceOf, SPECIAL, type Player } from '@/components/monopoly/Board'
+import { playDice, setSound, soundOn, unlockSound, playEffect } from '@/lib/diceSound'
 
 interface State { players: Player[]; owner: Record<string, number>; level?: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'sell' | 'end'; msg: string; dice?: number[]; winner?: number; paused?: number; cancelled?: boolean; deadline?: number; log?: string[] }
 interface Room { code: string; me: number; state: State; idle?: number }
@@ -143,6 +144,21 @@ export function MonopolyPage() {
   }, [])
   useEffect(() => { if (rolling) playDice() }, [rolling, rollKey])
 
+  // Suara kejadian: berbunyi saat pesan baru tampil (sesudah dadu berhenti), tidak saat halaman baru dibuka.
+  const heard = useRef<string | null>(null)
+  const ended = latest?.phase === 'end' && !latest.cancelled && !rolling
+  useEffect(() => {
+    if (!latest || rolling) return
+    const key = `${latest.phase === 'end'}|${news}`
+    const before = heard.current
+    heard.current = key
+    if (before === null || before === key) return
+    if (ended) playEffect('menang')
+    else if (news.includes('masuk penjara')) playEffect('penjara')
+    else if (news.includes('bayar sewa')) playEffect('sewa')
+    else if (news.includes('membeli properti') || news.includes('mengambil alih')) playEffect('beli')
+  }, [news, ended, rolling]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // HP miring: papan melebar di kiri, pemain dan tombol di kanan.
   const [wide, setWide] = useState(() => window.matchMedia('(orientation: landscape) and (max-height: 540px)').matches)
   useEffect(() => {
@@ -231,11 +247,14 @@ export function MonopolyPage() {
 
   const tile = picked ?? here
   const owner = s.owner[tile]
+  // semua kota satu warna dimiliki satu pemain
+  const fullRegion = owner !== undefined && !!REGIONS.find((r) => r.includes(tile))?.every((i) => s.owner[i] === owner)
   const worth = (n: number) => Object.values(s.owner).filter((o) => o === n).length
   const canTap = mine && s.phase === 'roll' && !s.paused && !busy && !rolling
   const toolbar = (
       <div className={`flex flex-wrap items-center gap-1.5 ${wide ? 'order-last [&>button]:min-h-9 [&>button]:px-2 [&>button]:text-xs' : ''}`}>
         <button className={btn} aria-label={sound ? 'Matikan suara dadu' : 'Nyalakan suara dadu'} aria-pressed={sound} onClick={() => { setSound(!sound); setSoundState(!sound); unlockSound() }}>{sound ? '🔊' : '🔇'}</button>
+        {session && <Reactions code={session.code} token={session.token} names={s.players.map((p) => p.name)} className={btn} />}
         {tall && <button className={btn} onClick={() => void landscape()}>⟳ Mode lebar</button>}
         <button className={`${btn} max-sm:hidden ${wide ? 'hidden' : ''}`} aria-label="Perkecil" onClick={() => setZoom((z) => Math.max(1, z - 0.25))}>−</button>
         <button className={`${btn} max-sm:hidden ${wide ? 'hidden' : ''}`} aria-label="Perbesar" onClick={() => setZoom((z) => Math.min(3, z + 0.25))}>+</button>
@@ -276,7 +295,7 @@ export function MonopolyPage() {
           <div className={`rounded-xl bg-surface text-sm ${wide ? 'order-1 px-2 py-1 text-xs' : 'px-3 py-2'}`}>
             <p className="font-medium">{NAMES[tile]}</p>
             <p className="text-ink-soft">
-              {SPECIAL[tile]?.info ?? `Harga ${priceOf(tile)}, sewa ${Math.floor(priceOf(tile) / 4) * (owner === undefined ? 1 : (s.level?.[tile] ?? 1))}, ${owner === undefined ? 'belum dimiliki' : `milik ${s.players[owner]?.name}, level ${s.level?.[tile] ?? 1} dari 4`}`}
+              {SPECIAL[tile]?.info ?? `Harga ${priceOf(tile)}, sewa ${Math.floor(priceOf(tile) / 4) * (owner === undefined ? 1 : (s.level?.[tile] ?? 1)) * (fullRegion ? 2 : 1)}${fullRegion ? ' (wilayah lengkap, 2x)' : ''}, ${owner === undefined ? 'belum dimiliki' : `milik ${s.players[owner]?.name}, level ${s.level?.[tile] ?? 1} dari 4`}`}
             </p>
           </div>
           {s.phase === 'end' ? (

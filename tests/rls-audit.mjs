@@ -985,7 +985,7 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
     }
   }
   const kaya = await lempar(10000)
-  const sewa = Math.floor((60 + kaya.p * 10) / 4) * 2, harga = 2 * (60 + kaya.p * 10) * 2
+  const sewa = Math.floor((60 + kaya.p * 10) / 4) * 2 * 2, harga = 2 * (60 + kaya.p * 10) * 2
   check('ambil alih: ditawarkan bila uang cukup', kaya.s.phase === 'buy' && kaya.s.players[0].money === 10000 - sewa)
   const b = (await call(`monopoly('buy','${tok[0]}','${code}')`)).state
   check('ambil alih: petak pindah, uang ke pemilik lama, level tetap',
@@ -994,7 +994,53 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('ambil alih: uang kurang tidak ditawarkan', miskin.s.phase !== 'buy')
 }
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave')
+// Bonus wilayah dan reaksi (042)
+{
+  const tok = ['aaaa2222', 'bbbb2222'].map((c) => `${c}-0000-0000-0000-000000000000`)
+  const call = async (sql) => (await as('', `select ${sql} r`, 'anon')).rows[0].r
+  const code = (await call(`monopoly('create','${tok[0]}',null,'Ani')`)).code
+  await call(`monopoly('join','${tok[1]}','${code}','Budi')`)
+  const kota = [...Array(40).keys()].filter((i) => ![0, 4, 7, 10, 17, 20, 24, 27, 30, 35, 39].includes(i))
+  const owner = JSON.stringify(Object.fromEntries(kota.map((i) => [i, 1])))
+  // cukup satu warna: hanya 1,2,3 dimiliki; di luar itu tidak ada bonus
+  let hit
+  for (let n = 0; n < 60 && !hit; n++) {
+    await db.exec(`update monopoly_rooms set state = state || jsonb_build_object('phase','roll','turn',0,'owner','${owner}'::jsonb,'level','{}'::jsonb,
+      'players', jsonb_build_array(state->'players'->0 || '{"pos":0,"jail":false,"money":1000}', state->'players'->1 || '{"money":1000}')) where code='${code}'`)
+    const s = (await call(`monopoly('roll','${tok[0]}','${code}')`)).state
+    if (kota.includes(s.players[0].pos)) hit = s
+  }
+  const sewa = Math.floor((60 + hit.players[0].pos * 10) / 4) * 2
+  check('wilayah: sewa 2x', hit.players[0].money === 1000 - sewa && hit.players[1].money === 1000 + sewa && hit.msg.includes('wilayah lengkap'))
+  const jam = async () => (await db.query(`select updated_at::text t from monopoly_rooms where code='${code}'`)).rows[0].t
+  const sebelum = await jam()
+  check('reaksi: terkirim ke semua', (await call(`monopoly_react('${tok[0]}','${code}','🔥')`)).feed?.length === 1 && (await call(`monopoly_react('${tok[1]}','${code}')`)).feed[0].emoji === '🔥')
+  check('reaksi: diberi jeda', (await call(`monopoly_react('${tok[0]}','${code}','🔥')`)).error === 'slow')
+  check('reaksi: orang luar ditolak', (await call(`monopoly_react('cccc2222-0000-0000-0000-000000000000','${code}','🔥')`)).error === 'not_found')
+  check('reaksi: jam room tidak berubah', (await jam()) === sebelum)
+}
+
+// Wilayah 3-4 kota (043)
+{
+  const tok = ['aaaa3333', 'bbbb3333'].map((c) => `${c}-0000-0000-0000-000000000000`)
+  const call = async (sql) => (await as('', `select ${sql} r`, 'anon')).rows[0].r
+  const code = (await call(`monopoly('create','${tok[0]}',null,'Ani')`)).code
+  await call(`monopoly('join','${tok[1]}','${code}','Budi')`)
+  const coba = async (milik) => {
+    const owner = JSON.stringify(Object.fromEntries(milik.map((i) => [i, 1])))
+    for (let n = 0; n < 500; n++) {
+      // pos awal 34: berhenti di petak 1, 2, atau 3 dengan dadu 6 sampai 8
+      await db.exec(`update monopoly_rooms set state = state || jsonb_build_object('phase','roll','turn',0,'owner','${owner}'::jsonb,'level','{}'::jsonb,
+        'players', jsonb_build_array(state->'players'->0 || '{"pos":34,"jail":false,"money":100}', state->'players'->1 || '{"money":1000}')) where code='${code}'`)
+      const s = (await call(`monopoly('roll','${tok[0]}','${code}')`)).state
+      if (milik.includes(s.players[0].pos) && s.players[0].pos <= 3) return s
+    }
+  }
+  check('wilayah kecil: 3 kota cukup', (await coba([1, 2, 3])).msg.includes('wilayah lengkap'))
+  check('wilayah kecil: kurang satu tidak dapat bonus', !(await coba([1, 2])).msg.includes('wilayah lengkap'))
+}
+
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 

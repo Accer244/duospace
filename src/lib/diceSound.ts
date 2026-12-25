@@ -43,3 +43,27 @@ export function playDice() {
     knock(ctx, t + 0.045, 1700, v * 0.6)
   }
 }
+
+// Nada pendek untuk kejadian permainan: [frekuensi, mulai (detik), lama (detik)]
+const EFFECTS = {
+  sewa: [[523, 0, 0.12], [392, 0.12, 0.22]],
+  beli: [[988, 0, 0.08], [1319, 0.08, 0.2]],
+  penjara: [[220, 0, 0.18], [175, 0.2, 0.18], [131, 0.4, 0.4]],
+  menang: [[523, 0, 0.12], [659, 0.12, 0.12], [784, 0.24, 0.12], [1047, 0.36, 0.5]],
+} as const
+
+export function playEffect(kind: keyof typeof EFFECTS) {
+  if (!soundOn() || !ctx || ctx.state !== 'running') return
+  for (const [pitch, at, length] of EFFECTS[kind]) {
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    const start = ctx.currentTime + at
+    osc.type = 'triangle'
+    osc.frequency.value = pitch
+    gain.gain.setValueAtTime(0.25, start)
+    gain.gain.exponentialRampToValueAtTime(0.001, start + length)
+    osc.connect(gain).connect(ctx.destination)
+    osc.start(start)
+    osc.stop(start + length)
+  }
+}
