@@ -6,7 +6,7 @@ create table if not exists public.monopoly_rooms (
 alter table public.monopoly_rooms enable row level security;
 revoke all on public.monopoly_rooms from anon, authenticated;
 
--- Pindah giliran; pemain di penjara melewati satu giliran.
+-- Pindah giliran (pemain di penjara tetap mendapat giliran untuk mencoba bebas).
 create or replace function public.monopoly_next(s jsonb) returns jsonb
 language plpgsql immutable set search_path = '' as $$
 declare n int := jsonb_array_length(s->'players'); t int := (s->>'turn')::int; r int := (s->>'round')::int; alive int; w int;
@@ -18,7 +18,6 @@ begin
       if t = 0 then r := r + 1; end if;
       exit when r > 20;
       if (s->'players'->t->>'out')::boolean then continue; end if;
-      if (s->'players'->t->>'jail')::boolean then s := jsonb_set(s, array['players', t::text, 'jail'], 'false'); continue; end if;
       exit;
     end loop;
   end if;
@@ -90,20 +89,39 @@ begin
   else
     if me <> t then return jsonb_build_object('error', 'not_your_turn'); end if;
     pos := (s->'players'->me->>'pos')::int; money := (s->'players'->me->>'money')::int;
-    if p_action = 'roll' and s->>'phase' = 'roll' then
-      d1 := 1 + floor(random() * 6)::int; d2 := 1 + floor(random() * 6)::int;
-      if pos + d1 + d2 >= 28 then money := money + 200; end if;
-      pos := (pos + d1 + d2) % 28;
+    if p_action = 'pay' and s->>'phase' = 'roll' and (s->'players'->me->>'jail')::boolean and money >= 500 then
+      money := money - 500;
+      s := jsonb_set(s, array['players', me::text, 'jail'], 'false');
+      s := s || jsonb_build_object('msg', (s->'players'->me->>'name') || ' bayar 500 dan bebas');
+    elsif p_action = 'roll' and s->>'phase' = 'roll' and (s->'players'->me->>'jail')::boolean and floor(random() * 36) > 0 then
+      -- gagal: tampilkan sepasang dadu acak selain 6 + 6
+      d1 := 1 + floor(random() * 6)::int; d2 := 1 + floor(random() * case when d1 = 6 then 5 else 6 end)::int;
+      s := s || jsonb_build_object('phase', 'done', 'dice', jsonb_build_array(d1, d2),
+        'msg', (s->'players'->me->>'name') || ' melempar ' || d1 || ' + ' || d2 || ', belum bebas');
+      card := coalesce((s->'players'->me->>'tries')::int, 0) + 1;
+      s := jsonb_set(s, array['players', me::text, 'tries'], to_jsonb(card));
+      if card >= 3 then
+        s := jsonb_set(s, array['players', me::text, 'jail'], 'false');
+        s := s || jsonb_build_object('msg', (s->>'msg') || '. Sudah 3 kali, bebas!');
+      end if;
+    elsif p_action = 'roll' and s->>'phase' = 'roll' then
+      if (s->'players'->me->>'jail')::boolean then
+        d1 := 6; d2 := 6; s := jsonb_set(s, array['players', me::text, 'jail'], 'false');
+      else
+        d1 := 1 + floor(random() * 6)::int; d2 := 1 + floor(random() * 6)::int;
+      end if;
+      if pos + d1 + d2 >= 40 then money := money + 200; end if;
+      pos := (pos + d1 + d2) % 40;
       msg := (s->'players'->me->>'name') || ' melempar ' || d1 || ' + ' || d2;
       own := (s->'owner'->>pos::text)::int; price := 60 + pos * 10;
       s := s || '{"phase":"done"}';
-      if pos in (3, 17) then money := money - 100; msg := msg || ', bayar pajak 100';
-      elsif pos in (10, 24) then
+      if pos in (4, 24, 38) then money := money - 100; msg := msg || ', bayar pajak 100';
+      elsif pos in (7, 17, 27, 35) then
         card := (array[150, 100, 50, -50, -100, -150])[1 + floor(random() * 6)::int];
         money := money + card;
         msg := msg || case when card > 0 then ', kartu rezeki +' else ', kartu apes ' end || card;
-      elsif pos = 21 then pos := 7; s := jsonb_set(s, array['players', me::text, 'jail'], 'true'); msg := msg || ', masuk penjara';
-      elsif pos not in (0, 7, 14) then
+      elsif pos = 30 then pos := 10; s := jsonb_set(jsonb_set(s, array['players', me::text, 'jail'], 'true'), array['players', me::text, 'tries'], '0'); msg := msg || ', masuk penjara';
+      elsif pos not in (0, 10, 20) then
         if own is null and money >= price then s := s || '{"phase":"buy"}';
         elsif own is not null and own <> me then
           rent := price / 4 * coalesce((s->'level'->>pos::text)::int, 1); money := money - rent;

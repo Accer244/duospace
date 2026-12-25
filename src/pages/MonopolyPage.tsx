@@ -29,7 +29,7 @@ export function MonopolyPage() {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [zoom, setZoom] = useState(1)
+  const [zoom, setZoom] = useState(() => (window.innerWidth < 640 ? 1.6 : 1)) // HP: mulai diperbesar, "Pas layar" untuk melihat semua
   const [size, setSize] = useState(320)
   const [focus, setFocus] = useState(true)
   const [picked, setPicked] = useState<number | null>(null)
@@ -183,7 +183,7 @@ export function MonopolyPage() {
                   {p.name}{i === me ? ' (kamu)' : ''}
                 </p>
                 <p className="text-xl font-medium tabular-nums">{p.money}</p>
-                <p className="text-xs text-ink-soft">{p.out ? 'Keluar' : p.jail ? 'Di penjara' : `${worth(i)} kota`}</p>
+                <p className="text-xs text-ink-soft">{p.out ? 'Keluar' : p.jail ? `Di penjara, gagal ${p.tries ?? 0}/3` : `${worth(i)} kota`}</p>
               </li>
             ))}
           </ul>
@@ -201,6 +201,11 @@ export function MonopolyPage() {
                 <>
                   <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || rolling} onClick={() => { setPicked(null); void act('buy') }}>Beli {NAMES[here]} ({priceOf(here)})</button>
                   <button className={`${btn} min-h-14 bg-surface`} disabled={busy || rolling} onClick={() => void act('skip')}>Lewati</button>
+                </>
+              ) : mine && s.players[me]?.jail ? (
+                <>
+                  <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || rolling} onClick={() => { setPicked(null); void act('roll') }}>{rolling ? 'Dadu berputar…' : 'Lempar (butuh 12)'}</button>
+                  <button className={`${btn} min-h-14 bg-surface`} disabled={busy || rolling || s.players[me].money < 500} onClick={() => void act('pay')}>Bayar 500</button>
                 </>
               ) : (
                 <button className={`${primary} min-h-14 flex-1 text-base`} disabled={!mine || busy || rolling} onClick={() => { setPicked(null); void act('roll') }}>{rolling ? 'Dadu berputar…' : mine ? 'Lempar dadu' : `Giliran ${s.players[s.turn]?.name}`}</button>
