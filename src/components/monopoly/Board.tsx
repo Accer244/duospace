@@ -27,8 +27,15 @@ const SPECIAL_LOOK: Record<string, [string, string]> = {
   Start: ['#ffe0e0', '#e5676b'], Pajak: ['#e9e2fb', '#8f75d6'], Kartu: ['#fff1b8', '#e0ab12'], Penjara: ['#e2e8f0', '#7c8ca3'],
   Warung: ['#d9ecff', '#4a93d9'], Razia: ['#ffdccc', '#e9773f'], 'Dindin Bersedekah': ['#dcf5d8', '#4fae55'],
 }
-// 40 petak mengelilingi grid 11x11
-const cell = (i: number): [number, number] => (i < 10 ? [11, 11 - i] : i < 20 ? [21 - i, 1] : i < 30 ? [1, i - 19] : [i - 29, 11])
+// 40 petak mengelilingi grid: 11x11 (persegi) atau 9x13 (HP berdiri, petaknya lebih besar)
+function cell(i: number, cols: number, rows: number): [number, number] {
+  const a = cols - 1
+  const b = rows - 1
+  if (i < a) return [rows, cols - i]
+  if (i < a + b) return [rows - (i - a), 1]
+  if (i < 2 * a + b) return [1, 1 + i - a - b]
+  return [1 + i - 2 * a - b, cols]
+}
 const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]
 
 // Empat posisi rumah (level 1-4) di sekeliling petak.
@@ -136,6 +143,9 @@ interface Props {
   onPick: (i: number) => void
   deadline?: number // batas waktu sesi turnamen (detik epoch)
   pausedAt?: number // saat admin menjeda; hitung mundur berhenti di sini
+  tall?: boolean // susunan tegak untuk HP; size = lebar papan
+  wideHeight?: number // HP miring: papan melebar, size = lebar, ini tingginya
+  onRoll?: () => void // diisi saat giliran kamu: dadu di tengah bisa diketuk
 }
 
 function TimeLeft({ until, at }: { until: number; at?: number }) {
@@ -148,17 +158,23 @@ function TimeLeft({ until, at }: { until: number; at?: number }) {
   return <p role="timer" className="text-[1.4em] font-medium tabular-nums">⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</p>
 }
 
-export function Board({ players, owner, level, turn, size, dice, rolling, round, picked, onPick, deadline, pausedAt }: Props) {
+export function Board({ players, owner, level, turn, size, dice, rolling, round, picked, onPick, deadline, pausedAt, tall, wideHeight, onRoll }: Props) {
   const shown = useWalk(players)
   // Titik tengah petak dalam piksel, mengikuti padding 0.5em dan jarak 0.2em pada grid.
-  const em = size / 58
-  const side = (size - em * (1 + 10 * 0.2)) / 11
-  const center = (line: number) => em * 0.5 + (line - 1) * (side + em * 0.2) + side / 2
+  const cols = tall ? 9 : 11
+  const rows = tall ? 13 : 11
+  const wide = !!wideHeight
+  const em = wide ? Math.min(size / 66, wideHeight / 43) : tall ? size / 9.62 / 4.2 : size / 58
+  const side = (size - em * (1 + (cols - 1) * 0.2)) / cols // lebar petak
+  const tileH = wideHeight ? (wideHeight - em * (1 + (rows - 1) * 0.2)) / rows : side
+  const height = wideHeight ?? rows * side + em * (1 + (rows - 1) * 0.2)
+  const center = (line: number, length = side) => em * 0.5 + (line - 1) * (length + em * 0.2) + length / 2
+  const diceRow = <span className={`flex gap-[1em] ${wide ? 'text-[1.4em]' : ''}`}>{(dice ?? [1, 1]).map((d, i) => <Die key={i} value={d} rolling={rolling} />)}</span>
   return (
-    <div className="relative mx-auto grid grid-cols-11 grid-rows-11 gap-[0.2em] rounded-[1.6em] bg-[#fff8ec] p-[0.5em] shadow-xl ring-[0.35em] ring-[#7cc7ee]" style={{ width: size, height: size, fontSize: em }}>
+    <div className="relative mx-auto grid gap-[0.2em] rounded-[1.6em] bg-[#fff8ec] p-[0.5em] shadow-xl ring-[0.35em] ring-[#7cc7ee]" style={{ width: size, height, fontSize: em, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
       <style>{'@keyframes pop{from{transform:scale(.8);opacity:0}}@keyframes build{from{transform:translateY(-1.5em) scale(0);opacity:0}}@keyframes stroll{0%,100%{transform:translateX(-18%) rotate(-5deg)}25%,75%{transform:translate(0,-6%)}50%{transform:translateX(18%) rotate(5deg)}}@keyframes hop{40%{transform:translateY(-45%) scale(1.08)}80%{transform:translateY(0) scale(1.08,.9)}}'}</style>
       {NAMES.map((label, i) => {
-        const [row, col] = cell(i)
+        const [row, col] = cell(i, cols, rows)
         const special = SPECIAL[i]
         const own = owner[i]
         const [fill, edge] = special ? SPECIAL_LOOK[special.name]! : SIDES[Math.floor(i / 10)]!
@@ -166,7 +182,7 @@ export function Board({ players, owner, level, turn, size, dice, rolling, round,
         const left = players.map((p, n) => ({ p, n })).filter(({ p }) => !p.out && p.from === i && p.pos !== i)
         return (
           <button key={i} type="button" onClick={() => onPick(i)} aria-label={`${label}${own === undefined ? '' : `, milik ${players[own]?.name}`}${standing.map((n) => `, di sini ${n}`).join('')}${left.map(({ p }) => `, asal ${p.name}`).join('')}`}
-            className={`relative flex min-h-0 min-w-0 flex-col items-center ${standing.length ? 'justify-start pt-[0.3em]' : 'justify-center'} overflow-hidden rounded-[0.7em] border-[0.16em] leading-none text-[#1d2b45] ${picked === i ? 'outline-3 outline-[#1d2b45]' : ''}`}
+            className={`relative flex min-h-0 min-w-0 flex-col ${wide && standing.length ? 'items-start justify-center pl-[0.2em]' : `items-center ${standing.length ? 'justify-start pt-[0.3em]' : 'justify-center'}`} overflow-hidden rounded-[0.7em] border-[0.16em] leading-none text-[#1d2b45] ${picked === i ? 'outline-3 outline-[#1d2b45]' : ''}`}
             style={{ gridRow: row, gridColumn: col, borderColor: own === undefined ? edge : COLORS[own], background: own === undefined ? fill : `color-mix(in srgb, ${COLORS[own]} 30%, #fff)` }}>
             {special ? !standing.length && <special.Icon style={{ width: '1.8em', height: '1.8em', color: edge }} /> : <span className="absolute inset-x-0 top-0 h-[0.55em]" style={{ background: edge }} />}
             <span className={`mt-[0.3em] max-w-full px-[0.1em] font-medium ${i === 39 ? 'text-center' : 'truncate'}`} style={{ fontSize: i === 39 ? '0.7em' : label.length > 8 ? '0.78em' : '0.95em' }}>{label}</span>
@@ -183,15 +199,18 @@ export function Board({ players, owner, level, turn, size, dice, rolling, round,
           </button>
         )
       })}
-      <div className="relative flex flex-col items-center justify-center gap-[0.8em] overflow-hidden rounded-[1.4em] p-[1em] text-center text-[#1d2b45]" style={{ gridRow: '2 / 11', gridColumn: '2 / 11' }}>
+      <div className="relative flex flex-col items-center justify-center gap-[0.8em] overflow-hidden rounded-[1.4em] p-[1em] text-center text-[#1d2b45]" style={{ gridRow: `2 / ${rows}`, gridColumn: `2 / ${cols}` }}>
         <Scenery />
-        <div className="relative flex flex-col items-center gap-[0.8em]">
+        <div className={`relative flex flex-col items-center ${wide ? 'gap-[0.5em]' : 'gap-[0.8em]'}`}>
         <p className="rounded-full bg-white px-[0.8em] py-[0.25em] text-[2.2em] font-medium leading-none shadow-[0_0.18em_0_#f0a53a]">Juragan Kota</p>
         <p className="rounded-full bg-white/85 px-[0.9em] font-medium">Putaran {round}</p>
         {deadline && <TimeLeft until={deadline} at={pausedAt} />}
-        <div className="flex gap-[1em]">
-          {(dice ?? [1, 1]).map((d, i) => <Die key={i} value={d} rolling={rolling} />)}
-        </div>
+        {onRoll ? (
+          <button type="button" onClick={onRoll} aria-label="Lempar dadu" className="flex flex-col items-center gap-[0.5em] rounded-[1em] bg-white/70 p-[0.6em] ring-[0.2em] ring-[#f0a53a] active:scale-95">
+            {diceRow}
+            <span className="font-medium">Ketuk dadu untuk melempar</span>
+          </button>
+        ) : diceRow}
         {rolling && <p className="max-w-full rounded-[0.8em] bg-white/85 px-[0.9em] py-[0.5em] text-[1.1em]">Dadu sedang berputar…</p>}
         </div>
       </div>
@@ -199,19 +218,22 @@ export function Board({ players, owner, level, turn, size, dice, rolling, round,
       {players.map((p, n) => {
         if (p.out) return null
         const at = shown[n] ?? p.pos
-        const [row, col] = cell(at)
+        const [row, col] = cell(at, cols, rows)
         const mates = players.map((q, k) => ({ q, k })).filter(({ q, k }) => !q.out && (shown[k] ?? q.pos) === at).map(({ k }) => k)
         // Sendirian: berdiri di titik yang berbeda tiap petak dan warna. Beramai-ramai: berjajar zig-zag.
         const spot = mates.indexOf(n) - (mates.length - 1) / 2
         const shift = (mates.length === 1 ? ((at * 7 + n * 3) % 5 - 2) * 0.1 : spot * 0.23) * side
         const lift = (mates.length === 1 ? (at + n) % 3 * 0.025 : mates.indexOf(n) % 2 * 0.06) * side
-        const w = side * (mates.length > 2 ? 0.26 : 0.34)
+        // petak lebar (HP miring): pion di sisi kanan supaya tulisan tetap terbaca
+        const w = wide ? tileH * 0.5 : side * (mates.length > 2 ? 0.26 : 0.34)
         const h = w * 42 / 32
+        const x = wide ? center(col) + side / 2 - w - 1 - mates.indexOf(n) * w * 0.55 : center(col) + shift - w / 2
+        const y = wide ? center(row, tileH) + tileH / 2 - h - 1 : center(row) + side * 0.5 - h - lift
         return (
-          <span key={n} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 motion-safe:transition-transform motion-safe:duration-200" style={{ width: w, height: h, zIndex: n === turn ? 20 : 10, transform: `translate(${center(col) + shift - w / 2}px, ${center(row) + side * 0.5 - h - lift}px)` }}>
+          <span key={n} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 motion-safe:transition-transform motion-safe:duration-200" style={{ width: w, height: h, zIndex: n === turn ? 20 : 10, transform: `translate(${x}px, ${y}px)` }}>
             {n === turn && <span className="absolute inset-x-[-12%] bottom-[-8%] h-[30%] rounded-[50%] border-2 border-white motion-safe:animate-ping" style={{ background: `${COLORS[n]}66` }} />}
             {/* jalan-jalan kecil di dalam petak selagi menunggu */}
-            <span className="relative block size-full motion-safe:animate-[stroll_3.6s_ease-in-out_infinite]" style={{ animationDelay: `${n * -0.9}s` }}>
+            <span className={`relative block size-full ${wide ? '' : 'motion-safe:animate-[stroll_3.6s_ease-in-out_infinite]'}`} style={{ animationDelay: `${n * -0.9}s` }}>
               <span key={at} className="block size-full drop-shadow-md motion-safe:animate-[hop_.22s_ease-out]">
                 <Pawn color={COLORS[n]!} letter={p.name[0]?.toUpperCase()} className="size-full" />
               </span>

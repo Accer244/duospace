@@ -1,6 +1,7 @@
 import { Check, Copy, Crown, Dices, Link2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { COLORS, Die } from '@/components/monopoly/Board'
+import { playDice, unlockSound } from '@/lib/diceSound'
 import { getSupabase } from '@/lib/supabase'
 
 interface Item { n: number; who: number; emoji?: string; dice?: [number, number] }
@@ -59,6 +60,7 @@ export function Lobby({ code, token, players, me, status, locked, max = 32, onKi
 
   async function roll() {
     setCool(true); setRolling(true)
+    unlockSound(); playDice()
     later(() => setCool(false), 3500)
     const res = await call('roll')
     later(() => {

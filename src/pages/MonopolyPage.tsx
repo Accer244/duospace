@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
 import { Pawn, Board, COLORS, NAMES, priceOf, SPECIAL, type Player } from '@/components/monopoly/Board'
+import { playDice, setSound, soundOn, unlockSound } from '@/lib/diceSound'
 
 interface State { players: Player[]; owner: Record<string, number>; level?: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'sell' | 'end'; msg: string; dice?: number[]; winner?: number; paused?: number; cancelled?: boolean; deadline?: number; log?: string[] }
 interface Room { code: string; me: number; state: State; idle?: number }
@@ -29,7 +30,7 @@ export function MonopolyPage() {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [zoom, setZoom] = useState(() => (window.innerWidth < 640 ? 1.6 : 1)) // HP: mulai diperbesar, "Pas layar" untuk melihat semua
+  const [zoom, setZoom] = useState(1) // semua petak terlihat; cubit dua jari untuk memperbesar
   const [size, setSize] = useState(320)
   const [focus, setFocus] = useState(true)
   const [picked, setPicked] = useState<number | null>(null)
@@ -127,11 +128,48 @@ export function MonopolyPage() {
   const playing = !!room && room.state.phase !== 'wait'
   const full = playing && focus
 
+  // HP berdiri: papan tegak selebar layar, halaman boleh digulir.
+  const [tall, setTall] = useState(() => window.matchMedia('(max-width: 639px) and (orientation: portrait)').matches)
+  useEffect(() => {
+    const q = window.matchMedia('(max-width: 639px) and (orientation: portrait)')
+    const change = () => setTall(q.matches)
+    q.addEventListener('change', change)
+    return () => q.removeEventListener('change', change)
+  }, [])
+  const [sound, setSoundState] = useState(soundOn)
+  useEffect(() => {
+    window.addEventListener('pointerdown', unlockSound)
+    return () => window.removeEventListener('pointerdown', unlockSound)
+  }, [])
+  useEffect(() => { if (rolling) playDice() }, [rolling, rollKey])
+
+  // HP miring: papan melebar di kiri, pemain dan tombol di kanan.
+  const [wide, setWide] = useState(() => window.matchMedia('(orientation: landscape) and (max-height: 540px)').matches)
+  useEffect(() => {
+    const q = window.matchMedia('(orientation: landscape) and (max-height: 540px)')
+    const change = () => setWide(q.matches)
+    q.addEventListener('change', change)
+    return () => q.removeEventListener('change', change)
+  }, [])
+  const [wideHeight, setWideHeight] = useState(320)
+  const [turnHint, setTurnHint] = useState(false)
+  // Kunci landscape hanya bisa dalam layar penuh; iPhone menolak, jadi tampilkan petunjuk memutar.
+  async function landscape() {
+    setFocus(true)
+    try {
+      await document.documentElement.requestFullscreen()
+      await (window.screen.orientation as ScreenOrientation & { lock: (o: string) => Promise<void> }).lock('landscape')
+    } catch { setTurnHint(true) }
+  }
+
   // Ukuran dasar papan mengikuti ruang yang tersedia; cubit dua jari mengubah zoom.
   useEffect(() => {
     const el = view.current
     if (!el) return
-    const ro = new ResizeObserver(() => setSize(Math.max(200, Math.min(el.clientWidth, el.clientHeight))))
+    const ro = new ResizeObserver(() => {
+      setSize(Math.max(200, wide || tall ? el.clientWidth : Math.min(el.clientWidth, el.clientHeight)))
+      setWideHeight(Math.max(240, el.clientHeight))
+    })
     ro.observe(el)
     let last = 0
     const pinch = (e: TouchEvent) => {
@@ -146,7 +184,7 @@ export function MonopolyPage() {
     el.addEventListener('touchmove', pinch, { passive: false })
     el.addEventListener('touchend', end)
     return () => { ro.disconnect(); el.removeEventListener('touchmove', pinch); el.removeEventListener('touchend', end) }
-  }, [playing])
+  }, [playing, tall, wide])
 
   if (!room) {
     return (
@@ -192,12 +230,14 @@ export function MonopolyPage() {
   const tile = picked ?? here
   const owner = s.owner[tile]
   const worth = (n: number) => Object.values(s.owner).filter((o) => o === n).length
-  return (
-    <main className={`${full ? 'fixed inset-0 z-50' : 'mx-auto h-[92dvh] max-w-6xl'} flex flex-col gap-2 overflow-y-auto bg-mist p-2 text-ink`}>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <button className={btn} aria-label="Perkecil" onClick={() => setZoom((z) => Math.max(1, z - 0.25))}>−</button>
-        <button className={btn} aria-label="Perbesar" onClick={() => setZoom((z) => Math.min(3, z + 0.25))}>+</button>
-        <button className={btn} onClick={() => setZoom(1)}>Pas layar</button>
+  const canTap = mine && s.phase === 'roll' && !s.paused && !busy && !rolling
+  const toolbar = (
+      <div className={`flex flex-wrap items-center gap-1.5 ${wide ? 'order-last [&>button]:min-h-9 [&>button]:px-2 [&>button]:text-xs' : ''}`}>
+        <button className={btn} aria-label={sound ? 'Matikan suara dadu' : 'Nyalakan suara dadu'} aria-pressed={sound} onClick={() => { setSound(!sound); setSoundState(!sound); unlockSound() }}>{sound ? '🔊' : '🔇'}</button>
+        {tall && <button className={btn} onClick={() => void landscape()}>⟳ Mode lebar</button>}
+        <button className={`${btn} max-sm:hidden ${wide ? 'hidden' : ''}`} aria-label="Perkecil" onClick={() => setZoom((z) => Math.max(1, z - 0.25))}>−</button>
+        <button className={`${btn} max-sm:hidden ${wide ? 'hidden' : ''}`} aria-label="Perbesar" onClick={() => setZoom((z) => Math.min(3, z + 0.25))}>+</button>
+        <button className={`${btn} max-sm:hidden ${wide ? 'hidden' : ''}`} onClick={() => setZoom(1)}>Pas layar</button>
         <button className={btn} onClick={() => {
           setFocus(!focus)
           if (focus) { if (document.fullscreenElement) void document.exitFullscreen() }
@@ -208,25 +248,30 @@ export function MonopolyPage() {
         )}
         <button className={`${btn} ${!tour && s.phase !== 'end' && me === s.players.findIndex((p) => !p.out) ? '' : 'ml-auto'}`} onClick={() => void leave()}>Keluar room</button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
-        <div ref={view} className="min-h-[18rem] flex-1 overflow-auto" style={{ touchAction: 'pan-x pan-y' }}>
-          <Board players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} deadline={s.phase === 'end' ? undefined : s.deadline} pausedAt={s.paused} picked={picked} onPick={setPicked} />
+  )
+  return (
+    <main className={`${wide ? 'fixed inset-0 z-50 overflow-hidden p-1' : `${full ? 'fixed inset-0 z-50' : 'mx-auto h-[92dvh] max-w-6xl'} overflow-y-auto p-2`} flex flex-col gap-2 bg-mist text-ink`}>
+      {!wide && toolbar}
+      {tall && turnHint && <p role="status" className="rounded-xl bg-[#ffd966] p-3 text-center text-sm font-medium text-[#10262f]">Putar HP kamu ke samping. Pastikan rotasi otomatis aktif.</p>}
+      <div className={`flex min-h-0 min-w-0 flex-1 gap-2 ${wide ? 'flex-row' : 'flex-col max-sm:flex-none lg:flex-row'}`}>
+        <div ref={view} className={`min-w-0 flex-1 ${wide ? 'min-h-0 overflow-hidden p-1' : 'min-h-[18rem] overflow-auto max-sm:flex-none'}`} style={{ touchAction: 'pan-x pan-y' }}>
+          <Board tall={tall && !wide} wideHeight={wide ? wideHeight - 8 : undefined} onRoll={canTap ? () => { setPicked(null); void act('roll') } : undefined} players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={wide ? size - 8 : size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} deadline={s.phase === 'end' ? undefined : s.deadline} pausedAt={s.paused} picked={picked} onPick={setPicked} />
         </div>
-        <aside className="flex shrink-0 flex-col gap-2 lg:min-h-0 lg:w-72 lg:overflow-y-auto">
-          <ul className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+        <aside className={`flex shrink-0 flex-col ${wide ? 'min-h-0 w-48 gap-1 overflow-y-auto' : 'gap-2 max-sm:contents lg:min-h-0 lg:w-72 lg:overflow-y-auto'}`}>
+          <ul className={wide ? 'grid shrink-0 gap-1' : 'grid grid-cols-2 gap-2 max-sm:-order-1 max-sm:grid-cols-4 max-sm:gap-1 lg:grid-cols-1'}>
             {s.players.map((p, i) => (
-              <li key={i} className={`rounded-xl border-2 bg-surface px-3 py-1.5 ${p.out ? 'opacity-40' : ''}`} style={{ borderColor: s.turn === i && s.phase !== 'end' ? COLORS[i] : 'transparent' }}>
-                <p className="flex items-center gap-2 truncate text-sm">
-                  <Pawn color={COLORS[i]!} className="h-6 w-[18px] shrink-0" />
-                  {p.name}{i === me ? ' (kamu)' : ''}
+              <li key={i} className={`rounded-xl border-2 bg-surface px-3 py-1.5 max-sm:min-w-0 max-sm:px-1.5 max-sm:py-1 ${wide ? 'flex min-w-0 items-center justify-between gap-1 !px-2 !py-0.5' : ''} ${p.out ? 'opacity-40' : ''}`} style={{ borderColor: s.turn === i && s.phase !== 'end' ? COLORS[i] : 'transparent' }}>
+                <p className={`flex items-center gap-2 truncate text-sm max-sm:gap-1 max-sm:text-xs ${wide ? '!text-xs min-w-0' : ''}`}>
+                  <Pawn color={COLORS[i]!} className="h-6 w-[18px] shrink-0 max-sm:h-4 max-sm:w-3" />
+                  <span className="truncate">{p.name}{i === me ? ' (kamu)' : ''}</span>
                 </p>
-                <p className="text-xl font-medium tabular-nums">{p.money}</p>
-                {!p.out && p.from !== undefined && p.from !== p.pos && <p className="truncate text-xs">{NAMES[p.from]} → {NAMES[p.pos]}</p>}
-                <p className="text-xs text-ink-soft">{p.out ? 'Keluar' : p.jail ? `Di penjara, gagal ${p.tries ?? 0}/3` : `${worth(i)} kota`}</p>
+                <p className={`font-medium tabular-nums ${wide ? 'shrink-0 text-sm' : 'text-xl max-sm:text-base'}`}>{p.money}</p>
+                {!p.out && p.from !== undefined && p.from !== p.pos && <p className={`truncate text-xs max-sm:hidden ${wide ? 'hidden' : ''}`}>{NAMES[p.from]} → {NAMES[p.pos]}</p>}
+                <p className={`text-xs text-ink-soft max-sm:hidden ${wide ? 'hidden' : ''}`}>{p.out ? 'Keluar' : p.jail ? `Di penjara, gagal ${p.tries ?? 0}/3` : `${worth(i)} kota`}</p>
               </li>
             ))}
           </ul>
-          <div className="rounded-xl bg-surface px-3 py-2 text-sm">
+          <div className={`rounded-xl bg-surface text-sm ${wide ? 'order-1 px-2 py-1 text-xs' : 'px-3 py-2'}`}>
             <p className="font-medium">{NAMES[tile]}</p>
             <p className="text-ink-soft">
               {SPECIAL[tile]?.info ?? `Harga ${priceOf(tile)}, sewa ${Math.floor(priceOf(tile) / 4) * (owner === undefined ? 1 : (s.level?.[tile] ?? 1))}, ${owner === undefined ? 'belum dimiliki' : `milik ${s.players[owner]?.name}, level ${s.level?.[tile] ?? 1} dari 4`}`}
@@ -237,7 +282,7 @@ export function MonopolyPage() {
           ) : s.paused ? (
             <p role="status" className="rounded-xl bg-[#ffd966] p-4 text-center font-medium text-[#10262f]">⏸ Permainan dijeda admin, tunggu dilanjutkan</p>
           ) : (
-            <div className="sticky bottom-0 flex gap-2">
+            <div className="sticky bottom-0 z-30 flex gap-2 max-sm:bg-mist max-sm:py-1">
               {mine && s.phase === 'sell' ? (
                 <div className="flex max-h-48 flex-1 flex-col gap-1.5 overflow-y-auto rounded-xl bg-surface p-2">
                   <p className="text-sm font-medium text-bad">Uangmu kurang {-(s.players[me]?.money ?? 0)}, jual properti</p>
@@ -263,8 +308,9 @@ export function MonopolyPage() {
               {!mine && (room.idle ?? 0) > 120 && <button className={`${btn} bg-surface`} onClick={() => void act('timeout')}>Keluarkan yang diam</button>}
             </div>
           )}
+          {wide && toolbar}
           {error && <p role="alert" className="text-sm text-bad">{error}</p>}
-          <details className="rounded-xl bg-surface px-3 text-sm">
+          <details className={`rounded-xl bg-surface px-3 text-sm ${wide ? 'order-2 shrink-0' : ''}`}>
             <summary className="min-h-11 cursor-pointer content-center font-medium">Riwayat</summary>
             <ol className="max-h-40 space-y-1 overflow-y-auto pb-2 text-ink-soft">
               {s.log?.length ? s.log.map((m, i) => <li key={i}>{m}</li>).reverse() : <li>Belum ada kejadian</li>}
