@@ -4,7 +4,7 @@ import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
 import { Board, COLORS, NAMES, priceOf, SPECIAL, type Player } from '@/components/monopoly/Board'
 
-interface State { players: Player[]; owner: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'end'; msg: string; dice?: number[]; winner?: number }
+interface State { players: Player[]; owner: Record<string, number>; level?: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'end'; msg: string; dice?: number[]; winner?: number }
 interface Room { code: string; me: number; state: State; idle?: number }
 
 const KEY = 'duospace-monopoly'
@@ -172,7 +172,7 @@ export function MonopolyPage() {
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
         <div ref={view} className="min-h-[18rem] flex-1 overflow-auto" style={{ touchAction: 'pan-x pan-y' }}>
-          <Board players={s.players} owner={s.owner} turn={s.turn} size={size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} msg={s.msg} picked={picked} onPick={setPicked} />
+          <Board players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} msg={s.msg} picked={picked} onPick={setPicked} />
         </div>
         <aside className="flex shrink-0 flex-col gap-2 lg:w-72 lg:justify-center">
           <ul className="grid grid-cols-2 gap-2 lg:grid-cols-1">
@@ -190,7 +190,7 @@ export function MonopolyPage() {
           <div className="rounded-xl bg-surface px-3 py-2 text-sm">
             <p className="font-medium">{NAMES[tile]}</p>
             <p className="text-ink-soft">
-              {SPECIAL[tile]?.info ?? `Harga ${priceOf(tile)}, sewa ${Math.floor(priceOf(tile) / 4)}, ${owner === undefined ? 'belum dimiliki' : `milik ${s.players[owner]?.name}`}`}
+              {SPECIAL[tile]?.info ?? `Harga ${priceOf(tile)}, sewa ${Math.floor(priceOf(tile) / 4) * (owner === undefined ? 1 : (s.level?.[tile] ?? 1))}, ${owner === undefined ? 'belum dimiliki' : `milik ${s.players[owner]?.name}, level ${s.level?.[tile] ?? 1} dari 4`}`}
             </p>
           </div>
           {s.phase === 'end' ? (

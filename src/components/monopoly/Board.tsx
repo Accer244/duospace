@@ -24,8 +24,8 @@ const BANDS = ['#f59e0b', '#14b8a6', '#ec4899', '#84cc16']
 const cell = (i: number): [number, number] => (i < 7 ? [8, 8 - i] : i < 14 ? [15 - i, 1] : i < 21 ? [1, i - 13] : [i - 20, 8])
 const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]
 
-// Tiga posisi rumah di sekeliling petak.
-const HOUSES = ['left-[0.1em] top-[0.65em]', 'right-[0.1em] top-[0.65em]', 'right-[0.1em] bottom-[0.15em]']
+// Empat posisi rumah (level 1-4) di sekeliling petak.
+const HOUSES = ['left-[0.1em] top-[0.65em]', 'right-[0.1em] top-[0.65em]', 'right-[0.1em] bottom-[0.15em]', 'left-[0.1em] bottom-[0.15em]']
 
 function House({ color, delay, className }: { color: string; delay: number; className: string }) {
   return (
@@ -78,6 +78,7 @@ function useWalk(players: Player[]) {
 interface Props {
   players: Player[]
   owner: Record<string, number>
+  level?: Record<string, number>
   turn: number
   size: number
   dice?: number[]
@@ -88,7 +89,7 @@ interface Props {
   onPick: (i: number) => void
 }
 
-export function Board({ players, owner, turn, size, dice, rolling, round, msg, picked, onPick }: Props) {
+export function Board({ players, owner, level, turn, size, dice, rolling, round, msg, picked, onPick }: Props) {
   const shown = useWalk(players)
   return (
     <div className="relative mx-auto grid grid-cols-8 grid-rows-8 gap-[0.25em] rounded-[1.4em] bg-[#0b2e3a] p-[0.5em] shadow-xl" style={{ width: size, height: size, fontSize: size / 42 }}>
@@ -105,7 +106,7 @@ export function Board({ players, owner, turn, size, dice, rolling, round, msg, p
             {special ? <special.Icon style={{ width: '1.8em', height: '1.8em' }} /> : <span className="absolute inset-x-0 top-0 h-[0.55em]" style={{ background: BANDS[Math.floor(i / 7)] }} />}
             <span className="mt-[0.3em] max-w-full truncate px-[0.1em] font-medium" style={{ fontSize: label.length > 8 ? '0.78em' : '0.95em' }}>{label}</span>
             {!special && <span className="mt-[0.2em] text-[0.8em] opacity-70">{priceOf(i)}</span>}
-            {own !== undefined && HOUSES.map((pos, h) => <House key={`${own}-${h}`} color={COLORS[own]!} delay={h * 0.25} className={pos} />)}
+            {own !== undefined && HOUSES.slice(0, level?.[i] ?? 1).map((pos, h) => <House key={`${own}-${h}`} color={COLORS[own]!} delay={0} className={pos} />)}
             {here.length > 0 && (
               <span className="absolute inset-0 flex flex-wrap items-end justify-center gap-[0.1em] pb-[0.15em]">
                 {here.map(({ p, n }) => (

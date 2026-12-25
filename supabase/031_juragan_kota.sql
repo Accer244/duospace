@@ -106,9 +106,13 @@ begin
       elsif pos not in (0, 7, 14) then
         if own is null and money >= price then s := s || '{"phase":"buy"}';
         elsif own is not null and own <> me then
-          rent := price / 4; money := money - rent;
+          rent := price / 4 * coalesce((s->'level'->>pos::text)::int, 1); money := money - rent;
           s := jsonb_set(s, array['players', own::text, 'money'], to_jsonb((s->'players'->own->>'money')::int + greatest(0, rent + least(money, 0))));
           msg := msg || ', bayar sewa ' || rent;
+        elsif own = me and coalesce((s->'level'->>pos::text)::int, 1) < 4 then
+          card := coalesce((s->'level'->>pos::text)::int, 1) + 1;
+          s := s || jsonb_build_object('level', coalesce(s->'level', '{}') || jsonb_build_object(pos::text, card));
+          msg := msg || ', properti naik ke level ' || card;
         end if;
       end if;
       s := s || jsonb_build_object('msg', msg, 'dice', jsonb_build_array(d1, d2));
@@ -116,6 +120,7 @@ begin
       if p_action = 'buy' then
         money := money - (60 + pos * 10);
         s := jsonb_set(s, array['owner', pos::text], to_jsonb(me));
+        s := s || jsonb_build_object('level', coalesce(s->'level', '{}') || jsonb_build_object(pos::text, 1));
         s := s || jsonb_build_object('msg', (s->'players'->me->>'name') || ' membeli properti');
       end if;
       s := s || '{"phase":"done"}';
