@@ -2,19 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
+import { Board, COLORS, NAMES, priceOf, SPECIAL, type Player } from '@/components/monopoly/Board'
 
-interface Player { name: string; pos: number; money: number; jail: boolean; out: boolean }
 interface State { players: Player[]; owner: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'end'; msg: string; dice?: number[]; winner?: number }
 interface Room { code: string; me: number; state: State; idle?: number }
 
 const KEY = 'duospace-monopoly'
-const CITIES = ['Kupang', 'Ambon', 'Jayapura', 'Kendari', 'Palu', 'Manado', 'Mataram', 'Pontianak', 'Samarinda', 'Banjarmasin', 'Jambi', 'Padang', 'Pekanbaru', 'Palembang', 'Lampung', 'Makassar', 'Medan', 'Solo', 'Yogyakarta', 'Semarang']
-const SPECIAL: Record<number, string> = { 0: 'START', 3: 'Pajak', 7: 'Penjara', 10: 'Kartu', 14: 'Parkir', 17: 'Pajak', 21: 'Ditangkap', 24: 'Kartu' }
-const names: string[] = []
-for (let i = 0, c = 0; i < 28; i++) names.push(SPECIAL[i] ?? CITIES[c++]!)
-const COLORS = ['#2563eb', '#dc2626', '#16a34a', '#d97706']
-// 28 petak mengelilingi grid 8x8
-const cell = (i: number): [number, number] => (i < 7 ? [8, 8 - i] : i < 14 ? [15 - i, 1] : i < 21 ? [1, i - 13] : [i - 20, 8])
 const ERRORS: Record<string, string> = {
   not_found: 'Room tidak ditemukan', full: 'Room penuh atau sudah dimulai', name: 'Isi namamu dulu', too_many: 'Terlalu banyak room dari jaringan ini',
   busy: 'Server sedang penuh', ended: 'Permainan sudah selesai', not_your_turn: 'Belum giliranmu', cannot: 'Belum bisa dilakukan',
@@ -39,6 +32,7 @@ export function MonopolyPage() {
   const [zoom, setZoom] = useState(1)
   const [size, setSize] = useState(320)
   const [focus, setFocus] = useState(true)
+  const [picked, setPicked] = useState<number | null>(null)
   const view = useRef<HTMLDivElement>(null)
 
   const call = useCallback(async (action: string, s: { code: string; token: string }, playerName?: string) => {
@@ -108,7 +102,8 @@ export function MonopolyPage() {
 
   if (!room) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-3 p-4 text-ink">
+      <main className="flex min-h-dvh items-center justify-center bg-[radial-gradient(circle,#1a6374,#0b2e3a)] p-4">
+      <div className="flex w-full max-w-sm flex-col gap-3 rounded-[20px] bg-surface p-6 text-ink shadow-xl">
         <h1 className="text-2xl font-medium">Juragan Kota</h1>
         <p className="text-sm text-ink-soft">2–4 pemain, masing-masing di perangkat sendiri</p>
         <input className={btn} aria-label="Nama kamu" placeholder="Nama kamu" maxLength={14} value={name} onChange={(e) => setName(e.target.value)} />
@@ -117,6 +112,7 @@ export function MonopolyPage() {
         <button className={btn} disabled={busy || !name.trim() || code.trim().length !== 6} onClick={() => void enter('join')}>Gabung</button>
         {error && <p role="alert" className="text-sm text-bad">{error}</p>}
         <Link className="text-sm underline" to="/game">Kembali ke Game</Link>
+      </div>
       </main>
     )
   }
@@ -127,7 +123,8 @@ export function MonopolyPage() {
 
   if (s.phase === 'wait') {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-3 p-4 text-center text-ink">
+      <main className="flex min-h-dvh items-center justify-center bg-[radial-gradient(circle,#1a6374,#0b2e3a)] p-4">
+      <div className="flex w-full max-w-sm flex-col gap-3 rounded-[20px] bg-surface p-6 text-center text-ink shadow-xl">
         <p className="text-sm">Bagikan kode ini</p>
         <p className="text-4xl font-medium tracking-widest">{room.code}</p>
         <ul>{s.players.map((p, i) => (p.out ? null : <li key={i} style={{ color: COLORS[i] }}>{p.name}</li>))}</ul>
@@ -136,13 +133,17 @@ export function MonopolyPage() {
         ) : <p className="text-sm">Menunggu pembuat room memulai</p>}
         <button className={btn} onClick={() => void leave()}>Keluar room</button>
         {error && <p role="alert" className="text-sm text-bad">{error}</p>}
+      </div>
       </main>
     )
   }
 
+  const tile = picked ?? here
+  const owner = s.owner[tile]
+  const worth = (n: number) => Object.values(s.owner).filter((o) => o === n).length
   return (
-    <main className={`${full ? 'fixed inset-0 z-50' : 'mx-auto h-[85dvh] max-w-3xl'} flex flex-col gap-2 bg-surface p-2 text-ink`}>
-      <div className="flex flex-wrap items-center gap-2">
+    <main className={`${full ? 'fixed inset-0 z-50' : 'mx-auto h-[92dvh] max-w-6xl'} flex flex-col gap-2 overflow-y-auto bg-mist p-2 text-ink`}>
+      <div className="flex flex-wrap items-center gap-1.5">
         <button className={btn} aria-label="Perkecil" onClick={() => setZoom((z) => Math.max(1, z - 0.25))}>−</button>
         <button className={btn} aria-label="Perbesar" onClick={() => setZoom((z) => Math.min(3, z + 0.25))}>+</button>
         <button className={btn} onClick={() => setZoom(1)}>Pas layar</button>
@@ -150,48 +151,50 @@ export function MonopolyPage() {
           setFocus(!focus)
           if (focus) { if (document.fullscreenElement) void document.exitFullscreen() }
           else void document.documentElement.requestFullscreen?.().catch(() => {})
-        }}>{focus ? 'Keluar mode fokus' : 'Mode fokus'}</button>
+        }}>{focus ? 'Keluar fokus' : 'Mode fokus'}</button>
         <button className={`${btn} ml-auto`} onClick={() => void leave()}>Keluar room</button>
       </div>
-      <div ref={view} className="min-h-0 flex-1 overflow-auto" style={{ touchAction: 'pan-x pan-y' }}>
-        <div className="mx-auto grid grid-cols-8 grid-rows-8 gap-px" style={{ width: size * zoom, height: size * zoom, fontSize: (size * zoom) / 48 }}>
-          {names.map((label, i) => {
-            const [row, col] = cell(i)
-            const owner = s.owner[i]
-            return (
-              <div key={i} className="flex min-h-0 min-w-0 flex-col items-center justify-center overflow-hidden rounded border border-line text-center leading-tight" style={{ gridRow: row, gridColumn: col, boxShadow: owner === undefined ? undefined : `inset 0 0 0 3px ${COLORS[owner]}` }}>
-                <span className="max-w-full truncate px-0.5">{label}</span>
-                {!(i in SPECIAL) && <span className="text-ink-soft">{60 + i * 10}</span>}
-                <span className="flex gap-0.5">{s.players.map((p, n) => (!p.out && p.pos === i ? <span key={n} aria-label={p.name} className="rounded-full" style={{ background: COLORS[n], width: '1em', height: '1em' }} /> : null))}</span>
-              </div>
-            )
-          })}
-          <div className="flex flex-col items-center justify-center p-2 text-center" style={{ gridRow: '2 / 8', gridColumn: '2 / 8', fontSize: '1.4em' }}>
-            <p>Putaran {s.round}/20</p>
-            {s.dice && <p style={{ fontSize: '2em' }}>{s.dice.join(' · ')}</p>}
-            <p aria-live="polite">{s.msg}</p>
+      <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
+        <div ref={view} className="min-h-[18rem] flex-1 overflow-auto" style={{ touchAction: 'pan-x pan-y' }}>
+          <Board players={s.players} owner={s.owner} turn={s.turn} size={size * zoom} dice={s.dice} round={s.round} msg={s.msg} picked={picked} onPick={setPicked} />
+        </div>
+        <aside className="flex shrink-0 flex-col gap-2 lg:w-72 lg:justify-center">
+          <ul className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+            {s.players.map((p, i) => (
+              <li key={i} className={`rounded-xl border-2 bg-surface px-3 py-1.5 ${p.out ? 'opacity-40' : ''}`} style={{ borderColor: s.turn === i && s.phase !== 'end' ? COLORS[i] : 'transparent' }}>
+                <p className="flex items-center gap-2 truncate text-sm">
+                  <span className="size-3 shrink-0 rounded-full" style={{ background: COLORS[i] }} />
+                  {p.name}{i === me ? ' (kamu)' : ''}
+                </p>
+                <p className="text-xl font-medium tabular-nums">{p.money}</p>
+                <p className="text-xs text-ink-soft">{p.out ? 'Keluar' : p.jail ? 'Di penjara' : `${worth(i)} kota`}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="rounded-xl bg-surface px-3 py-2 text-sm">
+            <p className="font-medium">{NAMES[tile]}</p>
+            <p className="text-ink-soft">
+              {SPECIAL[tile]?.info ?? `Harga ${priceOf(tile)}, sewa ${Math.floor(priceOf(tile) / 4)}, ${owner === undefined ? 'belum dimiliki' : `milik ${s.players[owner]?.name}`}`}
+            </p>
           </div>
-        </div>
+          {s.phase === 'end' ? (
+            <p role="status" className="rounded-xl bg-[#ffd966] p-4 text-center text-lg font-medium text-[#10262f]">{s.players[s.winner ?? 0]?.name} jadi juragan!</p>
+          ) : (
+            <div className="sticky bottom-0 flex gap-2">
+              {mine && s.phase === 'buy' ? (
+                <>
+                  <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy} onClick={() => { setPicked(null); void act('buy') }}>Beli {NAMES[here]} ({priceOf(here)})</button>
+                  <button className={`${btn} min-h-14 bg-surface`} disabled={busy} onClick={() => void act('skip')}>Lewati</button>
+                </>
+              ) : (
+                <button className={`${primary} min-h-14 flex-1 text-base`} disabled={!mine || busy} onClick={() => { setPicked(null); void act('roll') }}>{mine ? 'Lempar dadu' : `Giliran ${s.players[s.turn]?.name}`}</button>
+              )}
+              {!mine && (room.idle ?? 0) > 120 && <button className={`${btn} bg-surface`} onClick={() => void act('timeout')}>Keluarkan yang diam</button>}
+            </div>
+          )}
+          {error && <p role="alert" className="text-sm text-bad">{error}</p>}
+        </aside>
       </div>
-      <ul className="flex flex-wrap gap-x-4 text-sm">
-        {s.players.map((p, i) => (
-          <li key={i} className={p.out ? 'line-through opacity-50' : s.turn === i ? 'font-medium underline' : ''} style={{ color: COLORS[i] }}>
-            {p.name}{i === me ? ' (kamu)' : ''}: {p.money}{p.jail ? ' · penjara' : ''}
-          </li>
-        ))}
-      </ul>
-      {s.phase === 'end' ? <p className="text-center font-medium">Pemenang: {s.players[s.winner ?? 0]?.name}</p> : (
-        <div className="flex gap-2">
-          {mine && s.phase === 'buy' ? (
-            <>
-              <button className={`${primary} flex-1`} disabled={busy} onClick={() => void act('buy')}>Beli {names[here]} ({60 + here * 10})</button>
-              <button className={btn} disabled={busy} onClick={() => void act('skip')}>Lewati</button>
-            </>
-          ) : <button className={`${primary} flex-1`} disabled={!mine || busy} onClick={() => void act('roll')}>{mine ? 'Lempar dadu' : `Giliran ${s.players[s.turn]?.name}`}</button>}
-          {!mine && (room.idle ?? 0) > 120 && <button className={btn} onClick={() => void act('timeout')}>Keluarkan yang diam</button>}
-        </div>
-      )}
-      {error && <p role="alert" className="text-sm text-bad">{error}</p>}
     </main>
   )
 }
