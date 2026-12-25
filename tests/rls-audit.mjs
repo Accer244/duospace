@@ -898,6 +898,44 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('waktu habis: ada juara otomatis', v.data.status === 'done' && v.data.champion !== undefined)
 }
 
+// Lama sesi diatur admin (037)
+{
+  const call = async (sql) => (await as(A, `select ${sql} r`)).rows[0].r
+  for (const [minutes, label] of [[10, '10 menit'], [0, 'bebas']]) {
+    const tc = (await call(`tournament('create')`)).code
+    for (const n of [8, 9]) await as('', `select tournament('join','${tc}','${String(n).repeat(8)}-0000-0000-0000-00000000000${minutes % 9}','P${n}')`, 'anon')
+    check('menit: di luar rentang ditolak', (await call(`tournament_minutes('${tc}',181)`)).error === 'minutes')
+    check('menit: tamu ditolak', (await as('', `select tournament_minutes('${tc}',5)`, 'anon')).error)
+    await call(`tournament_minutes('${tc}',${minutes})`)
+    const room = Object.values((await call(`tournament('next','${tc}')`)).rooms)[0]
+    const sisa = room.deadline - Date.now() / 1000
+    check(`menit: sesi ${label}`, minutes ? sisa > 580 && sisa <= 601 : room.deadline === null)
+  }
+}
+
+// Jeda dan batal (038)
+{
+  const call = async (sql) => (await as(A, `select ${sql} r`)).rows[0].r
+  const tc = (await call(`tournament('create')`)).code
+  const tok = ['a', 'b'].map((c) => `${c.repeat(8)}-0000-0000-0000-000000000000`)
+  for (const t of tok) await as('', `select tournament('join','${tc}','${t}','P')`, 'anon')
+  const code = Object.keys((await call(`tournament('next','${tc}')`)).rooms)[0]
+  const state = async () => (await db.query(`select state from monopoly_rooms where code='${code}'`)).rows[0].state
+  const roll = async () => { for (const t of tok) await as('', `select monopoly('roll','${t}','${code}')`, 'anon') }
+  check('jeda: tamu ditolak', (await as('', `select tournament_control('${tc}','pause')`, 'anon')).error)
+  await call(`tournament_control('${tc}','pause')`)
+  const frozen = await state(); await roll()
+  check('jeda: tidak ada gerakan', frozen.paused && JSON.stringify(await state()) === JSON.stringify(frozen))
+  await db.exec(`update monopoly_rooms set state = state || jsonb_build_object('paused', (state->>'paused')::bigint - 100) where code='${code}'`)
+  await call(`tournament_control('${tc}','resume')`)
+  const lanjut = await state()
+  check('jeda: waktu digeser', !lanjut.paused && lanjut.deadline - frozen.deadline >= 100)
+  await call(`tournament_control('${tc}','cancel','ada bug')`)
+  const v = await call(`tournament('state','${tc}')`), end = await state()
+  check('batal: tanpa juara', v.data.status === 'cancelled' && v.data.champion === undefined && v.data.reason === 'ada bug' && end.phase === 'end' && end.winner === null && end.cancelled)
+  check('batal: tidak bisa dilanjutkan', (await call(`tournament('next','${tc}')`)).error === 'players')
+}
+
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)

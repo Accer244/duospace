@@ -94,6 +94,10 @@ begin
     case when v_ok then 'Tabel room dan fungsi catur online ada.' else 'Belum dijalankan: supabase/030_catur_online.sql.' end);
 
   v_ok := exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_lobby');
+  v := v || public.health_row('mig-038', 'Database', 'Jeda dan batal turnamen (038)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_control') then 'ok' else 'bad' end,
+    'Perlu untuk menjeda atau membatalkan turnamen (supabase/038_jeda_batal_turnamen.sql).');
+  v := v || public.health_row('mig-037', 'Database', 'Menit sesi turnamen (037)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_minutes') then 'ok' else 'bad' end,
+    'Perlu untuk mengatur lama sesi (supabase/037_menit_turnamen.sql).');
   v := v || public.health_row('mig-036', 'Database', 'Batas pemain dan waktu (036)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_max') then 'ok' else 'bad' end,
     'Perlu untuk maksimal pemain dan batas 25 menit (supabase/036_batas_turnamen.sql).');
   v := v || public.health_row('mig-035', 'Database', 'Kunci turnamen (035)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_lock') then 'ok' else 'bad' end,

@@ -4,7 +4,7 @@ import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
 import { Board, COLORS, NAMES, priceOf, SPECIAL, type Player } from '@/components/monopoly/Board'
 
-interface State { players: Player[]; owner: Record<string, number>; level?: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'sell' | 'end'; msg: string; dice?: number[]; winner?: number; log?: string[] }
+interface State { players: Player[]; owner: Record<string, number>; level?: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'sell' | 'end'; msg: string; dice?: number[]; winner?: number; paused?: number; cancelled?: boolean; deadline?: number; log?: string[] }
 interface Room { code: string; me: number; state: State; idle?: number }
 
 const KEY = 'duospace-monopoly'
@@ -87,7 +87,7 @@ export function MonopolyPage() {
   }, [news])
 
   // Batas 20 detik untuk lempar dan Beli/Lewati; dihitung setelah dadu sebelumnya berhenti.
-  const turnKey = (latest?.phase === 'roll' || latest?.phase === 'buy') && !rolling ? `${latest.round}|${latest.turn}|${latest.msg}` : ''
+  const turnKey = (latest?.phase === 'roll' || latest?.phase === 'buy') && !latest.paused && !rolling ? `${latest.round}|${latest.turn}|${latest.msg}` : ''
   const [timer, setTimer] = useState({ key: '', left: 20 })
   useEffect(() => {
     if (!turnKey) return
@@ -208,7 +208,7 @@ export function MonopolyPage() {
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
         <div ref={view} className="min-h-[18rem] flex-1 overflow-auto" style={{ touchAction: 'pan-x pan-y' }}>
-          <Board players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} deadline={s.phase === 'end' ? undefined : (s as { deadline?: number }).deadline} picked={picked} onPick={setPicked} />
+          <Board players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} deadline={s.phase === 'end' ? undefined : s.deadline} pausedAt={s.paused} picked={picked} onPick={setPicked} />
         </div>
         <aside className="flex shrink-0 flex-col gap-2 lg:min-h-0 lg:w-72 lg:overflow-y-auto">
           <ul className="grid grid-cols-2 gap-2 lg:grid-cols-1">
@@ -231,7 +231,9 @@ export function MonopolyPage() {
             </p>
           </div>
           {s.phase === 'end' ? (
-            <p role="status" className="rounded-xl bg-[#ffd966] p-4 text-center text-lg font-medium text-[#10262f]">{s.players[s.winner ?? 0]?.name} jadi juragan!</p>
+            <p role="status" className="rounded-xl bg-[#ffd966] p-4 text-center text-lg font-medium text-[#10262f]">{s.cancelled ? s.msg : `${s.players[s.winner ?? 0]?.name} jadi juragan!`}</p>
+          ) : s.paused ? (
+            <p role="status" className="rounded-xl bg-[#ffd966] p-4 text-center font-medium text-[#10262f]">⏸ Permainan dijeda admin, tunggu dilanjutkan</p>
           ) : (
             <div className="sticky bottom-0 flex gap-2">
               {mine && s.phase === 'sell' ? (
@@ -271,7 +273,8 @@ export function MonopolyPage() {
       {s.phase === 'end' && !rolling && (
         <div role="dialog" aria-modal="true" aria-label="Hasil akhir" className="fixed inset-0 z-[70] flex overflow-y-auto bg-black/70 p-4">
           <div className="m-auto flex w-full max-w-sm flex-col gap-3 rounded-[20px] bg-surface p-5 text-ink shadow-2xl">
-            <h2 className="text-center text-2xl font-medium">🏆 {s.players[s.winner ?? 0]?.name} jadi juragan!</h2>
+            <h2 className="text-center text-2xl font-medium">{s.cancelled ? s.msg : `🏆 ${s.players[s.winner ?? 0]?.name} jadi juragan!`}</h2>
+            {!s.cancelled && <>
             <ol className="space-y-2">
               {s.players
                 .map((p, i) => ({ p, i, total: p.money + Object.keys(s.owner).filter((k) => s.owner[k] === i).reduce((n, k) => n + priceOf(Number(k)), 0) }))
@@ -287,6 +290,7 @@ export function MonopolyPage() {
             </ol>
             <p className="text-center text-xs text-ink-soft">Total = uang + harga beli properti</p>
             <button className={`${primary} min-h-14`} disabled={busy} onClick={() => { setPicked(null); void act('rematch') }}>Main lagi</button>
+            </>}
             <button className={btn} onClick={() => void leave()}>Keluar room</button>
             <Link className="text-center text-sm underline" to="/turnamen">Ke halaman turnamen</Link>
             {error && <p role="alert" className="text-sm text-bad">{error}</p>}

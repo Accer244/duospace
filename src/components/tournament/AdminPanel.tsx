@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Board, COLORS, NAMES, type Player } from '@/components/monopoly/Board'
 
 export interface Match { room: string; ids: number[]; winner: number | null }
-export interface Room { players: Player[]; turn: number; msg: string; round: number; owner: Record<string, number>; level?: Record<string, number>; dice?: number[]; deadline?: number; phase?: string }
+export interface Room { players: Player[]; turn: number; msg: string; round: number; owner: Record<string, number>; level?: Record<string, number>; dice?: number[]; deadline?: number; phase?: string; paused?: number }
 interface Props {
   code: string
   names: string[]
@@ -112,7 +112,7 @@ export function AdminPanel({ code, names, matches, round, champion, rooms, onWin
         {room && (
           <div ref={box} className="min-w-0 overflow-auto">
             <p className="mb-2 flex items-center justify-center gap-2 text-sm text-ink-soft"><Users size={16} aria-hidden="true" />Memantau sesi {matches.findIndex((m) => m.room === watch) + 1}</p>
-            <Board {...room} deadline={room.phase === 'end' ? undefined : room.deadline} size={size} rolling={false} picked={null} onPick={() => {}} />
+            <Board {...room} deadline={room.phase === 'end' ? undefined : room.deadline} pausedAt={room.paused} size={size} rolling={false} picked={null} onPick={() => {}} />
           </div>
         )}
       </div>

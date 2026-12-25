@@ -5,9 +5,9 @@ import { Lobby } from '@/components/tournament/Lobby'
 import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
 
-interface View { code: string; admin: boolean; me: number | null; data: { players: string[]; matches: Match[]; round: number; status: 'wait' | 'run' | 'done'; locked?: boolean; max?: number; champion?: number }; rooms: Record<string, Room> | null }
+interface View { code: string; admin: boolean; me: number | null; data: { players: string[]; matches: Match[]; round: number; status: 'wait' | 'run' | 'done' | 'cancelled'; paused?: boolean; reason?: string; locked?: boolean; max?: number; minutes?: number; champion?: number }; rooms: Record<string, Room> | null }
 
-const ERRORS: Record<string, string> = { admin: 'Hanya admin (anggota yang sudah login)', not_found: 'Turnamen tidak ditemukan', full: 'Turnamen penuh atau sudah dimulai', locked: 'Room sudah dikunci admin', max: 'Maksimal tidak boleh di bawah jumlah pemain', name: 'Isi namamu dulu', players: 'Minimal 2 pemain' }
+const ERRORS: Record<string, string> = { admin: 'Hanya admin (anggota yang sudah login)', not_found: 'Turnamen tidak ditemukan', full: 'Turnamen penuh atau sudah dimulai', locked: 'Room sudah dikunci admin', max: 'Maksimal tidak boleh di bawah jumlah pemain', cancelled: 'Turnamen sudah dibatalkan', cannot: 'Tidak bisa dilakukan sekarang', minutes: 'Isi 1 sampai 180 menit, atau 0 untuk bebas', name: 'Isi namamu dulu', players: 'Minimal 2 pemain' }
 const btn = 'min-h-11 rounded-xl border border-line px-4 text-sm font-medium disabled:opacity-40'
 const primary = `${btn} bg-sky-deep text-on-accent`
 
@@ -73,7 +73,7 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
       if (window.confirm('Tutup turnamen di perangkat ini?')) forget()
       return
     }
-    if (view.data.status === 'done') return forget()
+    if (view.data.status === 'done' || view.data.status === 'cancelled') return forget()
     if (window.confirm('Keluar dari turnamen? Kalau pertandingan sudah mulai, kamu dianggap menyerah.') && await leave()) forget()
   }
   async function lock(locked: boolean) {
@@ -90,6 +90,29 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
     if (!client || !session) return
     const { data, error: err } = await client.rpc('tournament_max', { p_code: session.code, p_max: max })
     if (err) return setError(err.code === 'PGRST202' ? 'Jalankan dulu supabase/036_batas_turnamen.sql' : 'Tidak bisa terhubung')
+    if (data.error) return setError(ERRORS[data.error] ?? 'Permintaan ditolak')
+    await call('state', session)
+    setError('')
+  }
+  async function setMinutes(minutes: number) {
+    const client = getSupabase()
+    if (!client || !session) return
+    const { data, error: err } = await client.rpc('tournament_minutes', { p_code: session.code, p_minutes: minutes })
+    if (err) return setError(err.code === 'PGRST202' ? 'Jalankan dulu supabase/037_menit_turnamen.sql' : 'Tidak bisa terhubung')
+    if (data.error) return setError(ERRORS[data.error] ?? 'Permintaan ditolak')
+    await call('state', session)
+    setError('')
+  }
+  async function control(action: 'pause' | 'resume' | 'cancel') {
+    const client = getSupabase()
+    if (!client || !session) return
+    let reason: string | null = null
+    if (action === 'cancel') {
+      reason = window.prompt('Batalkan turnamen? Tidak ada pemenang yang dicatat dan tidak bisa diurungkan.\nTulis alasannya, lalu OK:', 'Ada bug')
+      if (reason === null) return
+    }
+    const { data, error: err } = await client.rpc('tournament_control', { p_code: session.code, p_action: action, p_reason: reason })
+    if (err) return setError(err.code === 'PGRST202' ? 'Jalankan dulu supabase/038_jeda_batal_turnamen.sql' : 'Tidak bisa terhubung')
     if (data.error) return setError(ERRORS[data.error] ?? 'Permintaan ditolak')
     await call('state', session)
     setError('')
@@ -135,25 +158,38 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
           {d.status === 'done' && !(view.admin && admin) && <p role="status" className="rounded-xl bg-[#ffd966] p-4 text-center text-xl font-medium text-[#10262f]">🏆 Pemain terbaik: {d.players[d.champion!]}</p>}
           {view.admin && !admin ? <Link className={`${primary} content-center text-center`} to="/turnamen-admin">Kamu admin turnamen ini, buka panel admin</Link> : view.admin ? (
             <>
-              {d.status !== 'done' && <button className={primary} disabled={d.status === 'wait' ? d.players.length < 2 : waiting} onClick={() => void call('next', session)}>{d.status === 'wait' ? 'Mulai turnamen' : 'Babak berikutnya'}</button>}
+              {(d.status === 'wait' || d.status === 'run') && <button className={primary} disabled={d.status === 'wait' ? d.players.length < 2 : waiting || d.paused} onClick={() => void call('next', session)}>{d.status === 'wait' ? 'Mulai turnamen' : 'Babak berikutnya'}</button>}
               {d.status === 'wait' && <label className="flex items-center justify-between gap-2 text-sm font-medium">Maksimal pemain
                 <select className={`${btn} bg-surface`} value={d.max ?? 32} onChange={(e) => void setMax(Number(e.target.value))}>
                   {Array.from({ length: 31 }, (_, i) => i + 2).map((n) => <option key={n} value={n} disabled={n < d.players.length}>{n}</option>)}
                 </select>
               </label>}
-              {d.status === 'wait' && <p className="text-sm text-ink-soft">Tiap sesi dibatasi 25 menit. Saat habis, pemain terkaya menang.</p>}
+              {(d.status === 'wait' || d.status === 'run') && <label className="flex items-center justify-between gap-2 text-sm font-medium">Menit per sesi (0 = bebas)
+                <input key={d.minutes ?? 25} className={`${btn} w-24 bg-surface`} type="number" inputMode="numeric" min={0} max={180} defaultValue={d.minutes ?? 25}
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                  onBlur={(e) => { const v = e.currentTarget.value; if (v !== '' && Number(v) !== (d.minutes ?? 25)) void setMinutes(Math.round(Number(v))) }} />
+              </label>}
+              {(d.status === 'wait' || d.status === 'run') && <p className="text-sm text-ink-soft">{(d.minutes ?? 25) === 0 ? 'Tanpa batas waktu, sesi selesai saat tinggal satu pemain.' : `Tiap sesi ${d.minutes ?? 25} menit. Saat habis, pemain terkaya menang.`}{d.status === 'run' ? ' Perubahan berlaku mulai babak berikutnya.' : ''}</p>}
               {d.status === 'wait' && <button className={btn} aria-pressed={!!d.locked} onClick={() => void lock(!d.locked)}>{d.locked ? '🔓 Buka kunci room' : '🔒 Kunci room'}</button>}
-              {d.status !== 'wait' && <AdminPanel code={view.code} names={d.players} matches={d.matches} round={d.round} champion={d.status === 'done' ? d.champion : undefined} rooms={view.rooms ?? {}}
+              {(d.status === 'run' || d.status === 'done') && <AdminPanel code={view.code} names={d.players} matches={d.matches} round={d.round} champion={d.status === 'done' ? d.champion : undefined} rooms={view.rooms ?? {}}
                 onWin={(i, id) => void call('win', session, `${i}:${id}`)} onEnd={(room) => void call('end', session, room)} />}
-              {d.status === 'done' && <button className={primary} onClick={forget}>Buat turnamen baru</button>}
+              {(d.status === 'done' || d.status === 'cancelled') && <button className={primary} onClick={forget}>Buat turnamen baru</button>}
             </>
-          ) : d.status !== 'done' && (
+          ) : (d.status === 'wait' || d.status === 'run') && (
             !mine ? d.status !== 'wait' && <p>Kamu sudah tersingkir, terima kasih sudah bermain</p>
               : mine.winner === null ? <button className={`${primary} min-h-14`} onClick={() => play(mine.room)}>Masuk ke pertandingan</button>
               : <p>{mine.winner === view.me ? 'Kamu lolos, tunggu babak berikutnya' : 'Kamu tersingkir, terima kasih sudah bermain'}</p>
           )}
+          {d.status === 'cancelled' && <p role="status" className="rounded-xl border-2 border-bad p-4 text-center font-medium">Turnamen dibatalkan, tidak ada pemenang.{d.reason ? ` Alasan: ${d.reason}` : ''}</p>}
+          {d.status === 'run' && d.paused && <p role="status" className="rounded-xl bg-[#ffd966] p-4 text-center font-medium text-[#10262f]">⏸ Turnamen dijeda admin</p>}
+          {view.admin && admin && d.status !== 'cancelled' && (
+            <div className="flex flex-wrap gap-2">
+              {d.status === 'run' && <button className={`${btn} flex-1`} onClick={() => void control(d.paused ? 'resume' : 'pause')}>{d.paused ? '▶ Lanjutkan' : '⏸ Jeda turnamen'}</button>}
+              <button className={`${btn} flex-1 text-bad`} onClick={() => void control('cancel')}>Batalkan turnamen</button>
+            </div>
+          )}
           {lobby && <Lobby code={view.code} token={session.token} players={d.players} me={view.me} status={d.status} locked={d.locked} max={d.max} onKick={view.admin && admin && d.status === 'wait' ? (i) => void kick(i) : undefined} />}
-          <button className={btn} onClick={() => void quit()}>{view.admin || d.status === 'done' ? 'Tutup' : 'Keluar turnamen'}</button>
+          <button className={btn} onClick={() => void quit()}>{view.admin || d.status === 'done' || d.status === 'cancelled' ? 'Tutup' : 'Keluar turnamen'}</button>
         </>
       )}
       {error && <p role="alert" className="text-sm text-bad">{error}</p>}
