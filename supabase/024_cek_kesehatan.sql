@@ -20,7 +20,7 @@ declare
   v jsonb := '[]'::jsonb;
   -- Fungsi yang SENGAJA terbuka untuk tamu (samakan dengan supabase/cek_keamanan.sql dan tests/rls-audit.mjs).
   v_open text[] := array['public_story', 'public_favorites', 'public_favorite_image', 'public_access', 'check_access_pin',
-    'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms'];
+    'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign'];
   v_names text;
   v_n int;
   v_m int;
@@ -87,6 +87,11 @@ begin
   v_ok := to_regclass('public.activity_options') is not null;
   v := v || public.health_row('mig-029', 'Database', 'Spinner aktivitas (029)', case when v_ok then 'ok' else 'bad' end,
     case when v_ok then 'Tabel daftar aktivitas ada.' else 'Belum dijalankan: supabase/029_spinner_aktivitas.sql.' end);
+
+  v_ok := to_regclass('public.chess_rooms') is not null
+      and exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'chess_room_create');
+  v := v || public.health_row('mig-030', 'Database', 'Catur online (030)', case when v_ok then 'ok' else 'bad' end,
+    case when v_ok then 'Tabel room dan fungsi catur online ada.' else 'Belum dijalankan: supabase/030_catur_online.sql.' end);
 
   v_ok := to_regclass('public.site_terms') is not null
       and exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'public_terms');

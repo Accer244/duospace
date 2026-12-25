@@ -1,6 +1,7 @@
 import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
-import { FlipVertical2, Plus, Undo2 } from 'lucide-react'
+import { Check, Copy, FlipVertical2, Flag, LogOut, Plus, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ChessBoard, type BoardCell } from '@/components/game/ChessBoard'
 import { PieceIcon } from '@/components/game/PieceIcon'
 import { PublicHeader } from '@/components/public/PublicHeader'
@@ -9,11 +10,13 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Modal } from '@/components/ui/Modal'
 import { useAuth } from '@/hooks/useAuth'
 import { useChessEngine } from '@/hooks/useChessEngine'
+import { useChessRoom } from '@/hooks/useChessRoom'
 import { LEVELS, type Level } from '@/lib/chess/engine'
 import { COLOR_NAME, PIECE_NAMES, replay, statusOf } from '@/lib/chess/status'
+import { normalizeCode, CODE_RE } from '@/services/chessRoomService'
 import { cn } from '@/utils/cn'
 
-type Mode = 'ai' | 'two'
+type Mode = 'ai' | 'online'
 type Side = 'w' | 'b' | 'random'
 
 interface Saved {
@@ -36,7 +39,7 @@ function load(): Saved {
     if (!replay(sans)) return fallback
     return {
       sans,
-      mode: v.mode === 'two' ? 'two' : 'ai',
+      mode: v.mode === 'online' ? 'online' : 'ai',
       level: v.level && v.level in LEVELS ? v.level : 'medium',
       human: v.human === 'b' ? 'b' : 'w',
     }
@@ -77,16 +80,44 @@ export function GamePage() {
   const [mode, setMode] = useState<Mode>(init.mode)
   const [level, setLevel] = useState<Level>(init.level)
   const [human, setHuman] = useState<Color>(init.human)
-  const [flipped, setFlipped] = useState(init.mode === 'ai' && init.human === 'b')
+  const [manualFlip, setManualFlip] = useState(false)
+  const [copied, setCopied] = useState<'kode' | 'tautan' | null>(null)
+  const [codeInput, setCodeInput] = useState('')
+  const [params, setParams] = useSearchParams()
   const [selected, setSelected] = useState<Square | null>(null)
   const [thinking, setThinking] = useState(false)
   const [promo, setPromo] = useState<{ from: Square; to: Square } | null>(null)
-  const [pending, setPending] = useState<null | { kind: 'mode'; mode: Mode } | { kind: 'side'; side: Side } | { kind: 'new' }>(null)
+  const [pending, setPending] = useState<null | { kind: 'side'; side: Side } | { kind: 'new' } | { kind: 'leave' } | { kind: 'resign' }>(null)
 
-  const chess = useMemo(() => replay(sans) ?? new Chess(), [sans])
+  const online = mode === 'online'
+  const room = useChessRoom(online)
+  const roomMoves = room.room?.moves
+  const activeSans = useMemo(() => (online ? (roomMoves ?? []) : sans), [online, roomMoves, sans])
+  const replayed = useMemo(() => replay(activeSans), [activeSans])
+  // Langkah dari lawan yang tidak sah menurut chess.js (klien diubah-ubah): hentikan, jangan tampilkan papan rusak.
+  const corrupted = online && replayed === null
+  const chess = useMemo(() => replayed ?? new Chess(), [replayed])
   const status = useMemo(() => statusOf(chess), [chess])
   const turn = chess.turn()
   const aiTurn = mode === 'ai' && !status.over && turn !== human
+  const myColor: Color = online ? (room.room?.color ?? 'w') : human
+  const resultText = room.room?.result
+  const gameOver = status.over || !!resultText || corrupted
+  const waiting = online && !!room.room && !room.room.joined
+  const flipped = (myColor === 'b' && (mode === 'ai' || !!room.room)) !== manualFlip
+
+  // Tautan undangan: /game?room=KODE langsung bergabung ke room itu.
+  const invited = params.get('room')
+  const { join: joinRoomNow, session: roomSession } = room
+  useEffect(() => {
+    if (!invited) return
+    const code = normalizeCode(invited)
+    setParams({}, { replace: true })
+    if (CODE_RE.test(code) && !roomSession) {
+      setMode('online')
+      void joinRoomNow(code)
+    }
+  }, [invited, joinRoomNow, roomSession, setParams])
 
   useEffect(() => {
     try {
@@ -156,17 +187,19 @@ export function GamePage() {
       try {
         const next = new Chess(chess.fen())
         const made = next.move({ from, to, promotion })
-        setSans((s) => [...s, made.san])
         setSelected(null)
+        if (online) void room.move(made.san, activeSans.length)
+        else setSans((s) => [...s, made.san])
       } catch {
         setSelected(null)
       }
     },
-    [chess],
+    [chess, online, room, activeSans.length],
   )
 
   const onSquare = (sq: Square) => {
-    if (status.over || thinking || aiTurn) return
+    if (gameOver || thinking || aiTurn || room.busy) return
+    if (online && (waiting || !room.room || turn !== myColor)) return
     if (selected && targets.has(sq)) {
       const piece = chess.get(selected)
       const lastRank = sq[1] === (piece?.color === 'w' ? '8' : '1')
@@ -175,27 +208,28 @@ export function GamePage() {
       return
     }
     const p = chess.get(sq)
-    if (p && p.color === turn && (mode === 'two' || p.color === human)) setSelected(sq === selected ? null : sq)
+    if (p && p.color === turn && p.color === myColor) setSelected(sq === selected ? null : sq)
     else setSelected(null)
   }
 
-  const reset = (next?: { mode?: Mode; side?: Side }) => {
-    const m = next?.mode ?? mode
+  const reset = (next?: { side?: Side }) => {
     const side = next?.side
     const h: Color = side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : (side ?? human)
     setSans([])
     setSelected(null)
     setPromo(null)
     setThinking(false)
-    setMode(m)
     setHuman(h)
-    setFlipped(m === 'ai' && h === 'b')
+    setManualFlip(false)
   }
 
-  const guard = (p: NonNullable<typeof pending>) => (sans.length > 0 && !status.over ? setPending(p) : applyPending(p))
+  const guard = (p: NonNullable<typeof pending>) => (p.kind === 'leave' || p.kind === 'resign' || (sans.length > 0 && !status.over) ? setPending(p) : applyPending(p))
   const applyPending = (p: NonNullable<typeof pending>) => {
     setPending(null)
-    if (p.kind === 'mode') reset({ mode: p.mode })
+    if (p.kind === 'leave') {
+      room.leave()
+      setManualFlip(false)
+    } else if (p.kind === 'resign') void room.resign()
     else if (p.kind === 'side') reset({ side: p.side })
     else reset()
   }
@@ -208,29 +242,50 @@ export function GamePage() {
     setSelected(null)
   }
 
-  const statusText = status.winner
-    ? `Skakmat, ${COLOR_NAME[status.winner]} menang`
-    : status.draw
-      ? `Seri: ${status.draw}`
-      : thinking
-        ? 'Komputer berpikir'
-        : mode === 'ai'
-          ? turn === human
-            ? `Giliranmu (${COLOR_NAME[turn]})${status.check ? ', skak' : ''}`
-            : 'Giliran komputer'
-          : `Giliran ${COLOR_NAME[turn]}${status.check ? ', skak' : ''}`
+  const statusText = corrupted
+    ? 'Lawan mengirim langkah yang tidak sah, permainan dihentikan'
+    : resultText
+      ? `${resultText === 'resigned_w' ? 'Putih' : 'Hitam'} menyerah, ${resultText === 'resigned_w' ? 'hitam' : 'putih'} menang`
+      : status.winner
+        ? `Skakmat, ${COLOR_NAME[status.winner]} menang`
+        : status.draw
+          ? `Seri: ${status.draw}`
+          : online && !room.room
+            ? 'Buat room atau masukkan kode dari temanmu'
+            : waiting
+              ? 'Menunggu lawan bergabung'
+              : thinking
+                ? 'Komputer berpikir'
+                : online
+                  ? turn === myColor
+                    ? `Giliranmu (${COLOR_NAME[turn]})${status.check ? ', skak' : ''}`
+                    : `Menunggu langkah lawan (${COLOR_NAME[turn]})`
+                  : turn === human
+                    ? `Giliranmu (${COLOR_NAME[turn]})${status.check ? ', skak' : ''}`
+                    : 'Giliran komputer'
 
   const pairs: [string, string | undefined][] = []
-  for (let i = 0; i < sans.length; i += 2) pairs.push([sans[i]!, sans[i + 1]])
+  for (let i = 0; i < activeSans.length; i += 2) pairs.push([activeSans[i]!, activeSans[i + 1]])
 
-  const modeNames: Record<Mode, string> = { ai: 'lawan komputer', two: 'dua pemain' }
+  const copy = (what: 'kode' | 'tautan') => {
+    const code = room.room?.code
+    if (!code) return
+    const text = what === 'kode' ? code : new URL(`game?room=${code}`, location.origin + import.meta.env.BASE_URL).href
+    void navigator.clipboard?.writeText(text).then(
+      () => {
+        setCopied(what)
+        setTimeout(() => setCopied(null), 2000)
+      },
+      () => undefined,
+    )
+  }
 
   return (
     <div className="min-h-dvh bg-mist text-ink">
       <PublicHeader member={!!session} backTo="/dashboard" current="game" />
       <main className="mx-auto grid max-w-5xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,34rem)_1fr] lg:gap-10 lg:py-10">
         <section aria-label="Papan" className="min-w-0">
-          <p role="status" aria-live="polite" className={cn('mb-3 min-h-6 text-base', status.over ? 'font-medium' : 'text-ink-soft')}>
+          <p role="status" aria-live="polite" className={cn('mb-3 min-h-6 text-base', gameOver ? 'font-medium' : 'text-ink-soft')}>
             {statusText}
           </p>
           <ChessBoard
@@ -240,19 +295,36 @@ export function GamePage() {
             targets={targets}
             lastMove={last ? { from: last.from, to: last.to } : null}
             checkSquare={checkSquare}
-            enabled={!status.over && !aiTurn && !thinking}
+            enabled={!gameOver && !aiTurn && !thinking && (!online || (!!room.room && !waiting && turn === myColor))}
             onSquare={onSquare}
           />
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => guard({ kind: 'new' })}>
-              <Plus className="size-4" aria-hidden="true" />
-              Game baru
-            </Button>
-            <Button variant="secondary" onClick={undo} disabled={sans.length === 0 || thinking}>
-              <Undo2 className="size-4" aria-hidden="true" />
-              Batalkan langkah
-            </Button>
-            <Button variant="secondary" onClick={() => setFlipped((f) => !f)}>
+            {online ? (
+              room.room && (
+                <>
+                  <Button variant="secondary" onClick={() => guard({ kind: 'resign' })} disabled={!room.room.joined || gameOver}>
+                    <Flag className="size-4" aria-hidden="true" />
+                    Menyerah
+                  </Button>
+                  <Button variant="secondary" onClick={() => guard({ kind: 'leave' })}>
+                    <LogOut className="size-4" aria-hidden="true" />
+                    Keluar room
+                  </Button>
+                </>
+              )
+            ) : (
+              <>
+                <Button variant="secondary" onClick={() => guard({ kind: 'new' })}>
+                  <Plus className="size-4" aria-hidden="true" />
+                  Game baru
+                </Button>
+                <Button variant="secondary" onClick={undo} disabled={sans.length === 0 || thinking}>
+                  <Undo2 className="size-4" aria-hidden="true" />
+                  Batalkan langkah
+                </Button>
+              </>
+            )}
+            <Button variant="secondary" onClick={() => setManualFlip((f) => !f)}>
               <FlipVertical2 className="size-4" aria-hidden="true" />
               Putar papan
             </Button>
@@ -263,7 +335,7 @@ export function GamePage() {
           <div>
             <h1 className="text-2xl font-medium">Catur</h1>
             <p className="mt-1 text-sm text-ink-soft">
-              Terbuka untuk semua pengunjung, tanpa akun. Permainan disimpan di perangkat ini.
+              Terbuka untuk semua pengunjung, tanpa akun. Lawan komputer atau main online dua perangkat dengan kode room.
             </p>
           </div>
           <Seg
@@ -271,9 +343,12 @@ export function GamePage() {
             value={mode}
             options={[
               { value: 'ai', label: 'Lawan komputer' },
-              { value: 'two', label: 'Dua pemain' },
+              { value: 'online', label: 'Online' },
             ]}
-            onChange={(v) => v !== mode && guard({ kind: 'mode', mode: v })}
+            onChange={(v) => {
+              setMode(v)
+              setSelected(null)
+            }}
           />
           {mode === 'ai' && (
             <>
@@ -294,6 +369,73 @@ export function GamePage() {
                 onChange={(v) => (v === human ? undefined : guard({ kind: 'side', side: v as Side }))}
               />
             </>
+          )}
+
+          {online && (
+            <div className="rounded-3xl border border-line bg-surface p-4">
+              {room.room ? (
+                <>
+                  <h2 className="text-sm font-medium">Kode room</h2>
+                  <p className="mt-1 text-3xl font-medium tracking-[0.2em] tabular-nums" aria-label={`Kode room ${room.room.code.split('').join(' ')}`}>
+                    {room.room.code}
+                  </p>
+                  <p className="mt-2 text-sm text-ink-soft">
+                    Kamu main {room.room.color === 'w' ? 'putih' : 'hitam'}.
+                    {waiting && ' Bagikan kode atau tautan ini ke temanmu.'}
+                    {room.offline && ' Koneksi terputus, mencoba lagi.'}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button variant="secondary" onClick={() => copy('kode')}>
+                      {copied === 'kode' ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+                      {copied === 'kode' ? 'Tersalin' : 'Salin kode'}
+                    </Button>
+                    <Button variant="secondary" onClick={() => copy('tautan')}>
+                      {copied === 'tautan' ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+                      {copied === 'tautan' ? 'Tersalin' : 'Salin tautan'}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h2 className="text-sm font-medium">Main online</h2>
+                  <p className="mt-1 text-sm text-ink-soft">Satu orang membuat room dan jadi putih. Yang lain memasukkan kodenya dan jadi hitam.</p>
+                  <Button className="mt-3" onClick={() => void room.create()} disabled={room.busy}>
+                    <Plus className="size-4" aria-hidden="true" />
+                    Buat room
+                  </Button>
+                  <form
+                    className="mt-4 flex gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      if (CODE_RE.test(codeInput)) void room.join(codeInput)
+                    }}
+                  >
+                    <label className="sr-only" htmlFor="kode-room">
+                      Kode room
+                    </label>
+                    <input
+                      id="kode-room"
+                      value={codeInput}
+                      onChange={(e) => setCodeInput(normalizeCode(e.target.value))}
+                      placeholder="Kode room"
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      maxLength={6}
+                      className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-3 text-base tracking-[0.2em] uppercase placeholder:tracking-normal placeholder:normal-case"
+                    />
+                    <Button type="submit" variant="secondary" disabled={room.busy || !CODE_RE.test(codeInput)}>
+                      Gabung
+                    </Button>
+                  </form>
+                </>
+              )}
+              {room.error && (
+                <p role="alert" className="mt-3 text-sm text-bad">
+                  {room.error}
+                </p>
+              )}
+            </div>
           )}
 
           <div className="rounded-3xl border border-line bg-surface p-4">
@@ -353,13 +495,15 @@ export function GamePage() {
 
       <ConfirmDialog
         open={!!pending}
-        title="Mulai game baru?"
+        title={pending?.kind === 'resign' ? 'Menyerah?' : pending?.kind === 'leave' ? 'Keluar dari room?' : 'Mulai game baru?'}
         description={
-          pending?.kind === 'mode'
-            ? `Pindah ke ${modeNames[pending.mode]} akan menghapus permainan yang sedang berjalan.`
-            : 'Permainan yang sedang berjalan akan dihapus.'
+          pending?.kind === 'resign'
+            ? 'Lawanmu langsung dinyatakan menang.'
+            : pending?.kind === 'leave'
+              ? 'Kursimu di room ini hilang dan tidak bisa dipakai lagi. Untuk bermain lagi, buat atau gabung ke room baru.'
+              : 'Permainan yang sedang berjalan akan dihapus.'
         }
-        confirmLabel="Mulai baru"
+        confirmLabel={pending?.kind === 'resign' ? 'Menyerah' : pending?.kind === 'leave' ? 'Keluar' : 'Mulai baru'}
         tone="danger"
         onConfirm={() => pending && applyPending(pending)}
         onCancel={() => setPending(null)}

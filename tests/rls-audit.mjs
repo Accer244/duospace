@@ -602,7 +602,7 @@ check('kesehatan: orang luar (bukan anggota) ditolak', !!(await as(X, 'select he
 check('kesehatan: pembentuk baris tidak bisa dipanggil pemakai', !!(await as(A, `select health_row('a','b','c','ok','d')`)).error)
 const h0 = await HC()
 check('kesehatan: anggota mendapat daftar pemeriksaan: ' + h0.error, !h0.error && Object.keys(h0.by).length >= 15 && !!h0.at)
-check('kesehatan: semua migrasi terdeteksi terpasang', ['mig-inti', 'mig-016', 'mig-017', 'mig-019', 'mig-021', 'mig-022', 'mig-023', 'mig-025', 'mig-026', 'mig-027', 'mig-028'].every((k) => h0.by[k]?.status === 'ok'), JSON.stringify(['mig-inti', 'mig-016', 'mig-017', 'mig-019', 'mig-021', 'mig-022', 'mig-023', 'mig-025', 'mig-026', 'mig-027', 'mig-028'].map((k) => h0.by[k]?.status)))
+check('kesehatan: semua migrasi terdeteksi terpasang', ['mig-inti', 'mig-030', 'mig-016', 'mig-017', 'mig-019', 'mig-021', 'mig-022', 'mig-023', 'mig-025', 'mig-026', 'mig-027', 'mig-028'].every((k) => h0.by[k]?.status === 'ok'), JSON.stringify(['mig-inti', 'mig-030', 'mig-016', 'mig-017', 'mig-019', 'mig-021', 'mig-022', 'mig-023', 'mig-025', 'mig-026', 'mig-027', 'mig-028'].map((k) => h0.by[k]?.status)))
 check('kesehatan: keamanan tamu semua baik pada skema bersih', ['sec-rls', 'sec-anon-tabel', 'sec-anon-fungsi'].every((k) => h0.by[k]?.status === 'ok'), JSON.stringify(['sec-rls', 'sec-anon-tabel', 'sec-anon-fungsi'].map((k) => h0.by[k]?.detail)))
 check('kesehatan: tanpa pg_cron/pg_net dilaporkan bermasalah, bukan galat', h0.by['push-ext']?.status === 'bad' && h0.by['push-jadwal']?.status === 'bad' && !h0.by['push-error'])
 check('kesehatan: perangkat terdaftar dihitung', h0.by['push-perangkat']?.status === 'warn' && /0 perangkat/.test(h0.by['push-perangkat'].detail))
@@ -782,10 +782,59 @@ check('spinner: orang luar tidak bisa menghapus', ((await as(X, `delete from act
 check('spinner: anon ditolak', !!(await as('', 'select * from activity_options', 'anon')).error)
 await as(A, `delete from activity_options where id is not null`)
 
+
+// ---- Catur online (030) ----
+const T1 = '11111111-1111-4111-8111-111111111111', T2 = '22222222-2222-4222-8222-222222222222', T3 = '33333333-3333-4333-8333-333333333333'
+const cr = async (fn, args) => { const r = await as('', `select ${fn}(${args}) j`, 'anon'); return r.error ? { sqlerror: r.error } : r.rows[0].j }
+await db.exec(`select set_config('request.headers', '', false); delete from chess_rooms where code is not null`)
+const room = await cr('chess_room_create', `'${T1}'`)
+check('catur: tamu membuat room, kode 6 karakter, pembuat putih', /^[A-Z2-9]{6}$/.test(room.code) && room.color === 'w' && room.joined === false && room.moves.length === 0)
+const C = room.code
+check('catur: tabel room tertutup untuk tamu dan anggota', !!(await as('', 'select * from chess_rooms', 'anon')).error && !!(await as(A, 'select * from chess_rooms')).error)
+check('catur: jalan sebelum lawan masuk ditolak', (await cr('chess_room_move', `'${C}','${T1}','e4',0`)).error === 'waiting')
+check('catur: orang asing tidak bisa melihat room (token salah)', (await cr('chess_room_state', `'${C}','${T3}',null`)).error === 'not_found')
+const j2 = await cr('chess_room_join', `' ${C.toLowerCase()} ','${T2}'`)
+check('catur: lawan bergabung dengan kode (huruf kecil dan spasi diterima), jadi hitam', j2.color === 'b' && j2.joined === true)
+check('catur: orang ketiga ditolak, room penuh', (await cr('chess_room_join', `'${C}','${T3}'`)).error === 'full')
+check('catur: masuk lagi dengan token yang sama diterima', (await cr('chess_room_join', `'${C}','${T2}'`)).color === 'b' && (await cr('chess_room_join', `'${C}','${T1}'`)).color === 'w')
+check('catur: kode tidak ada atau bentuk salah', (await cr('chess_room_join', `'ZZZZZZ','${T3}'`)).error === 'not_found' && (await cr('chess_room_join', `'ab; drop','${T3}'`)).error === 'not_found' && (await cr('chess_room_join', `null,'${T3}'`)).error === 'not_found')
+check('catur: hitam tidak bisa membuka (bukan gilirannya)', (await cr('chess_room_move', `'${C}','${T2}','e5',0`)).error === 'not_your_turn')
+const m1 = await cr('chess_room_move', `'${C}','${T1}','e4',0`)
+check('catur: putih jalan, versi naik', m1.moves.length === 1 && m1.moves[0] === 'e4' && m1.ver > j2.ver)
+check('catur: putih tidak bisa jalan dua kali', (await cr('chess_room_move', `'${C}','${T1}','d4',1`)).error === 'not_your_turn')
+check('catur: langkah basi (jumlah langkah tidak cocok) ditolak', (await cr('chess_room_move', `'${C}','${T2}','e5',0`)).error === 'stale')
+check('catur: orang asing tidak bisa jalan', (await cr('chess_room_move', `'${C}','${T3}','e5',1`)).error === 'not_found')
+for (const bad of ['x', "e4'; drop table chess_rooms;--", 'a'.repeat(11), '', 'e 5']) {
+  check(`catur: bentuk langkah buruk ditolak (${bad.slice(0, 12)})`, (await cr('chess_room_move', `'${C}','${T2}','${bad.replace(/'/g, "''")}',1`)).error === 'bad_move')
+}
+const m2 = await cr('chess_room_move', `'${C}','${T2}','e5',1`)
+check('catur: hitam membalas', m2.moves.join() === 'e4,e5')
+const st = await cr('chess_room_state', `'${C}','${T1}',null`)
+check('catur: status memberi daftar langkah ke pemilik room', st.moves.join() === 'e4,e5' && st.color === 'w')
+check('catur: versi sama mengembalikan unchanged', (await cr('chess_room_state', `'${C}','${T1}',${st.ver}`)).unchanged === true)
+check('catur: versi lama mengembalikan data penuh', (await cr('chess_room_state', `'${C}','${T1}',${st.ver - 1}`)).moves.length === 2)
+const rs = await cr('chess_room_resign', `'${C}','${T2}'`)
+check('catur: menyerah mencatat pemenang dan menutup room', rs.result === 'resigned_b' && (await cr('chess_room_move', `'${C}','${T1}','Nf3',2`)).error === 'ended')
+check('catur: orang asing tidak bisa menyerahkan room', (await cr('chess_room_resign', `'${C}','${T3}'`)).error === 'not_found')
+check('catur: menyerah dua kali tidak mengubah hasil', (await cr('chess_room_resign', `'${C}','${T1}'`)).result === 'resigned_b')
+// Batas: 5 room per jaringan, bersih-bersih 24 jam.
+await db.exec(`delete from chess_rooms where code is not null; select set_config('request.headers', '{"x-forwarded-for":"9.9.9.9"}', false)`)
+const made = []
+for (let i = 0; i < 6; i++) made.push(await cr('chess_room_create', `'${T1}'`))
+check('catur: satu jaringan paling banyak 5 room aktif', made.slice(0, 5).every((r) => r.code) && made[5].error === 'too_many')
+await db.query(`select set_config('request.headers', '{"x-forwarded-for":"8.8.8.8"}', false)`)
+check('catur: jaringan lain tetap bisa membuat', !!(await cr('chess_room_create', `'${T1}'`)).code)
+await db.exec(`update chess_rooms set updated_at = now() - interval '25 hours' where code is not null`)
+check('catur: room basi (lebih dari 24 jam) tidak bisa dimasuki', (await cr('chess_room_join', `'${made[0].code}','${T2}'`)).error === 'not_found')
+await cr('chess_room_create', `'${T1}'`)
+check('catur: room basi dibersihkan saat ada pembuatan baru', (await db.query(`select count(*)::int n from chess_rooms`)).rows[0].n === 1)
+check('catur: token kosong ditolak', (await cr('chess_room_create', 'null')).error === 'bad_request')
+await db.exec(`select set_config('request.headers', '', false); delete from chess_rooms where code is not null`)
+
 const unsafeDelete = readdirSync('supabase').filter((f) => f.endsWith('.sql') && !/cek_keamanan/.test(f)).flatMap((f) => (readFileSync(`supabase/${f}`, 'utf8').match(/^\s*delete from [\w.]+\s*;/gim) ?? []).map((m) => `${f}: ${m.trim()}`))
 check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase): ${unsafeDelete}`, unsafeDelete.length === 0)
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms')
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 
