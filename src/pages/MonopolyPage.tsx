@@ -209,6 +209,8 @@ export function MonopolyPage() {
   // hanya sesi turnamen yang membawa kunci deadline (null bila tanpa batas waktu)
   const tour = 'deadline' in s || !!s.cancelled
   const here = s.players[me]?.pos ?? 0
+  // petak milik lawan yang sedang ditawarkan untuk diambil alih
+  const takeover = s.owner[here] !== undefined && s.owner[here] !== me ? s.owner[here] : undefined
 
   if (s.phase === 'wait') {
     return (
@@ -294,7 +296,7 @@ export function MonopolyPage() {
                 <>
                   {SPECIAL[here] ? (
                     <p role="alert" className="flex-1 text-sm text-bad">{NAMES[here]} tidak bisa dibeli. Jalankan ulang supabase/031_juragan_kota.sql, lalu buat room baru</p>
-                  ) : <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || rolling} onClick={() => { setPicked(null); void act('buy') }}>Beli {NAMES[here]} ({priceOf(here)})</button>}
+                  ) : <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || rolling} onClick={() => { setPicked(null); void act('buy') }}>{takeover === undefined ? `Beli ${NAMES[here]} (${priceOf(here)})` : `Ambil alih ${NAMES[here]} dari ${s.players[takeover]?.name} (${2 * priceOf(here) * (s.level?.[here] ?? 1)})`}</button>}
                   <button className={`${btn} min-h-14 bg-surface`} disabled={busy || rolling} onClick={() => void act('skip')}>Lewati ({Math.max(0, left)})</button>
                 </>
               ) : mine && s.players[me]?.jail ? (

@@ -966,6 +966,34 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('turnamen: main lagi ditolak', (await room('rematch', tok[0])).error === 'cannot')
 }
 
+// Ambil alih petak (041)
+{
+  const tok = ['aaaa1111', 'bbbb1111'].map((c) => `${c}-0000-0000-0000-000000000000`)
+  const call = async (sql) => (await as('', `select ${sql} r`, 'anon')).rows[0].r
+  const code = (await call(`monopoly('create','${tok[0]}',null,'Ani')`)).code
+  await call(`monopoly('join','${tok[1]}','${code}','Budi')`)
+  // semua petak kota milik Budi level 2; lempar sampai Ani berhenti di salah satunya
+  const kota = [...Array(40).keys()].filter((i) => ![0, 4, 7, 10, 17, 20, 24, 27, 30, 35, 39].includes(i))
+  const owner = JSON.stringify(Object.fromEntries(kota.map((i) => [i, 1]))), level = JSON.stringify(Object.fromEntries(kota.map((i) => [i, 2])))
+  const lempar = async (uang) => {
+    for (let n = 0; n < 60; n++) {
+      await db.exec(`update monopoly_rooms set state = state || jsonb_build_object('phase','roll','turn',0,'owner','${owner}'::jsonb,'level','${level}'::jsonb,
+        'players', jsonb_build_array(state->'players'->0 || '{"pos":0,"jail":false,"money":${uang}}', state->'players'->1 || '{"money":1000}')) where code='${code}'`)
+      const s = (await call(`monopoly('roll','${tok[0]}','${code}')`)).state
+      const p = s.players[0].pos
+      if (kota.includes(p)) return { s, p }
+    }
+  }
+  const kaya = await lempar(10000)
+  const sewa = Math.floor((60 + kaya.p * 10) / 4) * 2, harga = 2 * (60 + kaya.p * 10) * 2
+  check('ambil alih: ditawarkan bila uang cukup', kaya.s.phase === 'buy' && kaya.s.players[0].money === 10000 - sewa)
+  const b = (await call(`monopoly('buy','${tok[0]}','${code}')`)).state
+  check('ambil alih: petak pindah, uang ke pemilik lama, level tetap',
+    b.owner[kaya.p] === 0 && b.level[kaya.p] === 2 && b.players[0].money === 10000 - sewa - harga && b.players[1].money === 1000 + sewa + harga)
+  const miskin = await lempar(130)
+  check('ambil alih: uang kurang tidak ditawarkan', miskin.s.phase !== 'buy')
+}
+
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
