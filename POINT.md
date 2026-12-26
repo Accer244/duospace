@@ -607,3 +607,7 @@ Tahap 3 — Authentication & dua pengguna.
   - Uji: typecheck, build, lint 0 error, test:rls 634 lulus, browser server tiruan (HP tegak, miring, kecil). BELUM: Supabase asli, HP asli, panel admin Ular Tangga di browser, gabung/mulai room lewat browser.
   - Paket terbaru: `turnamen-v5-ular-tangga.zip`.
 - Diskusi 26 Des 2026 (revisi aturan Ular Tangga, DIBUAT): harus berhenti PAS di 100; kelebihan dipantulkan mundur (97+6 -> 97; 97+5 -> 98 yang berisi ular -> 79). Jalankan (ulang) `047_ular_tangga.sql`, aman diulang. Paket terbaru: `turnamen-v6-pantul.zip`.
+- Diskusi 26 Des 2026: user menilai tampilan Ular Tangga terlalu klasik. Konsep baru "Ular Tangga Rimba" (gambar `konsep-ular-tangga.png`): bingkai kayu, petak hijau-krem, ular gemuk berwarna, tangga kayu, pion 3D, dadu dan tombol emas. BELUM dipasang di kode, menunggu persetujuan. Kode terbaru tetap v6.
+- Diskusi 26 Des 2026 (user: "pasang") ULAR TANGGA RIMBA DIPASANG: desain baru + dadu berputar, pion melompat per petak (termasuk pantulan), bunyi dadu/lompat/tangga/ular/menang (Web Audio, tanpa berkas) + tombol suara. Berkas: `game/LadderBoard.tsx`, `game/ladderFx.ts` (baru), `pages/LadderPage.tsx`. Tanpa SQL baru (047 tetap perlu).
+  - Uji: typecheck, build, lint 0 error, browser server tiruan 390x800, 800x360, 360x640 (animasi jalan, tombol terkunci saat animasi, muat tanpa gulir). BELUM: bunyi didengar di HP asli, iPhone, Supabase asli.
+  - Paket terbaru: `turnamen-v7-rimba.zip`.
