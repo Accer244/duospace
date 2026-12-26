@@ -285,7 +285,9 @@ export function MonopolyPage() {
         {!tour && s.phase !== 'end' && me === s.players.findIndex((p) => !p.out) && (
           <button className={`${btn} ml-auto`} disabled={busy || rolling} onClick={() => { if (window.confirm('Akhiri permainan? Pemain terkaya menang')) void act('finish') }}>Akhiri permainan</button>
         )}
-        <button className={`${btn} ${!tour && s.phase !== 'end' && me === s.players.findIndex((p) => !p.out) ? '' : 'ml-auto'}`} onClick={() => void leave()}>Keluar room</button>
+        {/* di turnamen tidak ada Keluar room: kembali saja, keluar lewat halaman turnamen */}
+        {tour ? <Link className={`${btn} ml-auto content-center`} to="/turnamen" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen() }}>← Turnamen</Link>
+          : <button className={`${btn} ${s.phase !== 'end' && me === s.players.findIndex((p) => !p.out) ? '' : 'ml-auto'}`} onClick={() => void leave()}>Keluar room</button>}
       </div>
   )
   return (
@@ -379,7 +381,7 @@ export function MonopolyPage() {
             <p className="text-center text-xs text-ink-soft">Total = uang + harga beli properti</p>
             {!tour && <button className={`${primary} min-h-14`} disabled={busy} onClick={() => { setPicked(null); void act('rematch') }}>Main lagi</button>}
             </>}
-            <button className={btn} onClick={() => void leave()}>Keluar room</button>
+            {!tour && <button className={btn} onClick={() => void leave()}>Keluar room</button>}
             {tour && <Link className="text-center text-sm underline" to="/turnamen" onClick={() => save(null)}>Ke halaman turnamen</Link>}
             {error && <p role="alert" className="text-sm text-bad">{error}</p>}
           </div>

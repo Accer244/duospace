@@ -594,3 +594,7 @@ Tahap 3 — Authentication & dua pengguna.
 - Diskusi 26 Des 2026 (dua perbaikan, DIBUAT): (1) Juragan Kota HP miring: pop up dan tombol 📢 pindah ke kanan bawah. (2) Catur turnamen: tombol "Keluar room" dan pilihan "Mode" disembunyikan, mode dipaksa online. Berkas: `Announcement.tsx`, `MonopolyPage.tsx`, `GamePage.tsx`; tanpa SQL baru.
   - Uji: typecheck, build, lint 0 error, browser server tiruan 390x800 dan 800x360 (4 pemain, pesan 90 huruf): pop up tidak menyentuh kartu pemain dan tombol lempar. Pop up di posisi baru menutupi tombol suara/reaksi/keluar selama 8 detik. BELUM: Supabase asli, HP asli.
   - Paket terbaru: `turnamen-v3-popup.zip`; SQL 046 tetap perlu dijalankan.
+- Diskusi 26 Des 2026: panel admin diuji di browser (server tiruan, rute uji sementara di salinan): kirim dan tarik pengumuman berjalan, tanpa galat. Masih ada: tombol "Keluar room" di Juragan Kota turnamen (ada konfirmasi), belum diputuskan disembunyikan atau tidak.
+- Diskusi 26 Des 2026 (DIBUAT): Juragan Kota turnamen: tombol "Keluar room" disembunyikan (di papan dan di jendela hasil), diganti tautan "← Turnamen" yang tidak mengeluarkan pemain. Keluar turnamen hanya dari halaman turnamen. Room biasa tetap punya "Keluar room". Berkas: `MonopolyPage.tsx`; tanpa SQL baru.
+  - Uji: typecheck, build, test:rls 619, lint 0 error, browser server tiruan 390x800 dan 800x360. BELUM: Supabase asli, HP asli.
+  - Paket terbaru: `turnamen-v4-aman.zip` (berisi semuanya; SQL 046 tetap perlu dijalankan).
