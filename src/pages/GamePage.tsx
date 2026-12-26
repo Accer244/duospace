@@ -79,7 +79,7 @@ export function GamePage() {
   const ask = useChessEngine()
   const [init] = useState(load)
   const [sans, setSans] = useState(init.sans)
-  const [mode, setMode] = useState<Mode>(init.mode)
+  const [mode, setMode] = useState<Mode>(() => (new URLSearchParams(window.location.search).has('turnamen') ? 'online' : init.mode))
   const [level, setLevel] = useState<Level>(init.level)
   const [human, setHuman] = useState<Color>(init.human)
   const [manualFlip, setManualFlip] = useState(false)
@@ -272,7 +272,7 @@ export function GamePage() {
         : status.draw
           ? `Seri: ${status.draw}`
           : online && !room.room
-            ? 'Buat room atau masukkan kode dari temanmu'
+            ? (fromTour ? 'Tidak ada pertandingan aktif' : 'Buat room atau masukkan kode dari temanmu')
             : waiting
               ? 'Menunggu lawan bergabung'
               : thinking
@@ -335,10 +335,12 @@ export function GamePage() {
                     <Flag className="size-4" aria-hidden="true" />
                     Menyerah
                   </Button>
-                  <Button variant="secondary" onClick={() => guard({ kind: 'leave' })}>
-                    <LogOut className="size-4" aria-hidden="true" />
-                    Keluar room
-                  </Button>
+                  {!fromTour && (
+                    <Button variant="secondary" onClick={() => guard({ kind: 'leave' })}>
+                      <LogOut className="size-4" aria-hidden="true" />
+                      Keluar room
+                    </Button>
+                  )}
                 </>
               )
             ) : (
@@ -364,21 +366,23 @@ export function GamePage() {
           <div>
             <h1 className="text-2xl font-medium">Catur</h1>
             <p className="mt-1 text-sm text-ink-soft">
-              Terbuka untuk semua pengunjung, tanpa akun. Lawan komputer atau main online dua perangkat dengan kode room.
+              {fromTour ? 'Pertandingan turnamen. Selesaikan sampai ada pemenang.' : 'Terbuka untuk semua pengunjung, tanpa akun. Lawan komputer atau main online dua perangkat dengan kode room.'}
             </p>
           </div>
-          <Seg
-            label="Mode"
-            value={mode}
-            options={[
-              { value: 'ai', label: 'Lawan komputer' },
-              { value: 'online', label: 'Online' },
-            ]}
-            onChange={(v) => {
-              setMode(v)
-              setSelected(null)
-            }}
-          />
+          {!fromTour && (
+            <Seg
+              label="Mode"
+              value={mode}
+              options={[
+                { value: 'ai', label: 'Lawan komputer' },
+                { value: 'online', label: 'Online' },
+              ]}
+              onChange={(v) => {
+                setMode(v)
+                setSelected(null)
+              }}
+            />
+          )}
           {mode === 'ai' && (
             <>
               <Seg
