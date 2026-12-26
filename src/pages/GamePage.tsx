@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { TournamentNotice } from '@/components/tournament/Announcement'
 import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
 import { Check, Copy, FlipVertical2, Flag, LogOut, Plus, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -302,6 +303,7 @@ export function GamePage() {
 
   return (
     <div className="min-h-dvh bg-mist text-ink">
+      {fromTour && <TournamentNotice />}
       <PublicHeader member={!!session} backTo="/dashboard" current="game" />
       <p className="mx-auto max-w-3xl px-4 pt-3 text-sm">{fromTour ? <Link className="inline-block min-h-11 content-center font-medium underline" to="/turnamen">← Kembali ke turnamen</Link> : <Link className="underline" to="/game">Pilih game lain</Link>}</p>
       <main className="mx-auto grid max-w-5xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,34rem)_1fr] lg:gap-10 lg:py-10">

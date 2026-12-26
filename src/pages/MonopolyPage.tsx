@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
+import { TournamentNotice } from '@/components/tournament/Announcement'
 import { Reactions } from '@/components/monopoly/Reactions'
 import { REGIONS, Pawn, Board, COLORS, NAMES, priceOf, SPECIAL, type Player } from '@/components/monopoly/Board'
 import { playDice, setSound, soundOn, unlockSound, playEffect } from '@/lib/diceSound'
@@ -272,6 +273,7 @@ export function MonopolyPage() {
   )
   return (
     <main className={`${wide ? 'fixed inset-0 z-50 overflow-hidden p-1' : `${full ? 'fixed inset-0 z-50' : 'mx-auto h-[92dvh] max-w-6xl'} overflow-y-auto p-2`} flex flex-col gap-2 bg-mist text-ink`}>
+      {tour && <TournamentNotice />}
       {!wide && toolbar}
       {tall && turnHint && <p role="status" className="rounded-xl bg-[#ffd966] p-3 text-center text-sm font-medium text-[#10262f]">Putar HP kamu ke samping. Pastikan rotasi otomatis aktif.</p>}
       <div className={`flex min-h-0 min-w-0 flex-1 gap-2 ${wide ? 'flex-row' : 'flex-col max-sm:flex-none lg:flex-row'}`}>

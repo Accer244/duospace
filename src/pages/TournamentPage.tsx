@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AdminPanel, type Match, type Room } from '@/components/tournament/AdminPanel'
 import { ChessPanel, type ChessRoom } from '@/components/tournament/ChessPanel'
+import { AnnounceForm, NoticePopup, type Notice } from '@/components/tournament/Announcement'
 import { Lobby } from '@/components/tournament/Lobby'
 import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
 
-interface View { code: string; admin: boolean; me: number | null; data: { players: string[]; matches: Match[]; round: number; status: 'wait' | 'run' | 'done' | 'cancelled'; paused?: boolean; reason?: string; locked?: boolean; max?: number; money?: number; minutes?: number; champion?: number; game?: Game }; rooms: Record<string, Room | ChessRoom> | null }
+interface View { code: string; admin: boolean; me: number | null; data: { players: string[]; matches: Match[]; round: number; status: 'wait' | 'run' | 'done' | 'cancelled'; paused?: boolean; reason?: string; locked?: boolean; max?: number; money?: number; minutes?: number; champion?: number; game?: Game; notice?: Notice }; rooms: Record<string, Room | ChessRoom> | null }
 
 type Game = 'catur' | 'monopoli'
 const GAMES: Record<Game, string> = { catur: 'Catur', monopoli: 'Juragan Kota' }
@@ -141,6 +142,16 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
     await call('state', session)
     setError('')
   }
+  async function announce(text: string) {
+    const client = getSupabase()
+    if (!client || !session) return false
+    const { data, error: err } = await client.rpc('tournament_announce', { p_code: session.code, p_text: text })
+    if (err) { setError(err.code === 'PGRST202' ? 'Jalankan dulu supabase/046_pengumuman_turnamen.sql' : 'Tidak bisa terhubung'); return false }
+    if (data.error) { setError(ERRORS[data.error] ?? 'Permintaan ditolak'); return false }
+    await call('state', session)
+    setError('')
+    return true
+  }
   async function control(action: 'pause' | 'resume' | 'cancel') {
     const client = getSupabase()
     if (!client || !session) return
@@ -255,6 +266,8 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
               : mine.winner === null ? <button className={`${primary} min-h-14`} onClick={() => play(mine.room)}>Masuk ke pertandingan</button>
               : <p>{mine.winner === view.me ? 'Kamu lolos, tunggu babak berikutnya' : 'Kamu tersingkir, terima kasih sudah bermain'}</p>
           )}
+          {view.admin && admin && d.status !== 'cancelled' && <AnnounceForm notice={d.notice} onSend={announce} />}
+          {!view.admin && <NoticePopup notice={d.notice} />}
           {d.status === 'cancelled' && <p role="status" className="rounded-xl border-2 border-bad p-4 text-center font-medium">Turnamen dibatalkan, tidak ada pemenang.{d.reason ? ` Alasan: ${d.reason}` : ''}</p>}
           {d.status === 'run' && d.paused && <p role="status" className="rounded-xl bg-[#ffd966] p-4 text-center font-medium text-[#10262f]">⏸ Turnamen dijeda admin</p>}
           {view.admin && admin && d.status !== 'cancelled' && (

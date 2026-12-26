@@ -1096,6 +1096,19 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('045: yang tersisa benar', String((await admin(`tournament('state','${tc}')`)).data.players) === 'Ani')
 }
 
+// Pengumuman turnamen (046)
+{
+  const admin = async (sql) => (await as(A, `select ${sql} r`)).rows[0].r
+  const tc = (await admin(`tournament('create')`)).code
+  check('046: tamu ditolak', (await as('', `select tournament_announce('${tc}','x')`, 'anon')).error)
+  check('046: terlalu panjang ditolak', (await admin(`tournament_announce('${tc}','${'x'.repeat(91)}')`)).error === 'cannot')
+  await admin(`tournament_announce('${tc}','Halo')`)
+  const lihat = async () => (await as('', `select tournament('join','${tc}','99999999-4600-0000-0000-000000000000','Cici') r`, 'anon')).rows[0].r.data.notice
+  check('046: pemain menerima', (await lihat())?.text === 'Halo')
+  await admin(`tournament_announce('${tc}','')`)
+  check('046: ditarik', (await admin(`tournament('state','${tc}')`)).data.notice === undefined)
+}
+
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
