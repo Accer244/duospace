@@ -550,3 +550,22 @@ Tahap 3 — Authentication & dua pengguna.
 - Diskusi 26 Des 2026 10:39 (catur, DIBUAT aturan rumah atas permintaan user, beda dari catur resmi): saat skak hanya raja yang boleh jalan (tidak boleh menghalangi/menangkap penyerang dengan bidak lain); raja tanpa petak aman = langsung kalah. Berlaku untuk lawan komputer dan online. Berkas: `src/lib/chess/status.ts`, `engine.ts`, `GamePage.tsx`, `ChessBoard.tsx`; tanpa SQL. Uji: test:chess 19, typecheck, build. BELUM: browser ulang/HP asli. Akibat: skakmat bisa terjadi sangat cepat (contoh e4 f5 Qh5+). Paket `catur-v2.zip`.
 - Diskusi 26 Des 2026 10:44 (turnamen catur, DIBUAT): admin memilih "Catur" atau "Juragan Kota" (bisa diganti di lobi sebelum mulai); pemain mengisi Nama + Kode room di halaman `/game`. Catur memakai sistem gugur 1 lawan 1, pemain ganjil langsung lolos, warna acak; yang kena skakmat otomatis kalah; seri atau pemain menghilang diputuskan admin (tombol "Menang"); tanpa batas waktu otomatis; server tidak memeriksa legalitas langkah catur. Jeda, batalkan, kunci, maksimal, keluarkan pemain juga berlaku. SQL BARU `supabase/044_turnamen_catur.sql` (kalau 030/032-040 dijalankan ulang, jalankan lagi 044). Berkas: `TournamentPage.tsx`, `ChessPanel.tsx` (baru), `Lobby.tsx`, `GameMenuPage.tsx`, `GamePage.tsx`, `chessRoomService.ts`. Uji: test:rls 612, test:chess 19, typecheck, build, browser 390x800 (server tiruan). BELUM: Supabase asli dan HP asli.
   - LANGKAH USER (paket `turnamen-v19.zip`, sudah termasuk perubahan catur): salin ke project, jalankan SQL 033 sampai 044 yang belum, ulangi 024, commit dan push.
+- Diskusi 26 Des 2026 11:45 (cek bug dobel/menimpa, BELUM diperbaiki, menunggu persetujuan user):
+  1. PENTING: tombol "Gabung" turnamen diketuk dua kali = pemain tercatat dobel (terbukti di browser, server tiruan). Tombol "Buat turnamen" admin juga tanpa pengaman (`TournamentPage.tsx`, fungsi `enter`).
+  2. Sedang: admin "keluarkan pemain" memakai nomor urut; bila ada pemain lain keluar bersamaan, bisa salah orang (`tournament_leave`).
+  3. Kecil: auto-kalah skakmat catur tidak dicoba ulang bila koneksi putus atau sedang dijeda (`GamePage.tsx`); muat ulang halaman memperbaikinya.
+  4. Desain: tugas, agenda, transaksi, wishlist, target, cerita: dua orang mengedit data yang sama = simpanan terakhir menimpa tanpa peringatan (catatan sudah aman).
+  5. Kecil: simpan data baru saat koneksi putus lalu diulang bisa dobel (transaksi, transfer, tugas, agenda, dll).
+  6. Kecil: nama pemain turnamen boleh kembar; dua pemain di satu browser saling menimpa sesi.
+  - Sudah aman: kirim obrolan, simpan catatan, centang kebiasaan, giliran catur/monopoli, "Mulai/Babak berikutnya". Belum dicek di situs asli/Supabase asli.
+
+- Diskusi 26 Des 2026 (6 bug dobel/menimpa DIPERBAIKI, user setuju "kerjakan saja"):
+  1. Ketuk dua kali "Gabung"/"Buat turnamen" tidak lagi dobel (kunci di klien, token dipakai ulang saat coba lagi).
+  2. Admin mengeluarkan pemain berdasarkan nama (`tournament_kick`), bukan nomor urut.
+  3. Auto-kalah skakmat catur dicoba ulang tiap 3 detik sampai server menerima.
+  4. Formulir ubah (tugas, agenda, transaksi, dompet, target, wishlist, bab, pengaturan cerita) menolak menimpa bila data sudah berubah ("Data ini baru saja diubah"). Cek dilakukan di klien tepat sebelum simpan, jadi celah beberapa milidetik masih ada. Tombol centang/selesai tidak dicek.
+  5. Simpan ulang data yang sama setelah koneksi putus (dalam 2 menit) tidak dobel (`src/services/safeSave.ts`). Bila isian diubah sebelum mengulang, dianggap data baru. Unggah galeri/favorit tidak termasuk.
+  6. Nama pemain turnamen tidak boleh kembar. TIDAK diubah: satu browser = satu pemain (sesi turnamen tersimpan per browser).
+  - SQL BARU `supabase/045_anti_dobel.sql` (jalankan setelah 044), lalu ulang `024_cek_kesehatan.sql`. Tes catur disesuaikan dengan aturan rumah (tesnya yang usang).
+  - Uji sandbox: typecheck, build, lint 0 error (6 peringatan), semua tes skrip lulus, safeSave diuji terpisah. BELUM: browser, Supabase asli, HP asli.
+  - Catatan: `dist/` ada di zip; tidak perlu di-commit.

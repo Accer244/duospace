@@ -1,3 +1,4 @@
+import { assertUnchanged, insertOnce } from '@/services/safeSave'
 import { getSupabase } from '@/lib/supabase'
 import type { Note, NoteDraft, Wish, WishInput } from '@/types/library'
 
@@ -58,9 +59,11 @@ export async function listWishes(workspaceId: string): Promise<Wish[]> {
   )
 }
 
-export async function saveWish(workspaceId: string, input: Partial<WishInput>, id?: string): Promise<void> {
+export async function saveWish(workspaceId: string, input: Partial<WishInput>, id?: string, original?: object | null): Promise<void> {
   const table = getSupabase().from('wishes')
-  const query = id ? table.update(input).eq('id', id) : table.insert({ ...input, workspace_id: workspaceId })
+  if (!id) return insertOnce('wishes', { ...input, workspace_id: workspaceId })
+  await assertUnchanged('wishes', 'id', id, original, input)
+  const query = table.update(input).eq('id', id)
   unwrap(await query.select('id').single())
 }
 

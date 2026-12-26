@@ -179,7 +179,11 @@ export function GamePage() {
   // Yang kena skakmat otomatis menyerah, supaya server (dan turnamen) tahu pemenangnya.
   const { resign: resignNow, room: liveRoom } = room
   useEffect(() => {
-    if (online && status.winner && status.winner !== myColor && liveRoom?.joined && !liveRoom.result) void resignNow()
+    if (!(online && status.winner && status.winner !== myColor && liveRoom?.joined && !liveRoom.result)) return
+    void resignNow()
+    // ulangi bila koneksi putus atau turnamen sedang dijeda
+    const id = setInterval(() => void resignNow(), 3000)
+    return () => clearInterval(id)
   }, [online, status.winner, myColor, liveRoom, resignNow])
   const [closedResult, setClosedResult] = useState('')
   const winnerColor: Color | null = resultText ? (resultText === 'resigned_w' ? 'b' : 'w') : status.winner

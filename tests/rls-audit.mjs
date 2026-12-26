@@ -918,7 +918,7 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   const call = async (sql) => (await as(A, `select ${sql} r`)).rows[0].r
   const tc = (await call(`tournament('create')`)).code
   const tok = ['a', 'b'].map((c) => `${c.repeat(8)}-0000-0000-0000-000000000000`)
-  for (const t of tok) await as('', `select tournament('join','${tc}','${t}','P')`, 'anon')
+  for (const t of tok) await as('', `select tournament('join','${tc}','${t}','P${t[0]}')`, 'anon')
   const code = Object.keys((await call(`tournament('next','${tc}')`)).rooms)[0]
   const state = async () => (await db.query(`select state from monopoly_rooms where code='${code}'`)).rows[0].state
   const roll = async () => { for (const t of tok) await as('', `select monopoly('roll','${t}','${code}')`, 'anon') }
@@ -941,7 +941,7 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   const call = async (sql) => (await as(A, `select ${sql} r`)).rows[0].r
   for (const [atur, hasil] of [[null, 1500], [5000, 5000]]) {
     const tc = (await call(`tournament('create')`)).code
-    for (const c of ['c', 'd']) await as('', `select tournament('join','${tc}','${c.repeat(8)}-0000-0000-0000-00000000000${atur ? 1 : 0}','P')`, 'anon')
+    for (const c of ['c', 'd']) await as('', `select tournament('join','${tc}','${c.repeat(8)}-0000-0000-0000-00000000000${atur ? 1 : 0}','P${c}')`, 'anon')
     check('uang: di luar rentang ditolak', (await call(`tournament_money('${tc}',499)`)).error === 'money')
     check('uang: tamu ditolak', (await as('', `select tournament_money('${tc}',9000)`, 'anon')).error)
     if (atur) await call(`tournament_money('${tc}',${atur})`)
@@ -955,7 +955,7 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   const call = async (sql) => (await as(A, `select ${sql} r`)).rows[0].r
   const tc = (await call(`tournament('create')`)).code
   const tok = ['e', 'f'].map((c) => `${c.repeat(8)}-0000-0000-0000-000000000000`)
-  for (const t of tok) await as('', `select tournament('join','${tc}','${t}','P')`, 'anon')
+  for (const t of tok) await as('', `select tournament('join','${tc}','${t}','P${t[0]}')`, 'anon')
   const code = Object.keys((await call(`tournament('next','${tc}')`)).rooms)[0]
   const room = async (action, t) => (await as('', `select monopoly('${action}','${t}','${code}') r`, 'anon')).rows[0].r
   check('turnamen: pemain tidak bisa mengakhiri sesi', (await room('finish', tok[0])).error === 'cannot' && (await room('finish', tok[1])).error === 'cannot')
@@ -1083,6 +1083,17 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   }
   check('wilayah kecil: 3 kota cukup', (await coba([1, 2, 3])).msg.includes('wilayah lengkap'))
   check('wilayah kecil: kurang satu tidak dapat bonus', !(await coba([1, 2])).msg.includes('wilayah lengkap'))
+}
+
+// Anti dobel (045)
+{
+  const admin = async (sql) => (await as(A, `select ${sql} r`)).rows[0].r
+  const tc = (await admin(`tournament('create')`)).code
+  const join = async (n, nama) => { const res = await as('', `select tournament('join','${tc}','${String(n).repeat(8)}-4500-0000-0000-000000000000','${nama}') r`, 'anon'); return res.rows[0]?.r ?? res }
+  await join(1, 'Ani'); await join(2, 'Budi')
+  check('045: nama kembar ditolak', String((await join(3, ' ani ')).error).includes('NAMA_DIPAKAI'))
+  check('045: keluarkan berdasarkan nama', (await admin(`tournament_kick('${tc}','Budi')`)).ok)
+  check('045: yang tersisa benar', String((await admin(`tournament('state','${tc}')`)).data.players) === 'Ani')
 }
 
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react')

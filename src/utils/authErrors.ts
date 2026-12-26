@@ -1,5 +1,6 @@
 /** Pesan error ramah pengguna; detail internal server tidak ditampilkan. */
 const MESSAGES: [string, string][] = [
+  ['DATA_BERUBAH', 'Data ini baru saja diubah. Tutup formulir, buka lagi, lalu ulangi perubahanmu.'],
   ['Invalid login credentials', 'Email atau kata sandi salah.'],
   ['Email not confirmed', 'Email akun ini belum dikonfirmasi di Supabase.'],
   ['New email address should be different', 'Email baru sama dengan email saat ini.'],

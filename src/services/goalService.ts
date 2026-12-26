@@ -1,3 +1,4 @@
+import { assertUnchanged, insertOnce } from '@/services/safeSave'
 import { getSupabase } from '@/lib/supabase'
 import type { Goal, GoalInput, GoalLog } from '@/types/goals'
 
@@ -24,9 +25,11 @@ export async function listLogs(workspaceId: string): Promise<GoalLog[]> {
 }
 
 /** Cadence tidak bisa diubah setelah dibuat; hanya dikirim saat membuat. */
-export async function saveGoal(workspaceId: string, input: Partial<Omit<GoalInput, 'cadence'> & { cadence: GoalInput['cadence']; achieved_at: string | null }>, id?: string): Promise<void> {
+export async function saveGoal(workspaceId: string, input: Partial<Omit<GoalInput, 'cadence'> & { cadence: GoalInput['cadence']; achieved_at: string | null }>, id?: string, original?: object | null): Promise<void> {
   const table = getSupabase().from('goals')
-  const query = id ? table.update(input).eq('id', id) : table.insert({ ...input, workspace_id: workspaceId })
+  if (!id) return insertOnce('goals', { ...input, workspace_id: workspaceId })
+  await assertUnchanged('goals', 'id', id, original, input)
+  const query = table.update(input).eq('id', id)
   unwrap(await query.select('id').single())
 }
 
@@ -35,9 +38,12 @@ export async function deleteGoal(id: string): Promise<void> {
 }
 
 export async function addLog(workspaceId: string, goalId: string, loggedOn: string, amount: number | null): Promise<void> {
-  const { error } = await getSupabase().from('goal_logs').insert({ workspace_id: workspaceId, goal_id: goalId, logged_on: loggedOn, amount })
-  // 23505: centang hari itu sudah ada (misalnya diklik dua kali); hasilnya tetap benar.
-  if (error && error.code !== '23505') throw error
+  try {
+    await insertOnce('goal_logs', { workspace_id: workspaceId, goal_id: goalId, logged_on: loggedOn, amount })
+  } catch (error) {
+    // 23505: centang hari itu sudah ada (misalnya diklik dua kali); hasilnya tetap benar.
+    if ((error as { code?: string }).code !== '23505') throw error
+  }
 }
 
 export async function deleteLogs(ids: string[]): Promise<void> {

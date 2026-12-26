@@ -64,7 +64,7 @@ function Calendar({ membership }: { membership: Membership }) {
 
   const submit = async (input: EventInput) => {
     // Error ditampilkan di dalam formulir (toast tertutup modal).
-    await saveEvent(workspaceId, input, editing?.id)
+    await saveEvent(workspaceId, input, editing?.id, editing)
     toast({ tone: 'success', title: editing ? 'Agenda diperbarui' : 'Agenda ditambahkan' })
     setSelected(dateKey(input.starts_at))
     close()

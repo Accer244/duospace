@@ -1,3 +1,4 @@
+import { assertUnchanged, insertOnce } from '@/services/safeSave'
 import { getSupabase } from '@/lib/supabase'
 import type { CalendarEvent, EventInput, Task, TaskHistory, TaskInput } from '@/types/planner'
 
@@ -21,9 +22,11 @@ export async function listTasks(workspaceId: string): Promise<Task[]> {
 }
 
 /** Tanpa id = tambah baru. select().single() membuat penolakan RLS terlihat sebagai error. */
-export async function saveTask(workspaceId: string, input: Partial<TaskInput>, id?: string): Promise<void> {
+export async function saveTask(workspaceId: string, input: Partial<TaskInput>, id?: string, original?: object | null): Promise<void> {
   const table = getSupabase().from('tasks')
-  const query = id ? table.update(input).eq('id', id) : table.insert({ ...input, workspace_id: workspaceId })
+  if (!id) return insertOnce('tasks', { ...input, workspace_id: workspaceId })
+  await assertUnchanged('tasks', 'id', id, original, input)
+  const query = table.update(input).eq('id', id)
   unwrap(await query.select('id').single())
 }
 
@@ -54,9 +57,11 @@ export async function listEvents(workspaceId: string, from: string, to: string):
   )
 }
 
-export async function saveEvent(workspaceId: string, input: EventInput, id?: string): Promise<void> {
+export async function saveEvent(workspaceId: string, input: EventInput, id?: string, original?: object | null): Promise<void> {
   const table = getSupabase().from('events')
-  const query = id ? table.update(input).eq('id', id) : table.insert({ ...input, workspace_id: workspaceId })
+  if (!id) return insertOnce('events', { ...input, workspace_id: workspaceId })
+  await assertUnchanged('events', 'id', id, original, input)
+  const query = table.update(input).eq('id', id)
   unwrap(await query.select('id').single())
 }
 

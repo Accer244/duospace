@@ -1,3 +1,4 @@
+import { assertUnchanged, insertOnce } from '@/services/safeSave'
 import { getSupabase } from '@/lib/supabase'
 import type { Transaction, TransactionInput, Transfer, TransferInput, Wallet, WalletInput, WalletTotals } from '@/types/money'
 import { addMonths } from '@/utils/jakarta'
@@ -23,9 +24,11 @@ export async function listTransactions(workspaceId: string, month: string): Prom
   )
 }
 
-export async function saveTransaction(workspaceId: string, input: TransactionInput, id?: string): Promise<void> {
+export async function saveTransaction(workspaceId: string, input: TransactionInput, id?: string, original?: object | null): Promise<void> {
   const table = getSupabase().from('transactions')
-  const query = id ? table.update(input).eq('id', id) : table.insert({ ...input, workspace_id: workspaceId })
+  if (!id) return insertOnce('transactions', { ...input, workspace_id: workspaceId })
+  await assertUnchanged('transactions', 'id', id, original, input)
+  const query = table.update(input).eq('id', id)
   unwrap(await query.select('id').single())
 }
 
@@ -37,11 +40,13 @@ export async function listWallets(workspaceId: string): Promise<Wallet[]> {
   return unwrap(await getSupabase().from('wallets').select('id, name, kind, opening_balance, is_private, archived, created_at').eq('workspace_id', workspaceId).order('created_at'))
 }
 
-export async function saveWallet(workspaceId: string, input: WalletInput, id?: string): Promise<void> {
+export async function saveWallet(workspaceId: string, input: WalletInput, id?: string, original?: object | null): Promise<void> {
   const table = getSupabase().from('wallets')
   // is_private hanya boleh dikirim saat membuat.
   const { is_private, ...editable } = input
-  const query = id ? table.update(editable).eq('id', id) : table.insert({ ...input, is_private, workspace_id: workspaceId })
+  if (!id) return insertOnce('wallets', { ...input, is_private, workspace_id: workspaceId })
+  await assertUnchanged('wallets', 'id', id, original, editable)
+  const query = table.update(editable).eq('id', id)
   unwrap(await query.select('id').single())
 }
 
@@ -83,7 +88,7 @@ export async function listTransfers(workspaceId: string, month: string): Promise
 }
 
 export async function saveTransfer(workspaceId: string, input: TransferInput): Promise<void> {
-  unwrap(await getSupabase().from('transfers').insert({ ...input, workspace_id: workspaceId }).select('id').single())
+  await insertOnce('transfers', { ...input, workspace_id: workspaceId })
 }
 
 export async function deleteTransfer(id: string): Promise<void> {

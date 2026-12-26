@@ -17,7 +17,7 @@ for (const level of ['easy', 'medium', 'hard']) {
   const g = new Chess()
   let illegal = 0, n = 0
   const t0 = Date.now()
-  while (!g.isGameOver() && n < (level === 'hard' ? 6 : level === 'medium' ? 16 : 40)) {
+  while (!statusOf(g).over && n < (level === 'hard' ? 6 : level === 'medium' ? 16 : 40)) {
     const m = bestMove(g.fen(), level)
     if (!m) { illegal++; break }
     try { g.move(m) } catch { illegal++; break }

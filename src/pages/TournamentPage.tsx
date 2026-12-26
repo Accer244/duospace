@@ -31,6 +31,8 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
   const [name, setName] = useState('')
   const [code, setCode] = useState(() => new URLSearchParams(window.location.search).get('kode')?.slice(0, 6) ?? '')
   const auto = useRef(false)
+  const busy = useRef(false)
+  const tokens = useRef<Record<string, string>>({})
   const [error, setError] = useState('')
   const navigate = useNavigate()
 
@@ -38,6 +40,7 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
     const client = getSupabase()
     if (!client) return setError('Server belum dikonfigurasi')
     const { data, error: err } = await client.rpc('tournament', { p_action: action, p_code: s.code || null, p_token: s.token, p_arg: arg ?? null })
+    if (err?.message.includes('NAMA_DIPAKAI')) return setError('Nama itu sudah dipakai, pilih nama lain')
     if (err) return setError(err.code === 'PGRST202' ? 'Jalankan dulu supabase/032_turnamen.sql' : 'Tidak bisa terhubung')
     if (data.error) {
       // pemain yang sudah dikeluarkan kembali ke form gabung
@@ -57,13 +60,22 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
   }, [session, call])
 
   async function enter(action: 'create' | 'join', game?: Game, who = name) {
-    const s = { code: action === 'join' ? code.trim().toUpperCase() : '', token: newToken() }
-    const res = await call(action, s, who)
-    if (!res) return
-    if (game) await setGame(game, res.code)
-    const next = { code: res.code, token: s.token }
-    try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* penyimpanan diblokir */ }
-    setSession(next)
+    if (busy.current) return // ketuk dua kali tidak boleh mendaftar dua kali
+    busy.current = true
+    try {
+      // token dipakai ulang saat mencoba lagi, supaya server mengenali orang yang sama
+      const key = action === 'join' ? code.trim().toUpperCase() : ''
+      const s = { code: key, token: (tokens.current[key] ??= newToken()) }
+      const res = await call(action, s, who)
+      if (!res) return
+      delete tokens.current[key]
+      if (game) await setGame(game, res.code)
+      const next = { code: res.code, token: s.token }
+      try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* penyimpanan diblokir */ }
+      setSession(next)
+    } finally {
+      busy.current = false
+    }
   }
   async function setGame(game: Game, tour = session?.code) {
     const client = getSupabase()
@@ -86,10 +98,10 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
     void enter('join', undefined, who)
   })
   // Beri tahu server dulu, baru lupakan di perangkat ini.
-  async function leave(index?: number) {
+  async function leave() {
     const client = getSupabase()
     if (!client || !session) return false
-    const { data, error: err } = await client.rpc('tournament_leave', { p_code: session.code, p_token: session.token, p_player: index ?? null })
+    const { data, error: err } = await client.rpc('tournament_leave', { p_code: session.code, p_token: session.token, p_player: null })
     if (err) { setError(err.code === 'PGRST202' ? 'Jalankan dulu supabase/034_keluar_turnamen.sql' : 'Tidak bisa terhubung'); return false }
     if (data.error && data.error !== 'not_found') { setError(ERRORS[data.error] ?? 'Permintaan ditolak'); return false }
     return true
@@ -153,7 +165,13 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
     setError('')
   }
   async function kick(i: number) {
-    if (window.confirm(`Keluarkan ${view?.data.players[i]} dari turnamen?`) && await leave(i) && session) void call('state', session)
+    const client = getSupabase()
+    const player = view?.data.players[i]
+    if (!client || !session || !player || !window.confirm(`Keluarkan ${player} dari turnamen?`)) return
+    const { data, error: err } = await client.rpc('tournament_kick', { p_code: session.code, p_name: player })
+    if (err) return setError(err.code === 'PGRST202' ? 'Jalankan dulu supabase/045_anti_dobel.sql' : 'Tidak bisa terhubung')
+    if (data.error && data.error !== 'not_found') return setError(ERRORS[data.error] ?? 'Permintaan ditolak')
+    await call('state', session)
   }
   function forget() {
     try { localStorage.removeItem(KEY) } catch { /* penyimpanan diblokir */ }

@@ -65,7 +65,7 @@ function Tasks({ membership }: { membership: Membership }) {
 
   const submit = async (input: TaskInput) => {
     // Error ditampilkan di dalam formulir (toast tertutup modal).
-    await saveTask(workspaceId, input, editing?.id)
+    await saveTask(workspaceId, input, editing?.id, editing)
     toast({ tone: 'success', title: editing ? 'Tugas diperbarui' : 'Tugas ditambahkan' })
     close()
     await reload()

@@ -67,7 +67,7 @@ function Goals({ membership }: { membership: Membership }) {
   const submit = async (input: GoalInput) => {
     // Jenis hanya dikirim saat membuat (kolomnya tidak bisa diubah di database).
     const { cadence, ...rest } = input
-    await saveGoal(workspaceId, editing ? rest : { ...rest, cadence }, editing?.id)
+    await saveGoal(workspaceId, editing ? rest : { ...rest, cadence }, editing?.id, editing)
     toast({ tone: 'success', title: editing ? 'Target diperbarui' : 'Target ditambahkan' })
     close()
     await Promise.all([goals.reload(), logs.reload()])

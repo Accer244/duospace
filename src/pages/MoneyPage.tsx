@@ -111,7 +111,7 @@ function Money({ membership }: { membership: Membership }) {
 
   const submit = async (input: TransactionInput) => {
     // Error ditampilkan di dalam formulir (toast tertutup modal).
-    await saveTransaction(workspaceId, input, editing?.id)
+    await saveTransaction(workspaceId, input, editing?.id, editing)
     toast({ tone: 'success', title: editing ? 'Transaksi diperbarui' : 'Transaksi dicatat' })
     // Pindah ke bulan transaksi agar hasilnya langsung terlihat.
     setMonth(monthOf(input.occurred_on))
@@ -133,7 +133,7 @@ function Money({ membership }: { membership: Membership }) {
   }
 
   const submitWallet = async (input: WalletInput) => {
-    await saveWallet(workspaceId, input, walletEdit && walletEdit !== 'new' ? walletEdit.id : undefined)
+    await saveWallet(workspaceId, input, walletEdit && walletEdit !== 'new' ? walletEdit.id : undefined, walletEdit !== 'new' ? walletEdit : null)
     toast({ tone: 'success', title: walletEdit === 'new' ? 'Dompet ditambahkan' : 'Dompet diperbarui' })
     setWalletEdit(null)
     await reloadWallets()

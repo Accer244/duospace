@@ -190,7 +190,7 @@ function StoryEditor({ workspaceId }: { workspaceId: string }) {
                 key={settingsKey}
                 initial={data.settings}
                 onSubmit={async (s) => {
-                  await saveStorySettings(workspaceId, s)
+                  await saveStorySettings(workspaceId, s, data.settings)
                   toast({ tone: 'success', title: 'Pengaturan cerita disimpan' })
                   await reload()
                   setSettingsKey((k) => k + 1)
@@ -249,7 +249,7 @@ function StoryEditor({ workspaceId }: { workspaceId: string }) {
           <ChapterForm
             chapter={editing === 'new' ? null : editing}
             onSubmit={async (input) => {
-              await saveChapter(workspaceId, editing === 'new' ? null : editing.id, input)
+              await saveChapter(workspaceId, editing === 'new' ? null : editing.id, input, editing === 'new' ? null : editing)
               toast({ tone: 'success', title: 'Bab disimpan' })
               setEditing(null)
               await reload()

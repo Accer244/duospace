@@ -196,7 +196,7 @@ function Wishlist({ workspaceId }: { workspaceId: string }) {
             key={editing === 'new' ? 'new' : editing.id}
             wish={editing === 'new' ? null : editing}
             onSubmit={async (input) => {
-              await saveWish(workspaceId, input, editing === 'new' ? undefined : editing.id)
+              await saveWish(workspaceId, input, editing === 'new' ? undefined : editing.id, editing === 'new' ? null : editing)
               toast({ tone: 'success', title: 'Wishlist disimpan' })
               setEditing(null)
               await reload()
