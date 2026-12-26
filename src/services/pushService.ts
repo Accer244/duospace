@@ -67,11 +67,20 @@ async function saveSubscription(workspaceId: string, k: Keys): Promise<void> {
 export async function enablePush(workspaceId: string): Promise<void> {
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') throw new PushError('Izin notifikasi tidak diberikan.')
-  const reg = await registration()
-  const sub =
-    (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) }))
-  await saveSubscription(workspaceId, keysOf(sub))
+  // Kunci publik VAPID selalu 65 byte dan diawali "B".
+  if (!/^B[A-Za-z0-9_-]{86}=?$/.test(VAPID_PUBLIC_KEY)) throw new PushError('VITE_VAPID_PUBLIC_KEY di GitHub tidak valid. Isi ulang dengan Public Key (bukan Private), lalu jalankan ulang deploy.')
+  try {
+    const reg = await registration()
+    const sub =
+      (await reg.pushManager.getSubscription()) ??
+      (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) }))
+    await saveSubscription(workspaceId, keysOf(sub))
+  } catch (e) {
+    if (e instanceof PushError) throw e
+    // Tampilkan penyebab asli; tanpa ini hanya muncul "Terjadi kesalahan".
+    const { name, code, message } = e as { name?: string; code?: string; message?: string }
+    throw new PushError(`Gagal mengaktifkan notifikasi. Detail: ${[name ?? code, message].filter(Boolean).join(': ')}`)
+  }
 }
 
 /** Dipanggil saat kartu dibuka: bila perangkat sudah berlangganan tapi barisnya hilang di database (mis. dibersihkan server), daftarkan lagi. */
