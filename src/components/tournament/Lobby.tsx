@@ -17,7 +17,15 @@ const TIPS = [
   'Pemenang tiap sesi maju sampai tersisa satu juara.',
 ]
 
-export function Lobby({ code, token, players, me, status, locked, max = 32, onKick }: { code: string; token: string; players: string[]; me: number | null; status: string; locked?: boolean; max?: number; onKick?: (i: number) => void }) {
+const CHESS_TIPS = [
+  'Kalau rajamu kena skak, hanya raja yang boleh jalan.',
+  'Kuasai petak tengah di awal permainan.',
+  'Keluarkan kuda dan gajah sebelum menyerang.',
+  'Rokade lebih awal supaya raja aman.',
+  'Pemenang tiap pertandingan maju sampai tersisa satu juara.',
+]
+
+export function Lobby({ game, code, token, players, me, status, locked, max = 32, onKick }: { game?: string; code: string; token: string; players: string[]; me: number | null; status: string; locked?: boolean; max?: number; onKick?: (i: number) => void }) {
   const [state, setState] = useState<State | null>(null)
   const [off, setOff] = useState('')
   const [copied, setCopied] = useState('')
@@ -54,7 +62,7 @@ export function Lobby({ code, token, players, me, status, locked, max = 32, onKi
   useEffect(() => {
     void call('state')
     const id = setInterval(() => { if (!document.hidden) void call('state') }, 2000)
-    const tips = setInterval(() => setTip((t) => (t + 1) % TIPS.length), 6000)
+    const tips = setInterval(() => setTip((t) => t + 1), 6000)
     return () => { clearInterval(id); clearInterval(tips) }
   }, [call])
 
@@ -92,7 +100,7 @@ export function Lobby({ code, token, players, me, status, locked, max = 32, onKi
           <button className={small} onClick={() => void copy('tautan')}>{copied === 'tautan' ? <Check size={16} /> : <Link2 size={16} />}{copied === 'tautan' ? 'Tersalin' : 'Salin tautan'}</button>
         </div>
         <p role="status" className="mt-3 text-sm">
-          {players.length} dari {max} pemain{status === 'wait' && players.length >= 2 ? ` · ${Math.ceil(players.length / 4)} sesi` : ''}
+          {players.length} dari {max} pemain{status === 'wait' && players.length >= 2 ? ` · ${game === 'catur' ? `${Math.floor(players.length / 2)} pertandingan` : `${Math.ceil(players.length / 4)} sesi`}` : ''}
           {status === 'wait' && <> · {players.length < 2 ? 'butuh minimal 2 pemain' : 'menunggu admin memulai'}<span aria-hidden="true" className="lobby-dots"><i>.</i><i>.</i><i>.</i></span></>}
         </p>
         {status === 'wait' && locked && <p className="mt-2 text-sm font-medium text-[#ffd966]">🔒 Room dikunci, tidak menerima pemain baru</p>}
@@ -152,7 +160,7 @@ export function Lobby({ code, token, players, me, status, locked, max = 32, onKi
           </div>
         </>
       )}
-      <p key={tip} className="lobby-tile rounded-xl bg-surface-2 p-3 text-center text-sm">Tips: {TIPS[tip]}</p>
+      <p key={tip} className="lobby-tile rounded-xl bg-surface-2 p-3 text-center text-sm">Tips: {(game === 'catur' ? CHESS_TIPS : TIPS)[tip % (game === 'catur' ? CHESS_TIPS : TIPS).length]}</p>
     </div>
   )
 }

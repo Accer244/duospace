@@ -25,6 +25,7 @@ export const ROOM_ERRORS: Record<string, string> = {
   not_your_turn: 'Belum giliranmu',
   stale: 'Papan baru saja berubah, coba lagi',
   bad_move: 'Langkah ditolak',
+  paused: 'Turnamen sedang dijeda admin',
   too_many: 'Terlalu banyak room dari jaringan ini, tunggu atau keluar dari room lama',
   busy: 'Server sedang penuh, coba beberapa saat lagi',
   bad_request: 'Permintaan tidak valid',

@@ -1,6 +1,8 @@
-import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { PublicHeader } from '@/components/public/PublicHeader'
 import { useAuth } from '@/hooks/useAuth'
+import { CODE_RE, normalizeCode } from '@/services/chessRoomService'
 
 const GAMES = [
   { to: '/catur', name: 'Catur', info: '1–2 pemain', desc: 'Lawan komputer, atau online dengan kode room', action: 'Main catur' },
@@ -24,6 +26,29 @@ function Board({ chess }: { chess: boolean }) {
         )
       })}
     </div>
+  )
+}
+
+const field = 'min-h-11 min-w-0 rounded-xl border border-line bg-surface-2 px-3 text-base'
+
+// Satu form untuk turnamen apa pun: jenis permainannya ditentukan admin lewat kode.
+function JoinTournament() {
+  const [name, setName] = useState('')
+  const [code, setCode] = useState('')
+  const navigate = useNavigate()
+  return (
+    <form className="mt-4 rounded-[20px] border border-line bg-surface p-4" onSubmit={(e) => {
+      e.preventDefault()
+      void navigate(`/turnamen?${new URLSearchParams({ kode: code, nama: name.trim() }).toString()}`)
+    }}>
+      <h2 className="text-lg font-medium">🏆 Gabung turnamen</h2>
+      <p className="text-sm text-ink-soft">Isi nama dan kode room dari admin.</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+        <input className={field} aria-label="Nama kamu" placeholder="Nama kamu" maxLength={14} value={name} onChange={(e) => setName(e.target.value)} />
+        <input className={`${field} uppercase placeholder:normal-case`} aria-label="Kode room turnamen" placeholder="Kode room" autoComplete="off" value={code} onChange={(e) => setCode(normalizeCode(e.target.value))} />
+        <button className="min-h-11 rounded-xl bg-sky-deep px-4 text-sm font-medium text-on-accent disabled:opacity-40" disabled={!name.trim() || !CODE_RE.test(code)}>Gabung</button>
+      </div>
+    </form>
   )
 }
 
@@ -53,7 +78,7 @@ export function GameMenuPage() {
             </li>
           ))}
         </ul>
-        <Link to="/turnamen" className="mt-4 block min-h-11 rounded-xl border border-line bg-surface p-4 text-center font-medium">🏆 Gabung turnamen Juragan Kota</Link>
+        <JoinTournament />
       </main>
     </div>
   )

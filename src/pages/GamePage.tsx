@@ -85,6 +85,7 @@ export function GamePage() {
   const [copied, setCopied] = useState<'kode' | 'tautan' | null>(null)
   const [codeInput, setCodeInput] = useState('')
   const [params, setParams] = useSearchParams()
+  const [fromTour] = useState(() => params.has('turnamen'))
   const [selected, setSelected] = useState<Square | null>(null)
   const [thinking, setThinking] = useState(false)
   const [promo, setPromo] = useState<{ from: Square; to: Square } | null>(null)
@@ -175,6 +176,11 @@ export function GamePage() {
   // Saat skak hanya raja yang boleh jalan; tandai rajanya.
   const myTurnInCheck = status.check && !gameOver && turn === myColor
   const savers = useMemo(() => new Set<Square>(myTurnInCheck ? legalMoves(chess).map((m) => m.from) : []), [chess, myTurnInCheck])
+  // Yang kena skakmat otomatis menyerah, supaya server (dan turnamen) tahu pemenangnya.
+  const { resign: resignNow, room: liveRoom } = room
+  useEffect(() => {
+    if (online && status.winner && status.winner !== myColor && liveRoom?.joined && !liveRoom.result) void resignNow()
+  }, [online, status.winner, myColor, liveRoom, resignNow])
   const [closedResult, setClosedResult] = useState('')
   const winnerColor: Color | null = resultText ? (resultText === 'resigned_w' ? 'b' : 'w') : status.winner
   const resultKey = winnerColor ? `${activeSans.join(' ')}|${resultText ?? ''}` : ''
@@ -254,7 +260,7 @@ export function GamePage() {
 
   const statusText = corrupted
     ? 'Lawan mengirim langkah yang tidak sah, permainan dihentikan'
-    : resultText
+    : resultText && !status.winner
       ? `${resultText === 'resigned_w' ? 'Putih' : 'Hitam'} menyerah, ${resultText === 'resigned_w' ? 'hitam' : 'putih'} menang`
       : status.winner
         ? `Skakmat, ${COLOR_NAME[status.winner]} menang`
@@ -293,7 +299,7 @@ export function GamePage() {
   return (
     <div className="min-h-dvh bg-mist text-ink">
       <PublicHeader member={!!session} backTo="/dashboard" current="game" />
-      <p className="mx-auto max-w-3xl px-4 pt-3 text-sm"><Link className="underline" to="/game">Pilih game lain</Link></p>
+      <p className="mx-auto max-w-3xl px-4 pt-3 text-sm">{fromTour ? <Link className="inline-block min-h-11 content-center font-medium underline" to="/turnamen">← Kembali ke turnamen</Link> : <Link className="underline" to="/game">Pilih game lain</Link>}</p>
       <main className="mx-auto grid max-w-5xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,34rem)_1fr] lg:gap-10 lg:py-10">
         <section aria-label="Papan" className="min-w-0">
           <p role="status" aria-live="polite" className={cn('mb-3 min-h-6 text-base', gameOver ? 'font-medium' : 'text-ink-soft')}>
@@ -495,7 +501,7 @@ export function GamePage() {
         open={!!resultKey && closedResult !== resultKey}
         onClose={() => setClosedResult(resultKey)}
         title={winnerColor ? `🏆 ${winnerColor === 'w' ? 'Putih' : 'Hitam'} menang!` : ''}
-        description={resultText ? 'Lawan menyerah.' : `Skakmat: raja ${winnerColor ? COLOR_NAME[winnerColor === 'w' ? 'b' : 'w'] : ''} terkena skak dan tidak bisa menghindar.`}
+        description={resultText && !status.winner ? 'Lawan menyerah.' : `Skakmat: raja ${winnerColor ? COLOR_NAME[winnerColor === 'w' ? 'b' : 'w'] : ''} terkena skak dan tidak bisa menghindar.`}
       >
         <Button onClick={() => setClosedResult(resultKey)}>Lihat papan</Button>
       </Modal>

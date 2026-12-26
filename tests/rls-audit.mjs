@@ -966,6 +966,51 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('turnamen: main lagi ditolak', (await room('rematch', tok[0])).error === 'cannot')
 }
 
+// Turnamen catur (044)
+{
+  const call = async (sql) => (await as(A, `select ${sql} r`)).rows[0].r
+  const guest = async (sql) => (await as('', `select ${sql} r`, 'anon')).rows[0].r
+  const tok = ['1a', '2b', '3c'].map((c) => `${c.repeat(4)}-0000-0000-0000-000000000000`)
+  const baru = async (n) => {
+    const tc = (await call(`tournament('create')`)).code
+    await call(`tournament_game('${tc}','catur')`)
+    for (let i = 0; i < n; i++) await guest(`tournament('join','${tc}','${tok[i]}','P${i}')`)
+    return tc
+  }
+  const state = (tc) => call(`tournament('state','${tc}')`)
+  const main = async (tc) => (await state(tc)).data.matches.find((m) => m.room && m.winner === null)
+
+  let tc = await baru(3)
+  check('turnamen catur: tamu tidak bisa memilih game', (await as('', `select tournament_game('${tc}','monopoli')`, 'anon')).error)
+  check('turnamen catur: game tak dikenal ditolak', (await call(`tournament_game('${tc}','ludo')`)).error === 'cannot')
+  let v = await call(`tournament('next','${tc}')`)
+  check('turnamen catur: 3 pemain = 1 pertandingan dan 1 lolos otomatis', v.data.matches.length === 2 && v.data.matches[1].room === null && v.data.matches[1].winner === v.data.matches[1].ids[0] && Object.keys(v.rooms).length === 1)
+  check('turnamen catur: game terkunci setelah mulai', (await call(`tournament_game('${tc}','monopoli')`)).error === 'cannot')
+  let m = v.data.matches[0]
+  const [putih, hitam] = m.ids.map((i) => tok[i])
+  check('turnamen catur: warna sesuai urutan', (await guest(`chess_room_join('${m.room}','${putih}')`)).color === 'w' && (await guest(`chess_room_join('${m.room}','${hitam}')`)).color === 'b')
+  await call(`tournament_control('${tc}','pause')`)
+  check('turnamen catur: jeda menahan langkah dan menyerah', (await guest(`chess_room_move('${m.room}','${putih}','e4',0)`)).error === 'paused' && (await guest(`chess_room_resign('${m.room}','${hitam}')`)).error === 'paused')
+  await call(`tournament_control('${tc}','resume')`)
+  check('turnamen catur: setelah lanjut bisa jalan', (await guest(`chess_room_move('${m.room}','${putih}','e4',0)`)).ver > 1)
+  await guest(`chess_room_resign('${m.room}','${hitam}')`)
+  check('turnamen catur: yang kalah menyerah, lawan tercatat menang', (await state(tc)).data.matches[0].winner === m.ids[0])
+  await call(`tournament('next','${tc}')`)
+  m = await main(tc)
+  v = await call(`tournament('win','${tc}',null,'0:${m.ids[1]}')`)
+  check('turnamen catur: admin menetapkan juara, room ditutup', v.data.status === 'done' && v.data.champion === m.ids[1] && v.rooms[m.room].result === 'resigned_w')
+
+  tc = await baru(2)
+  await call(`tournament('next','${tc}')`); m = await main(tc)
+  await guest(`tournament_leave('${tc}','${tok[m.ids[0]]}')`)
+  check('turnamen catur: keluar saat berjalan = lawan menang', (await state(tc)).data.champion === m.ids[1])
+
+  tc = await baru(2)
+  await call(`tournament('next','${tc}')`); m = await main(tc)
+  await call(`tournament_control('${tc}','cancel')`)
+  check('turnamen catur: batal menutup room tanpa pemenang', (await guest(`chess_room_move('${m.room}','${tok[m.ids[0]]}','e4',0)`)).error === 'ended' && (await state(tc)).data.champion === undefined)
+}
+
 // Ambil alih petak (041)
 {
   const tok = ['aaaa1111', 'bbbb1111'].map((c) => `${c}-0000-0000-0000-000000000000`)
