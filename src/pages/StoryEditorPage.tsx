@@ -38,11 +38,15 @@ function useStoryData() {
   }, [])
   useEffect(() => {
     void reload()
+    const again = () => void reload()
+    window.addEventListener('duospace-reload', again)
+    return () => window.removeEventListener('duospace-reload', again)
   }, [reload])
   return { data, error, reload }
 }
 
-function SettingsForm({ initial, onSubmit }: { initial: StorySettings | null; onSubmit: (s: StorySettings) => Promise<void> }) {
+function SettingsForm({ initial, onSubmit }: { initial: StorySettings | null; onSubmit: (s: StorySettings, opened: StorySettings | null) => Promise<void> }) {
+  const [opened] = useState(initial)
   const [title, setTitle] = useState(initial?.title ?? 'Cerita Kami')
   const [intro, setIntro] = useState(initial?.intro ?? '')
   const [since, setSince] = useState(initial?.since ?? '')
@@ -55,7 +59,7 @@ function SettingsForm({ initial, onSubmit }: { initial: StorySettings | null; on
     setBusy(true)
     setError(null)
     try {
-      await onSubmit({ title: title.trim(), intro: intro.trim(), since: since || null, closing: closing.trim() })
+      await onSubmit({ title: title.trim(), intro: intro.trim(), since: since || null, closing: closing.trim() }, opened)
     } catch (err) {
       setError(authErrorMessage(err))
     }
@@ -189,8 +193,8 @@ function StoryEditor({ workspaceId }: { workspaceId: string }) {
               <SettingsForm
                 key={settingsKey}
                 initial={data.settings}
-                onSubmit={async (s) => {
-                  await saveStorySettings(workspaceId, s, data.settings)
+                onSubmit={async (s, opened) => {
+                  await saveStorySettings(workspaceId, s, opened)
                   toast({ tone: 'success', title: 'Pengaturan cerita disimpan' })
                   await reload()
                   setSettingsKey((k) => k + 1)
@@ -249,7 +253,7 @@ function StoryEditor({ workspaceId }: { workspaceId: string }) {
           <ChapterForm
             chapter={editing === 'new' ? null : editing}
             onSubmit={async (input) => {
-              await saveChapter(workspaceId, editing === 'new' ? null : editing.id, input, editing === 'new' ? null : editing)
+              await saveChapter(workspaceId, editing === 'new' ? null : editing.id, input, editing === 'new' ? null : { chapter_date: editing.date, title: editing.title, body: editing.text, image: editing.image })
               toast({ tone: 'success', title: 'Bab disimpan' })
               setEditing(null)
               await reload()

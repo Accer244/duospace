@@ -42,10 +42,12 @@ export function useLive<T>(fetcher: () => Promise<T>, table: string, pollMs = 0)
     // Sinyal HP kembali setelah putus: muat ulang segera.
     const onOnline = () => void reload()
     window.addEventListener('online', onOnline)
+    window.addEventListener('duospace-reload', onOnline)
     return () => {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('online', onOnline)
+      window.removeEventListener('duospace-reload', onOnline)
       void db.removeChannel(channel)
     }
   }, [reload, table, channelId, pollMs])

@@ -569,3 +569,4 @@ Tahap 3 — Authentication & dua pengguna.
   - SQL BARU `supabase/045_anti_dobel.sql` (jalankan setelah 044), lalu ulang `024_cek_kesehatan.sql`. Tes catur disesuaikan dengan aturan rumah (tesnya yang usang).
   - Uji sandbox: typecheck, build, lint 0 error (6 peringatan), semua tes skrip lulus, safeSave diuji terpisah. BELUM: browser, Supabase asli, HP asli.
   - Catatan: `dist/` ada di zip; tidak perlu di-commit.
+- Diskusi 26 Des 2026 (cek ulang perbaikan): 2 bug dari perbaikan sebelumnya ditemukan dan diperbaiki. (1) Setelah simpan ditolak, data bisa tetap usang sehingga ditolak terus: kini dimuat ulang (event `duospace-reload`). (2) Bab cerita: tanggal dan isi tidak ikut dicek (nama kolom beda); pengaturan cerita bisa tertimpa setelah data dimuat ulang. Keduanya diperbaiki. typecheck, build, semua tes skrip lulus; lint 0 error. BELUM: uji browser, Supabase asli, HP.

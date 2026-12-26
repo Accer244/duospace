@@ -26,5 +26,8 @@ export async function assertUnchanged(table: string, column: string, value: stri
   const { data, error } = await getSupabase().from(table).select(columns.join(',')).eq(column, value).single()
   if (error) throw error
   const now = data as unknown as Record<string, unknown>
-  if (columns.some((k) => (now[k] ?? null) !== (before[k] ?? null))) throw new Error('DATA_BERUBAH')
+  if (columns.some((k) => (now[k] ?? null) !== (before[k] ?? null))) {
+    window.dispatchEvent(new Event('duospace-reload')) // ambil data terbaru untuk percobaan berikutnya
+    throw new Error('DATA_BERUBAH')
+  }
 }
