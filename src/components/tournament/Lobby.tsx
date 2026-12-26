@@ -160,7 +160,7 @@ export function Lobby({ game, code, token, players, me, status, locked, max = 32
           </div>
         </>
       )}
-      <p key={tip} className="lobby-tile rounded-xl bg-surface-2 p-3 text-center text-sm">Tips: {(game === 'catur' ? CHESS_TIPS : TIPS)[tip % (game === 'catur' ? CHESS_TIPS : TIPS).length]}</p>
+      <p key={tip} className="lobby-tile rounded-xl bg-surface-2 p-3 text-center text-sm">Tips: {game === 'ular' ? 'Harus berhenti pas di petak 100, kelebihan angka mundur. Dapat angka 6 jalan lagi.' : (game === 'catur' ? CHESS_TIPS : TIPS)[tip % (game === 'catur' ? CHESS_TIPS : TIPS).length]}</p>
     </div>
   )
 }

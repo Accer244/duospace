@@ -1109,7 +1109,58 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('046: ditarik', (await admin(`tournament('state','${tc}')`)).data.notice === undefined)
 }
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react')
+// Ular Tangga (047)
+{
+  const tok = [1, 2, 3, 4, 5].map((i) => `4700000${i}-0000-0000-0000-000000000000`)
+  const call = async (q) => (await as('', `select ${q} r`, 'anon')).rows[0].r
+  const admin = async (q) => (await as(A, `select ${q} r`)).rows[0].r
+  const code = (await call(`ladder('create','${tok[0]}',null,'Ani')`)).code
+  check('ular: sendiri tidak bisa mulai', (await call(`ladder('start','${tok[0]}','${code}')`)).error === 'cannot')
+  await call(`ladder('join','${tok[1]}','${code}','Budi')`)
+  await call(`ladder('start','${tok[0]}','${code}')`)
+  check('ular: bukan giliran ditolak', (await call(`ladder('roll','${tok[1]}','${code}')`)).error === 'not_your_turn')
+  check('ular: orang luar ditolak', (await call(`ladder('state','${tok[4]}','${code}')`)).error === 'not_found')
+  let s
+  for (let i = 0; i < 1000 && s?.phase !== 'end'; i++) {
+    const turn = s?.turn ?? 0
+    s = (await call(`ladder('roll','${tok[turn]}','${code}')`)).state
+  }
+  check('ular: sampai ada pemenang', s.phase === 'end' && s.players[s.winner].pos === 100)
+  // aturan pas di 100
+  let pas = true
+  for (let i = 0; i < 40; i++) {
+    await db.exec(`update ladder_rooms set state = jsonb_set(state || '{"phase":"roll","turn":0}', '{players,0,pos}', '97') where code = '${code}'`)
+    const x = (await call(`ladder('roll','${tok[0]}','${code}')`)).state
+    const harap = 97 + x.dice === 100 ? 100 : 97 + x.dice < 100 ? 97 + x.dice : 200 - 97 - x.dice
+    const tujuan = harap === 98 ? 79 : harap // 98 adalah kepala ular
+    pas &&= x.players[0].pos === tujuan && (x.phase === 'end') === (x.dice === 3)
+  }
+  check('ular: kelebihan dari 100 mundur, menang hanya jika pas', pas)
+  await db.exec(`update ladder_rooms set state = state || '{"phase":"end","winner":0}' where code = '${code}'`)
+  check('ular: main lagi', (await call(`ladder('rematch','${tok[0]}','${code}')`)).state.phase === 'wait')
+  check('ular: tabel tertutup', (await as('', 'select * from ladder_rooms', 'anon')).error)
+
+  const tc = (await admin(`tournament('create')`)).code
+  check('ular: admin memilih game', (await admin(`tournament_game('${tc}','ular')`)).ok)
+  for (let i = 0; i < 5; i++) await call(`tournament('join','${tc}','${tok[i]}','P${i}')`)
+  let v = await admin(`tournament('next','${tc}')`)
+  check('ular: 5 pemain jadi 2 sesi', v.data.matches.length === 2 && Object.keys(v.rooms).length === 2)
+  const m = v.data.matches[0]
+  await admin(`tournament_control('${tc}','pause')`)
+  check('ular: dijeda', (await call(`ladder('roll','${tok[m.ids[0]]}','${m.room}')`)).error === 'paused')
+  await admin(`tournament_control('${tc}','resume')`)
+  await call(`ladder('leave','${tok[m.ids[0]]}','${m.room}')`)
+  if (m.ids.length === 3) await call(`ladder('leave','${tok[m.ids[1]]}','${m.room}')`)
+  v = await admin(`tournament('state','${tc}')`)
+  check('ular: sisa satu pemain menang', v.data.matches[0].winner === m.ids[m.ids.length - 1])
+  v = await admin(`tournament('end','${tc}',null,'${v.data.matches[1].room}')`)
+  check('ular: akhiri sesi oleh admin', v.data.matches[1].winner !== null)
+  v = await admin(`tournament('next','${tc}')`)
+  v = await admin(`tournament('win','${tc}',null,'0:${v.data.matches[0].ids[1]}')`)
+  check('ular: juara tercatat', v.data.status === 'done' && v.data.champion === v.data.matches[0].winner)
+}
+
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 

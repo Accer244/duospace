@@ -48,6 +48,10 @@ export const router = createBrowserRouter(
           lazy: page(() => import('@/pages/TournamentPage'), 'TournamentPage'),
         },
         {
+          path: '/ular-tangga',
+          lazy: page(() => import('@/pages/LadderPage'), 'LadderPage'),
+        },
+        {
           path: '/monopoli',
           lazy: page(() => import('@/pages/MonopolyPage'), 'MonopolyPage'),
         },

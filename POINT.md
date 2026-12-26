@@ -598,3 +598,12 @@ Tahap 3 — Authentication & dua pengguna.
 - Diskusi 26 Des 2026 (DIBUAT): Juragan Kota turnamen: tombol "Keluar room" disembunyikan (di papan dan di jendela hasil), diganti tautan "← Turnamen" yang tidak mengeluarkan pemain. Keluar turnamen hanya dari halaman turnamen. Room biasa tetap punya "Keluar room". Berkas: `MonopolyPage.tsx`; tanpa SQL baru.
   - Uji: typecheck, build, test:rls 619, lint 0 error, browser server tiruan 390x800 dan 800x360. BELUM: Supabase asli, HP asli.
   - Paket terbaru: `turnamen-v4-aman.zip` (berisi semuanya; SQL 046 tetap perlu dijalankan).
+- Diskusi 26 Des 2026 (minta ide, BELUM dikerjakan): (1) QR code gabung di lobby, (2) layar penonton/proyektor untuk bagan dan juara, (3) kartu juara berbentuk gambar untuk dibagikan, (4) notifikasi bunyi/getar saat pertandingan siap. Saran mulai: QR code. Menunggu pilihan user.
+- Diskusi 26 Des 2026 (ide untuk /game, BELUM dikerjakan): (1) kartu "Lanjutkan pertandingan", (2) tombol "Cara main", (3) daftar juara terbaru (perlu SQL), (4) game baru Ular Tangga. Saran mulai: nomor 1. Menunggu pilihan user.
+- Diskusi 26 Des 2026 (SEDANG DIKERJAKAN): user minta game baru Ular Tangga: online biasa (kode room, 2-4 pemain) + turnamen. Rencana: SQL 047, halaman /ular-tangga, kartu di /game, pilihan turnamen Ular Tangga.
+- Diskusi 26 Des 2026 ULAR TANGGA SELESAI DIBUAT: online biasa (/ular-tangga, kode room, 2-4 pemain, angka 6 jalan lagi, petak >=100 menang, pemain diam 20 detik dilemparkan otomatis) + turnamen (maks 4 per sesi, admin: Menang / Akhiri sesi).
+  - Berkas: `supabase/047_ular_tangga.sql` (baru), `024_cek_kesehatan.sql` dan `cek_keamanan.sql` (tambah 'ladder'), `LadderPage.tsx`, `game/LadderBoard.tsx`, `tournament/LadderPanel.tsx`, `TournamentPage.tsx`, `Lobby.tsx`, `GameMenuPage.tsx`, `router/index.tsx`, `tests/rls-audit.mjs`.
+  - LANGKAH USER: jalankan SQL 046 (bila belum), lalu 047, lalu ulangi 024; commit dan push.
+  - Uji: typecheck, build, lint 0 error, test:rls 634 lulus, browser server tiruan (HP tegak, miring, kecil). BELUM: Supabase asli, HP asli, panel admin Ular Tangga di browser, gabung/mulai room lewat browser.
+  - Paket terbaru: `turnamen-v5-ular-tangga.zip`.
+- Diskusi 26 Des 2026 (revisi aturan Ular Tangga, DIBUAT): harus berhenti PAS di 100; kelebihan dipantulkan mundur (97+6 -> 97; 97+5 -> 98 yang berisi ular -> 79). Jalankan (ulang) `047_ular_tangga.sql`, aman diulang. Paket terbaru: `turnamen-v6-pantul.zip`.

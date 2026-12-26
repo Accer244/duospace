@@ -7,16 +7,19 @@ import { CODE_RE, normalizeCode } from '@/services/chessRoomService'
 const GAMES = [
   { to: '/catur', name: 'Catur', info: '1–2 pemain', desc: 'Lawan komputer, atau online dengan kode room', action: 'Main catur' },
   { to: '/monopoli', name: 'Juragan Kota', info: '2–4 pemain', desc: 'Beli kota dan tarik sewa, online dengan kode room', action: 'Main Juragan Kota' },
+  { to: '/ular-tangga', name: 'Ular Tangga', info: '2–4 pemain', desc: 'Berhenti pas di petak 100, online dengan kode room', action: 'Main Ular Tangga' },
 ]
 
 // Miniatur papan: catur berupa kotak selang-seling, Juragan Kota berupa lintasan keliling dengan pion.
-function Board({ chess }: { chess: boolean }) {
+function Board({ to }: { to: string }) {
+  const chess = to === '/catur'
   return (
     <div aria-hidden="true" className="grid aspect-square w-full grid-cols-8 grid-rows-8 overflow-hidden rounded-xl border border-line">
       {Array.from({ length: 64 }, (_, i) => {
         const r = Math.floor(i / 8)
         const c = i % 8
         const ring = r === 0 || r === 7 || c === 0 || c === 7
+        if (to === '/ular-tangga') return <span key={i} className={(r + c) % 2 ? 'bg-sky-deep' : 'bg-surface'}>{[9, 18, 27, 44, 53, 62].includes(i) && <span className="block size-full bg-[#d99a00]" />}</span>
         const tone = chess ? ((r + c) % 2 ? 'bg-sky-deep' : 'bg-surface') : ring ? 'border border-line bg-surface' : 'bg-surface-2'
         const pawn = chess ? '' : ({ 2: '#dc2626', 31: '#16a34a', 58: '#d97706', 61: '#2563eb' } as Record<number, string>)[i]
         return (
@@ -67,11 +70,11 @@ export function GameMenuPage() {
       <PublicHeader member={!!session} backTo="/dashboard" current="game" />
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
         <h1 className="text-2xl font-medium">Mau main apa?</h1>
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+        <ul className="mt-6 grid gap-4 sm:grid-cols-3">
           {GAMES.map((g) => (
             <li key={g.to}>
               <Link to={g.to} className="flex h-full gap-4 rounded-[20px] border border-line bg-surface p-4 hover:border-sky-deep sm:flex-col">
-                <div className="w-28 shrink-0 sm:w-full"><Board chess={g.to === '/catur'} /></div>
+                <div className="w-28 shrink-0 sm:w-full"><Board to={g.to} /></div>
                 <div className="flex flex-1 flex-col gap-1">
                   <h2 className="text-lg font-medium">{g.name}</h2>
                   <p className="text-sm text-ink-soft">{g.info}</p>

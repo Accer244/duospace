@@ -1,0 +1,152 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { TournamentNotice } from '@/components/tournament/Announcement'
+import { LadderBoard, LADDER_COLORS, type LadderState } from '@/components/game/LadderBoard'
+import { getSupabase } from '@/lib/supabase'
+import { CODE_RE, normalizeCode } from '@/services/chessRoomService'
+
+const KEY = 'duospace-ular'
+interface Session { code: string; token: string; tour?: boolean }
+interface Room { code: string; me: number; state: LadderState; tour?: boolean }
+
+const ERRORS: Record<string, string> = {
+  not_found: 'Room tidak ditemukan', full: 'Room sudah penuh atau permainan sudah dimulai', name: 'Isi nama dulu', cannot: 'Belum bisa: butuh minimal 2 pemain',
+  busy: 'Server sedang ramai', too_many: 'Terlalu banyak room, coba lagi nanti', paused: 'Turnamen sedang dijeda admin', ended: 'Pertandingan sudah selesai', not_your_turn: 'Bukan giliranmu',
+}
+const btn = 'min-h-11 rounded-xl border border-line bg-surface px-4 text-sm font-medium disabled:opacity-40'
+const primary = 'min-h-14 rounded-xl bg-sky-deep px-4 font-medium text-on-accent disabled:opacity-40'
+const field = 'min-h-11 w-full rounded-xl border border-line bg-surface px-3 text-base'
+
+function load(): Session | null {
+  try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') as Session | null } catch { return null }
+}
+function save(v: Session | null) {
+  try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY) } catch { /* penyimpanan diblokir */ }
+}
+
+export function LadderPage() {
+  const [session, setSession] = useState(load)
+  const [room, setRoom] = useState<Room | null>(null)
+  const [name, setName] = useState('')
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const navigate = useNavigate()
+  const fromTour = useRef(!!session?.tour)
+  const changed = useRef({ key: '', at: 0 })
+
+  const call = useCallback(async (action: string, s: Session, who?: string) => {
+    const client = getSupabase()
+    if (!client) return setError('Mode online belum tersedia')
+    const { data, error: err } = await client.rpc('ladder', { p_action: action, p_token: s.token, p_code: s.code || null, p_name: who ?? null })
+    if (err) return setError(err.code === 'PGRST202' ? 'Jalankan dulu supabase/047_ular_tangga.sql' : 'Tidak bisa terhubung, mencoba lagi')
+    if (data.error) {
+      setError(ERRORS[data.error] ?? 'Permintaan ditolak')
+      if (data.error === 'not_found') { save(null); setSession(null); setRoom(null) }
+      return
+    }
+    setError('')
+    if (action === 'leave') { save(null); setSession(null); setRoom(null); return }
+    const next = { ...s, code: data.code as string }
+    if (action === 'create' || action === 'join') { save(next); setSession(next) }
+    setRoom(data as Room)
+  }, [])
+
+  useEffect(() => {
+    if (!session) {
+      if (fromTour.current) void navigate('/turnamen', { replace: true })
+      return
+    }
+    const poll = () => {
+      if (!document.hidden) void call(Date.now() - changed.current.at > 21000 && changed.current.at ? 'auto' : 'state', session)
+    }
+    void call('state', session)
+    const timer = setInterval(poll, 1500)
+    return () => clearInterval(timer)
+  }, [session, call, navigate])
+
+  const s = room?.state
+  const me = room?.me ?? 0
+  // jam diam: dipakai untuk melemparkan dadu pemain yang pergi
+  useEffect(() => {
+    const key = s?.phase === 'roll' && s.turn !== me ? `${s.turn}-${s.n ?? 0}` : ''
+    if (key !== changed.current.key) changed.current = { key, at: key ? Date.now() : 0 }
+  }, [s, me])
+
+  async function act(action: string, who?: string, target = session) {
+    if (!target) return
+    setBusy(true)
+    try { await call(action, target, who) } finally { setBusy(false) }
+  }
+  const enter = (action: 'create' | 'join') => void act(action, name.trim(), { code: action === 'join' ? code : '', token: crypto.randomUUID() })
+
+  if (!session || !room || !s) {
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-3 p-4 text-ink">
+        <h1 className="text-2xl font-medium">Ular Tangga</h1>
+        {session ? <p role="status">{error || 'Memuat permainan…'}</p> : (
+          <>
+            <p className="text-sm text-ink-soft">2 sampai 4 pemain. Yang pertama berhenti pas di petak 100 menang; kelebihan angka dihitung mundur. Dapat angka 6 jalan lagi.</p>
+            <input className={field} aria-label="Nama kamu" placeholder="Nama kamu" maxLength={14} value={name} onChange={(e) => setName(e.target.value)} />
+            <button className={primary} disabled={busy || !name.trim()} onClick={() => enter('create')}>Buat room</button>
+            <input className={`${field} uppercase placeholder:normal-case`} aria-label="Kode room" placeholder="Kode room teman" value={code} onChange={(e) => setCode(normalizeCode(e.target.value))} />
+            <button className={btn} disabled={busy || !name.trim() || !CODE_RE.test(code)} onClick={() => enter('join')}>Gabung room</button>
+            {error && <p role="alert" className="text-sm text-bad">{error}</p>}
+          </>
+        )}
+        <Link className="min-h-11 content-center text-sm underline" to={fromTour.current ? '/turnamen' : '/game'}>{fromTour.current ? 'Kembali ke turnamen' : 'Kembali ke Game'}</Link>
+      </main>
+    )
+  }
+
+  const tour = !!room.tour
+  const turnName = s.players[s.turn]?.name
+  return (
+    <main className="flex min-h-dvh flex-col gap-2 bg-mist p-2 text-ink landscape:flex-row landscape:items-start landscape:justify-center">
+      {tour && <TournamentNotice low />}
+      <div className="w-full max-w-[min(100%,calc(100dvh-1rem))] self-center landscape:shrink landscape:self-start portrait:order-2">
+        <LadderBoard state={s} />
+      </div>
+      <ul aria-label="Pemain" className="grid grid-cols-2 gap-2 portrait:order-1 landscape:hidden">
+        {s.players.map((p, i) => <PlayerCard key={i} i={i} state={s} me={me} name={p.name} />)}
+      </ul>
+      <aside className="flex w-full flex-col gap-2 portrait:order-3 landscape:w-48 landscape:shrink-0">
+        <ul aria-label="Pemain" className="hidden flex-col gap-1 landscape:flex">
+          {s.players.map((p, i) => <PlayerCard key={i} i={i} state={s} me={me} name={p.name} />)}
+        </ul>
+        {s.phase === 'wait' && (
+          <>
+            <p className="text-sm">Kode room <span className="text-2xl font-medium tracking-widest">{room.code}</span></p>
+            {me === 0 ? <button className={primary} disabled={busy || s.players.length < 2} onClick={() => void act('start')}>Mulai ({s.players.length}/4)</button>
+              : <p role="status" className="text-sm">Menunggu pembuat room memulai</p>}
+          </>
+        )}
+        {s.phase === 'roll' && (
+          <button className={primary} disabled={busy || s.turn !== me} onClick={() => void act('roll')}>{s.turn === me ? '🎲 Lempar dadu' : `Giliran ${turnName}`}</button>
+        )}
+        {s.phase === 'end' && (
+          <>
+            <p role="status" className="rounded-xl bg-[#ffd966] p-3 text-center font-medium text-[#10262f]">🏆 {s.winner === me ? 'Kamu menang!' : `${s.players[s.winner ?? 0]?.name} menang`}</p>
+            {!tour && <button className={primary} disabled={busy} onClick={() => void act('rematch')}>Main lagi</button>}
+          </>
+        )}
+        <p aria-live="polite" className="text-sm text-ink-soft">{s.dice ? `Dadu: ${s.dice}. ` : ''}{s.msg}</p>
+        {error && <p role="alert" className="text-sm text-bad">{error}</p>}
+        {/* di turnamen tidak ada Keluar room: kembali saja, keluar lewat halaman turnamen */}
+        {tour ? <Link className={`${btn} content-center text-center`} to="/turnamen" onClick={() => { if (s.phase === 'end') save(null) }}>← Turnamen</Link>
+          : <button className={btn} onClick={() => { if (s.phase !== 'roll' || window.confirm('Keluar dari room?')) void act('leave') }}>Keluar room</button>}
+      </aside>
+    </main>
+  )
+}
+
+function PlayerCard({ i, state, me, name }: { i: number; state: LadderState; me: number; name: string }) {
+  const p = state.players[i]
+  return (
+    <li className={`flex items-center gap-2 rounded-xl border bg-surface px-2 py-1 text-sm ${state.phase === 'roll' && state.turn === i ? 'border-sky-deep border-2' : 'border-line'} ${p.out ? 'opacity-40' : ''}`}>
+      <span className="size-3 shrink-0 rounded-full" style={{ background: LADDER_COLORS[i] }} />
+      <span className="min-w-0 flex-1 truncate">{name}{i === me ? ' (kamu)' : ''}</span>
+      <span className="tabular-nums">{p.pos}</span>
+    </li>
+  )
+}
