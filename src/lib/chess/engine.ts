@@ -1,4 +1,5 @@
 import { Chess, type Move, type PieceSymbol } from 'chess.js'
+import { legalMoves } from './status'
 
 /**
  * Lawan komputer: pencarian negamax dengan alpha-beta, pendalaman bertahap dan batas waktu.
@@ -53,7 +54,7 @@ class Timeout extends Error {}
 
 function search(chess: Chess, depth: number, alpha: number, beta: number, ply: number, stop: () => boolean): number {
   if (stop()) throw new Timeout()
-  const moves = chess.moves({ verbose: true })
+  const moves = legalMoves(chess)
   if (moves.length === 0) return chess.isCheck() ? -MATE + ply : 0
   if (chess.isInsufficientMaterial()) return 0
   if (depth <= 0) return quiet(chess, alpha, beta, 0, stop)
@@ -72,10 +73,11 @@ function search(chess: Chess, depth: number, alpha: number, beta: number, ply: n
 /** Setelah kedalaman habis, teruskan hanya tukar-menukar bidak supaya tidak salah menilai di tengah pertukaran. */
 function quiet(chess: Chess, alpha: number, beta: number, qd: number, stop: () => boolean): number {
   if (stop()) throw new Timeout()
+  if (chess.isCheck() && legalMoves(chess).length === 0) return -MATE
   const stand = evaluate(chess)
   if (stand >= beta || qd >= 4) return stand
   if (stand > alpha) alpha = stand
-  for (const m of order(chess.moves({ verbose: true }).filter((x) => x.captured || x.promotion))) {
+  for (const m of order(legalMoves(chess).filter((x) => x.captured || x.promotion))) {
     chess.move(m)
     const score = -quiet(chess, -beta, -alpha, qd + 1, stop)
     chess.undo()
@@ -94,7 +96,7 @@ export interface Pick {
 /** Memilih langkah untuk pihak yang jalan pada `fen`. Mengembalikan null bila tidak ada langkah sah. */
 export function bestMove(fen: string, level: Level, random: () => number = Math.random, now: () => number = Date.now): Pick | null {
   const chess = new Chess(fen)
-  const moves = chess.moves({ verbose: true })
+  const moves = legalMoves(chess)
   if (moves.length === 0) return null
   const cfg = LEVELS[level]
   const pick = (m: Move): Pick => ({ from: m.from, to: m.to, ...(m.promotion ? { promotion: m.promotion } : {}) })

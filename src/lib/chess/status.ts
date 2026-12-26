@@ -1,4 +1,4 @@
-import { Chess, type Color, type PieceSymbol } from 'chess.js'
+import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
 
 export interface GameStatus {
   over: boolean
@@ -24,9 +24,18 @@ export function replay(sans: string[]): Chess | null {
   return chess
 }
 
+/**
+ * Aturan rumah Duospace (berbeda dari catur resmi): saat skak hanya raja yang boleh jalan.
+ * Menghalangi atau menangkap penyerang dengan bidak lain tidak diperbolehkan.
+ */
+export function legalMoves(chess: Chess, square?: Square): Move[] {
+  const moves = chess.moves(square ? { square, verbose: true } : { verbose: true })
+  return chess.isCheck() ? moves.filter((m) => m.piece === 'k') : moves
+}
+
 export function statusOf(chess: Chess): GameStatus {
   const check = chess.isCheck()
-  if (chess.isCheckmate()) return { over: true, check, winner: chess.turn() === 'w' ? 'b' : 'w', draw: null }
+  if (check && legalMoves(chess).length === 0) return { over: true, check, winner: chess.turn() === 'w' ? 'b' : 'w', draw: null }
   if (chess.isStalemate()) return { over: true, check, winner: null, draw: 'pat, tidak ada langkah sah' }
   if (chess.isInsufficientMaterial()) return { over: true, check, winner: null, draw: 'bidak tersisa tidak cukup untuk skakmat' }
   if (chess.isThreefoldRepetition()) return { over: true, check, winner: null, draw: 'posisi berulang tiga kali' }

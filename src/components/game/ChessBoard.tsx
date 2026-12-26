@@ -17,6 +17,8 @@ interface Props {
   targets: Set<Square>
   lastMove: { from: Square; to: Square } | null
   checkSquare: Square | null
+  /** Saat skak: bidak yang punya langkah penyelamat raja. */
+  savers?: Set<Square>
   /** Mati saat komputer berpikir atau permainan selesai; klik diabaikan. */
   enabled: boolean
   onSquare: (sq: Square) => void
@@ -25,7 +27,7 @@ interface Props {
 const FILES = 'abcdefgh'
 
 /** Papan 8x8. Setiap petak adalah tombol; anak panah memindahkan fokus antar petak. */
-export function ChessBoard({ cells, flipped, selected, targets, lastMove, checkSquare, enabled, onSquare }: Props) {
+export function ChessBoard({ cells, flipped, selected, targets, lastMove, checkSquare, savers, enabled, onSquare }: Props) {
   const grid = useRef<HTMLDivElement>(null)
   const ordered = flipped ? [...cells].reverse() : cells
 
@@ -94,6 +96,7 @@ export function ChessBoard({ cells, flipped, selected, targets, lastMove, checkS
                 {file}
               </span>
             )}
+            {savers?.has(cell.square) && <span aria-hidden="true" className="pointer-events-none absolute inset-[4%] rounded-lg border-[3px] border-[#f0a500]" />}
           </button>
         )
       })}

@@ -13,7 +13,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useChessEngine } from '@/hooks/useChessEngine'
 import { useChessRoom } from '@/hooks/useChessRoom'
 import { LEVELS, type Level } from '@/lib/chess/engine'
-import { COLOR_NAME, PIECE_NAMES, replay, statusOf } from '@/lib/chess/status'
+import { COLOR_NAME, PIECE_NAMES, legalMoves, replay, statusOf } from '@/lib/chess/status'
 import { normalizeCode, CODE_RE } from '@/services/chessRoomService'
 import { cn } from '@/utils/cn'
 
@@ -161,7 +161,7 @@ export function GamePage() {
 
   const targets = useMemo(() => {
     if (!selected) return new Set<Square>()
-    return new Set(chess.moves({ square: selected, verbose: true }).map((m) => m.to))
+    return new Set(legalMoves(chess, selected).map((m) => m.to))
   }, [chess, selected])
 
   const history = useMemo(() => chess.history({ verbose: true }), [chess])
@@ -171,6 +171,13 @@ export function GamePage() {
     for (const c of cells) if (c.piece?.type === 'k' && c.piece.color === turn) return c.square
     return null
   }, [cells, status.check, turn])
+
+  // Saat skak hanya raja yang boleh jalan; tandai rajanya.
+  const myTurnInCheck = status.check && !gameOver && turn === myColor
+  const savers = useMemo(() => new Set<Square>(myTurnInCheck ? legalMoves(chess).map((m) => m.from) : []), [chess, myTurnInCheck])
+  const [closedResult, setClosedResult] = useState('')
+  const winnerColor: Color | null = resultText ? (resultText === 'resigned_w' ? 'b' : 'w') : status.winner
+  const resultKey = winnerColor ? `${activeSans.join(' ')}|${resultText ?? ''}` : ''
 
   const captured = useMemo(() => {
     const got: Record<Color, PieceSymbol[]> = { w: [], b: [] } // w = bidak putih yang sudah ditangkap
@@ -187,6 +194,8 @@ export function GamePage() {
     (from: Square, to: Square, promotion?: PieceSymbol) => {
       try {
         const next = new Chess(chess.fen())
+        // targets sudah disaring aturan skak; tolak di sini juga untuk jalur promosi
+        if (!legalMoves(chess, from).some((m) => m.to === to)) return setSelected(null)
         const made = next.move({ from, to, promotion })
         setSelected(null)
         if (online) void room.move(made.san, activeSans.length)
@@ -290,6 +299,11 @@ export function GamePage() {
           <p role="status" aria-live="polite" className={cn('mb-3 min-h-6 text-base', gameOver ? 'font-medium' : 'text-ink-soft')}>
             {statusText}
           </p>
+          {myTurnInCheck && (
+            <p role="alert" className="mb-3 rounded-xl bg-[#ffd966] p-3 text-sm font-medium text-[#10262f]">
+              Skak! Hanya raja yang boleh jalan. Pindahkan rajamu ke petak yang aman.
+            </p>
+          )}
           <ChessBoard
             cells={cells}
             flipped={flipped}
@@ -297,6 +311,7 @@ export function GamePage() {
             targets={targets}
             lastMove={last ? { from: last.from, to: last.to } : null}
             checkSquare={checkSquare}
+            savers={savers}
             enabled={!gameOver && !aiTurn && !thinking && (!online || (!!room.room && !waiting && turn === myColor))}
             onSquare={onSquare}
           />
@@ -475,6 +490,15 @@ export function GamePage() {
           </div>
         </aside>
       </main>
+
+      <Modal
+        open={!!resultKey && closedResult !== resultKey}
+        onClose={() => setClosedResult(resultKey)}
+        title={winnerColor ? `🏆 ${winnerColor === 'w' ? 'Putih' : 'Hitam'} menang!` : ''}
+        description={resultText ? 'Lawan menyerah.' : `Skakmat: raja ${winnerColor ? COLOR_NAME[winnerColor === 'w' ? 'b' : 'w'] : ''} terkena skak dan tidak bisa menghindar.`}
+      >
+        <Button onClick={() => setClosedResult(resultKey)}>Lihat papan</Button>
+      </Modal>
 
       <Modal open={!!promo} onClose={() => setPromo(null)} title="Promosi pion" description="Pilih bidak pengganti.">
         <div className="grid grid-cols-4 gap-2">
