@@ -93,7 +93,7 @@ const Scenery = memo(function Scenery() {
   )
 })
 
-export function LadderBoard({ state, pos, mover, me }: { state: LadderState; pos?: number[]; mover?: number; me?: number }) {
+export function LadderBoard({ state, pos, gliding, me }: { state: LadderState; pos?: number[]; gliding?: boolean; me?: number }) {
   return (
     <svg viewBox="-14 -14 1028 1028" role="img" aria-label="Papan ular tangga" className="block w-full rounded-2xl bg-[#4a2c10] ring-4 ring-[#a8692f]">
       <Scenery />
@@ -102,14 +102,12 @@ export function LadderBoard({ state, pos, mover, me }: { state: LadderState; pos
         // petak 0 (belum jalan) digambar di petak 1
         const [x, y] = at(Math.max(1, pos?.[i] ?? p.pos))
         return (
-          <g key={i} className="transition-transform duration-200 motion-reduce:transition-none" style={{ transform: `translate(${x + (i % 2 ? 20 : -20)}px, ${y + (i > 1 ? 14 : -8)}px)` }}>
-            <g className={mover === i ? 'motion-safe:animate-bounce' : undefined}>
+          <g key={i} className={`transition-transform motion-reduce:transition-none ${gliding ? 'duration-700 ease-in-out' : 'duration-[260ms] ease-linear'}`} style={{ transform: `translate(${x + (i % 2 ? 20 : -20)}px, ${y + (i > 1 ? 14 : -8)}px)` }}>
               <ellipse cy="28" rx="26" ry="9" fill="#0005" />
               {me === i && <ellipse cy="26" rx="36" ry="14" fill="none" stroke="#fff" strokeWidth="6" />}
               <path d="M-23 26Q-20 0 -9 -8H9Q20 0 23 26Q0 36 -23 26Z" fill={LADDER_COLORS[i]} stroke="#fff" strokeWidth="5" />
               <circle cy="-20" r="18" fill={LADDER_COLORS[i]} stroke="#fff" strokeWidth="5" />
               <circle cx="-6" cy="-26" r="5" fill="#fff" opacity="0.7" />
-            </g>
           </g>
         )
       })}

@@ -106,13 +106,11 @@ export function LadderPage() {
 
   const tour = !!room.tour
   const turnName = s.players[s.turn]?.name
-  // selama animasi, sorotan tetap di pemain yang baru melempar
-  const mover = fx.busy ? s.players.findIndex((p, i) => fx.pos[i] !== undefined && fx.pos[i] !== p.pos) : -1
   return (
     <main onPointerDown={unlockSound} className="flex min-h-dvh flex-col gap-2 bg-[radial-gradient(circle_at_50%_0,#2f7d5b,#0d3326_75%)] p-2 text-white landscape:flex-row landscape:items-start landscape:justify-center">
       {tour && <TournamentNotice low />}
       <div className="w-full max-w-[min(100%,calc(100dvh-1rem))] self-center p-1 portrait:max-w-[min(100%,calc(100dvh-17rem))] portrait:order-2 landscape:shrink landscape:self-start">
-        <LadderBoard state={s} pos={fx.pos} mover={mover < 0 ? undefined : mover} me={me} />
+        <LadderBoard state={s} pos={fx.pos} gliding={fx.gliding} me={me} />
       </div>
       <ul aria-label="Pemain" className="grid grid-cols-2 gap-2 portrait:order-1 landscape:hidden">
         {s.players.map((p, i) => <PlayerCard key={i} i={i} state={s} me={me} name={p.name} pos={fx.pos[i] ?? p.pos} />)}

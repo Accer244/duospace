@@ -39,12 +39,13 @@ const fanfare = () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f,
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
-// Memutar ulang lemparan terakhir: dadu berguling, pion melompat per petak, lalu naik tangga atau turun lewat ular.
+// Memutar ulang lemparan terakhir: dadu berguling, pion bergeser per petak, lalu naik tangga atau turun lewat ular.
 export function useLadderAnim(state?: LadderState) {
   const [pos, setPos] = useState<number[]>([])
   const [face, setFace] = useState(1)
   const [rolling, setRolling] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [gliding, setGliding] = useState(false) // meluncur jauh: naik tangga atau turun lewat ular
   const prev = useRef<LadderState>(undefined)
   const run = useRef(0)
 
@@ -60,14 +61,14 @@ export function useLadderAnim(state?: LadderState) {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     void (async () => {
       if (!fresh) {
-        setPos(target); setRolling(false); setBusy(false)
+        setPos(target); setRolling(false); setBusy(false); setGliding(false)
         if (state.dice) setFace(state.dice)
         return
       }
       const who = old.turn
       const dice = state.dice!
       const now = old.players.map((p) => p.pos)
-      setPos([...now]); setBusy(true); setRolling(true)
+      setPos([...now]); setBusy(true); setRolling(true); setGliding(false)
       for (let i = 0; i < (reduce ? 0 : 9); i++) {
         setFace(1 + Math.floor(Math.random() * 6)); rattle()
         await wait(90)
@@ -81,19 +82,20 @@ export function useLadderAnim(state?: LadderState) {
         at = next > 100 ? 200 - next : next
         if (run.current !== id) return
         now[who] = at; setPos([...now]); hop()
-        await wait(210)
+        await wait(260)
       }
       if (run.current !== id) return
       const landed = old.players[who].pos + dice
       const stop = landed > 100 ? 200 - landed : landed
       if (target[who] > stop) climb()
       else if (target[who] < stop) slide()
+      setGliding(target[who] !== stop)
       setPos(target)
       if (state.phase === 'end') fanfare()
-      await wait(reduce ? 0 : 500)
-      if (run.current === id) setBusy(false)
+      await wait(reduce ? 0 : 750)
+      if (run.current === id) { setBusy(false); setGliding(false) }
     })()
   }, [state])
 
-  return { pos, face, rolling, busy }
+  return { pos, face, rolling, busy, gliding }
 }
