@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
 import { TournamentNotice } from '@/components/tournament/Announcement'
@@ -18,10 +18,10 @@ const ERRORS: Record<string, string> = {
 const btn = 'min-h-11 rounded-xl border border-line px-4 text-sm font-medium disabled:opacity-40'
 const primary = `${btn} bg-sky-deep text-on-accent`
 
-function load(): { code: string; token: string } | null {
+function load(): { code: string; token: string; tour?: boolean } | null {
   try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') } catch { return null }
 }
-function save(v: { code: string; token: string } | null) {
+function save(v: { code: string; token: string; tour?: boolean } | null) {
   try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY) } catch { /* penyimpanan diblokir */ }
 }
 
@@ -37,6 +37,13 @@ export function MonopolyPage() {
   const [focus, setFocus] = useState(true)
   const [picked, setPicked] = useState<number | null>(null)
   const view = useRef<HTMLDivElement>(null)
+  // Pemain turnamen tidak pernah diarahkan ke form kode room: selesai atau keluar, kembali ke turnamen.
+  const navigate = useNavigate()
+  const fromTour = useRef(!!session?.tour)
+  if (room && ('deadline' in room.state || room.state.cancelled)) fromTour.current = true
+  useEffect(() => {
+    if (!session && fromTour.current) void navigate('/turnamen', { replace: true })
+  }, [session, navigate])
   const version = useRef(0) // naik setiap aksi, supaya jawaban polling yang basi diabaikan
 
   const call = useCallback(async (action: string, s: { code: string; token: string }, playerName?: string) => {
@@ -203,6 +210,15 @@ export function MonopolyPage() {
     return () => { ro.disconnect(); el.removeEventListener('touchmove', pinch); el.removeEventListener('touchend', end) }
   }, [playing, tall, wide])
 
+  if (!room && fromTour.current) {
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-mist p-4 text-center text-ink">
+        <p role="status">{error || 'Memuat pertandingan…'}</p>
+        <Link className="min-h-11 content-center text-sm underline" to="/turnamen">Kembali ke turnamen</Link>
+      </main>
+    )
+  }
+
   if (!room) {
     return (
       <main className="flex min-h-dvh items-center justify-center bg-[radial-gradient(circle,#1a6374,#0b2e3a)] p-4">
@@ -214,6 +230,7 @@ export function MonopolyPage() {
         <input className={`${btn} uppercase`} aria-label="Kode room" placeholder="Kode room" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
         <button className={btn} disabled={busy || !name.trim() || code.trim().length !== 6} onClick={() => void enter('join')}>Gabung</button>
         {error && <p role="alert" className="text-sm text-bad">{error}</p>}
+        <p className="text-sm text-ink-soft">Punya kode turnamen? <Link className="underline" to="/game">Gabung di halaman Game</Link></p>
         <Link className="text-sm underline" to="/game">Kembali ke Game</Link>
       </div>
       </main>
@@ -363,7 +380,7 @@ export function MonopolyPage() {
             {!tour && <button className={`${primary} min-h-14`} disabled={busy} onClick={() => { setPicked(null); void act('rematch') }}>Main lagi</button>}
             </>}
             <button className={btn} onClick={() => void leave()}>Keluar room</button>
-            <Link className="text-center text-sm underline" to="/turnamen">Ke halaman turnamen</Link>
+            {tour && <Link className="text-center text-sm underline" to="/turnamen" onClick={() => save(null)}>Ke halaman turnamen</Link>}
             {error && <p role="alert" className="text-sm text-bad">{error}</p>}
           </div>
         </div>

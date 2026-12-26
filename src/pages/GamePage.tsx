@@ -400,7 +400,19 @@ export function GamePage() {
             </>
           )}
 
-          {online && (
+          {online && fromTour && (
+            <div className="rounded-3xl border border-line bg-surface p-4">
+              <h2 className="text-sm font-medium">Pertandingan turnamen</h2>
+              <p className="mt-1 text-sm text-ink-soft">
+                {room.room ? `Kamu main ${room.room.color === 'w' ? 'putih' : 'hitam'}.` : 'Tidak ada pertandingan aktif.'}
+                {room.offline && ' Koneksi terputus, mencoba lagi.'}
+              </p>
+              <Link className="inline-block min-h-11 content-center text-sm font-medium underline" to="/turnamen">Kembali ke turnamen</Link>
+              {room.error && <p role="alert" className="text-sm text-bad">{room.error}</p>}
+            </div>
+          )}
+
+          {online && !fromTour && (
             <div className="rounded-3xl border border-line bg-surface p-4">
               {room.room ? (
                 <>

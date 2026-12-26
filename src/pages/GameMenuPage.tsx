@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { PublicHeader } from '@/components/public/PublicHeader'
 import { useAuth } from '@/hooks/useAuth'
 import { CODE_RE, normalizeCode } from '@/services/chessRoomService'
@@ -33,8 +33,11 @@ const field = 'min-h-11 min-w-0 rounded-xl border border-line bg-surface-2 px-3 
 
 // Satu form untuk turnamen apa pun: jenis permainannya ditentukan admin lewat kode.
 function JoinTournament() {
-  const [name, setName] = useState('')
-  const [code, setCode] = useState('')
+  const [params] = useSearchParams()
+  const [name, setName] = useState(() => params.get('nama')?.slice(0, 14) ?? '')
+  const [code, setCode] = useState(() => normalizeCode(params.get('kode') ?? ''))
+  // pesan gagal gabung yang dikirim balik oleh halaman turnamen
+  const error = (useLocation().state as { error?: string } | null)?.error
   const navigate = useNavigate()
   return (
     <form className="mt-4 rounded-[20px] border border-line bg-surface p-4" onSubmit={(e) => {
@@ -48,6 +51,7 @@ function JoinTournament() {
         <input className={`${field} uppercase placeholder:normal-case`} aria-label="Kode room turnamen" placeholder="Kode room" autoComplete="off" value={code} onChange={(e) => setCode(normalizeCode(e.target.value))} />
         <button className="min-h-11 rounded-xl bg-sky-deep px-4 text-sm font-medium text-on-accent disabled:opacity-40" disabled={!name.trim() || !CODE_RE.test(code)}>Gabung</button>
       </div>
+      {error && <p role="alert" className="mt-2 text-sm text-bad">{error}</p>}
     </form>
   )
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { AdminPanel, type Match, type Room } from '@/components/tournament/AdminPanel'
 import { ChessPanel, type ChessRoom } from '@/components/tournament/ChessPanel'
 import { AnnounceForm, NoticePopup, type Notice } from '@/components/tournament/Announcement'
@@ -29,8 +29,10 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
   const KEY = admin ? 'duospace-tour-admin' : 'duospace-tour'
   const [session, setSession] = useState(() => load(KEY))
   const [view, setView] = useState<View | null>(null)
-  const [name, setName] = useState('')
-  const [code, setCode] = useState(() => new URLSearchParams(window.location.search).get('kode')?.slice(0, 6) ?? '')
+  // datang dari form di /game: tunggu hasil gabung sebelum memutuskan apa pun
+  const [joining, setJoining] = useState(() => !admin && !!new URLSearchParams(window.location.search).get('nama')?.trim())
+  const [who] = useState(() => new URLSearchParams(window.location.search).get('nama')?.trim() ?? '')
+  const [code] = useState(() => new URLSearchParams(window.location.search).get('kode')?.slice(0, 6) ?? '')
   const auto = useRef(false)
   const busy = useRef(false)
   const tokens = useRef<Record<string, string>>({})
@@ -60,7 +62,7 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
     return () => clearInterval(id)
   }, [session, call])
 
-  async function enter(action: 'create' | 'join', game?: Game, who = name) {
+  async function enter(action: 'create' | 'join', game?: Game, who = '') {
     if (busy.current) return // ketuk dua kali tidak boleh mendaftar dua kali
     busy.current = true
     try {
@@ -89,14 +91,12 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
   }
   // Datang dari form di /game (?nama=..&kode=..): langsung gabung. Kode yang sama dengan sesi tersimpan cukup dilanjutkan.
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search)
-    const who = q.get('nama')?.trim()
-    if (admin || auto.current || !who || code.length !== 6) return
+    if (admin || auto.current || !who) return
     auto.current = true
+    if (code.length !== 6 || session?.code === code.toUpperCase()) return setJoining(false)
     void navigate(`/turnamen?kode=${code}`, { replace: true })
-    if (session?.code === code.toUpperCase()) return
-    setName(who); setSession(null); setView(null)
-    void enter('join', undefined, who)
+    setSession(null); setView(null)
+    void enter('join', undefined, who).finally(() => setJoining(false))
   })
   // Beri tahu server dulu, baru lupakan di perangkat ini.
   async function leave() {
@@ -191,7 +191,7 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
   function play(room: string) {
     const catur = view?.data.game === 'catur'
     try {
-      localStorage.setItem(catur ? 'duospace-chess-room' : 'duospace-monopoly', JSON.stringify({ code: room, token: session!.token }))
+      localStorage.setItem(catur ? 'duospace-chess-room' : 'duospace-monopoly', JSON.stringify({ code: room, token: session!.token, tour: true }))
       // halaman catur membuka mode terakhir; paksa mode online
       if (catur) localStorage.setItem('duospace-chess', JSON.stringify({ ...JSON.parse(localStorage.getItem('duospace-chess') ?? '{}'), mode: 'online' }))
     } catch { /* penyimpanan diblokir */ }
@@ -204,6 +204,14 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
   const waiting = d?.matches.some((m) => m.winner === null)
   // Lobi: sebelum mulai, atau pemain yang lolos sambil menunggu babak berikutnya.
   const lobby = !!d && (admin || !view?.admin) && (d.status === 'wait' || (d.status === 'run' && !view?.admin && mine?.winner === view?.me))
+  // Satu-satunya form gabung ada di /game.
+  if (!admin && !session && !joining) {
+    const q = new URLSearchParams()
+    if (code) q.set('kode', code)
+    if (who) q.set('nama', who)
+    return <Navigate to={`/game?${q.toString()}`} state={{ error }} replace />
+  }
+
   return (
     <div className={`mx-auto flex min-h-[70dvh] w-full flex-col gap-3 p-4 text-ink ${admin ? 'max-w-6xl' : 'max-w-3xl'}`}>
       <h1 className="text-2xl font-medium">Turnamen{d ? ` ${GAMES[d.game ?? 'monopoli']}` : ''}</h1>
@@ -216,11 +224,7 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
             <li><b className="font-medium">3. Mulai.</b> Pemain dibagi per pertandingan, kamu memantau.</li>
           </ol>
           <button className={primary} onClick={() => void enter('create', 'catur')}>Buat turnamen Catur</button>
-          <button className={primary} onClick={() => void enter('create', 'monopoli')}>Buat turnamen Juragan Kota</button></> : <>
-          <input className={btn} aria-label="Nama kamu" placeholder="Nama kamu" maxLength={14} value={name} onChange={(e) => setName(e.target.value)} />
-          <input className={`${btn} uppercase`} aria-label="Kode turnamen" placeholder="Kode turnamen" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
-          <button className={btn} disabled={!name.trim() || code.trim().length !== 6} onClick={() => void enter('join')}>Gabung</button>
-          </>}
+          <button className={primary} onClick={() => void enter('create', 'monopoli')}>Buat turnamen Juragan Kota</button></> : <p role="status">Memuat turnamen…</p>}
           {session && <button className={btn} onClick={quit}>Lupakan turnamen lama</button>}
         </div>
       ) : (

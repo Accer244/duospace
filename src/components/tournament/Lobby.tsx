@@ -78,7 +78,7 @@ export function Lobby({ game, code, token, players, me, status, locked, max = 32
     }, 2200)
   }
   async function copy(what: 'kode' | 'tautan') {
-    const text = what === 'kode' ? code : `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/turnamen?kode=${code}`
+    const text = what === 'kode' ? code : `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/game?kode=${code}`
     try { await navigator.clipboard.writeText(text); setCopied(what); later(() => setCopied(''), 2000) } catch { window.prompt('Salin:', text) }
   }
 
