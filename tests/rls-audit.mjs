@@ -1140,6 +1140,21 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('ular: main lagi', (await call(`ladder('rematch','${tok[0]}','${code}')`)).state.phase === 'wait')
   check('ular: tabel tertutup', (await as('', 'select * from ladder_rooms', 'anon')).error)
 
+  // lawan komputer: komputer keluar dulu, lalu pemain, room terhapus
+  const solo = (await call(`ladder('create','${tok[2]}',null,'Kamu')`)).code
+  await call(`ladder('join','${tok[3]}','${solo}','Komputer 1')`)
+  await call(`ladder('start','${tok[2]}','${solo}')`)
+  await call(`ladder('leave','${tok[3]}','${solo}')`)
+  await call(`ladder('leave','${tok[2]}','${solo}')`)
+  check('ular: room lawan komputer terhapus', (await db.query(`select 1 from ladder_rooms where code = '${solo}'`)).rows.length === 0)
+
+  const done = (await call(`ladder('create','${tok[2]}',null,'Kamu')`)).code
+  await call(`ladder('join','${tok[3]}','${done}','Komputer 1')`)
+  await db.exec(`update ladder_rooms set state = state || '{"phase":"end","winner":0}' where code = '${done}'`)
+  await call(`ladder('leave','${tok[3]}','${done}')`)
+  await call(`ladder('leave','${tok[2]}','${done}')`)
+  check('ular: room selesai juga terhapus', (await db.query(`select 1 from ladder_rooms where code = '${done}'`)).rows.length === 0)
+
   const tc = (await admin(`tournament('create')`)).code
   check('ular: admin memilih game', (await admin(`tournament_game('${tc}','ular')`)).ok)
   for (let i = 0; i < 5; i++) await call(`tournament('join','${tc}','${tok[i]}','P${i}')`)

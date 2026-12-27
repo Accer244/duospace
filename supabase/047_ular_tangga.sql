@@ -63,6 +63,14 @@ begin
   t := (s->>'turn')::int;
 
   if p_action = 'leave' then
+    -- permainan biasa selesai: tandai keluar; room dihapus kalau semua sudah keluar
+    if s->>'phase' = 'end' and r.tournament is null then
+      s := jsonb_set(s, array['players', me::text, 'out'], 'true');
+      if not exists (select 1 from jsonb_array_elements(s->'players') p where not (p->>'out')::boolean) then
+        delete from public.ladder_rooms where code = v_code;
+        return '{"ok":true}';
+      end if;
+    end if;
     if s->>'phase' = 'wait' then
       if cardinality(r.tokens) = 1 then delete from public.ladder_rooms where code = v_code; return '{"ok":true}'; end if;
       r.tokens := r.tokens[1:me] || r.tokens[me + 2:];

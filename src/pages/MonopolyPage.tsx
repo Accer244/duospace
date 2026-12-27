@@ -5,6 +5,7 @@ import { newToken } from '@/services/chessRoomService'
 import { TournamentNotice } from '@/components/tournament/Announcement'
 import { Reactions } from '@/components/monopoly/Reactions'
 import { REGIONS, Pawn, Board, COLORS, NAMES, priceOf, SPECIAL, type Player } from '@/components/monopoly/Board'
+import { botRpc, createBotRoom, useBotTurn } from '@/lib/bots'
 import { playDice, setSound, soundOn, unlockSound, playEffect } from '@/lib/diceSound'
 
 interface State { players: Player[]; owner: Record<string, number>; level?: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'sell' | 'end'; msg: string; dice?: number[]; winner?: number; paused?: number; cancelled?: boolean; deadline?: number; log?: string[] }
@@ -18,10 +19,10 @@ const ERRORS: Record<string, string> = {
 const btn = 'min-h-11 rounded-xl border border-line px-4 text-sm font-medium disabled:opacity-40'
 const primary = `${btn} bg-sky-deep text-on-accent`
 
-function load(): { code: string; token: string; tour?: boolean } | null {
+function load(): { code: string; token: string; tour?: boolean; bots?: string[] } | null {
   try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') } catch { return null }
 }
-function save(v: { code: string; token: string; tour?: boolean } | null) {
+function save(v: { code: string; token: string; tour?: boolean; bots?: string[] } | null) {
   try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY) } catch { /* penyimpanan diblokir */ }
 }
 
@@ -114,6 +115,29 @@ export function MonopolyPage() {
     else if (left <= -3 && left % 3 === 0) void call('auto', session) // pemain yang giliran sedang tidak aktif
   }, [left]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Giliran komputer (kursi 1 dst). Keputusannya sederhana; hasilnya tetap ditentukan server.
+  const botSeat = session?.bots && latest && !rolling && ['roll', 'buy', 'sell'].includes(latest.phase) && latest.turn > 0 ? latest.turn : 0
+  useBotTurn(botSeat ? `${latest!.round}|${botSeat}|${latest!.phase}|${latest!.msg}` : '', async () => {
+    const token = session?.bots?.[botSeat - 1]
+    const st = latest
+    if (!session || !token || !st) return
+    const bot = st.players[botSeat]!
+    const price = priceOf(bot.pos) * (st.owner[bot.pos] === undefined ? 1 : 2 * (st.level?.[bot.pos] ?? 1))
+    let action = 'roll'
+    let arg: string | undefined
+    if (st.phase === 'buy') action = bot.money - price >= 200 ? 'buy' : 'skip' // sisakan 200 untuk sewa
+    else if (st.phase === 'sell') { action = 'sell'; arg = Object.keys(st.owner).filter((k) => st.owner[k] === botSeat).sort((a, b) => Number(a) - Number(b))[0] }
+    else if (bot.jail && bot.money >= 1000) action = 'pay'
+    await botRpc('monopoly', action, token, session.code, arg)
+    await call('state', session)
+  })
+  async function solo(count: number) {
+    setBusy(true)
+    const next = await createBotRoom('monopoly', newToken(), name.trim() || 'Kamu', count)
+    if (next) { setFocus(true); save(next); setSession(next) }
+    else setError('Tidak bisa membuat permainan, coba lagi')
+    setBusy(false)
+  }
   async function enter(action: 'create' | 'join') {
     setBusy(true)
     const s = { code: action === 'join' ? code.trim().toUpperCase() : '', token: newToken() }
@@ -129,7 +153,11 @@ export function MonopolyPage() {
   }
   async function leave() {
     if (!window.confirm('Keluar dari room?')) return
-    if (session) await call('leave', session)
+    if (session) {
+      // komputer keluar dulu supaya room langsung terhapus
+      for (const token of session.bots ?? []) await botRpc('monopoly', 'leave', token, session.code)
+      await call('leave', session)
+    }
     save(null); setSession(null); setRoom(null)
     if (document.fullscreenElement) void document.exitFullscreen()
   }
@@ -227,6 +255,10 @@ export function MonopolyPage() {
         <p className="text-sm text-ink-soft">2–4 pemain, masing-masing di perangkat sendiri</p>
         <input className={btn} aria-label="Nama kamu" placeholder="Nama kamu" maxLength={14} value={name} onChange={(e) => setName(e.target.value)} />
         <button className={primary} disabled={busy || !name.trim()} onClick={() => void enter('create')}>Buat room</button>
+        <p className="text-sm font-medium">Lawan komputer</p>
+        <div className="grid grid-cols-3 gap-2">
+          {[1, 2, 3].map((n) => <button key={n} className={btn} disabled={busy} onClick={() => void solo(n)}>{n} lawan</button>)}
+        </div>
         <input className={`${btn} uppercase`} aria-label="Kode room" placeholder="Kode room" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
         <button className={btn} disabled={busy || !name.trim() || code.trim().length !== 6} onClick={() => void enter('join')}>Gabung</button>
         {error && <p role="alert" className="text-sm text-bad">{error}</p>}

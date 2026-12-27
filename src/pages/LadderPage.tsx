@@ -3,11 +3,12 @@ import { Link, useNavigate } from 'react-router-dom'
 import { TournamentNotice } from '@/components/tournament/Announcement'
 import { isMuted, setMuted, unlockSound, useLadderAnim } from '@/components/game/ladderFx'
 import { Dice, LadderBoard, LADDER_COLORS, type LadderState } from '@/components/game/LadderBoard'
+import { botRpc, createBotRoom, useBotTurn } from '@/lib/bots'
 import { getSupabase } from '@/lib/supabase'
 import { CODE_RE, normalizeCode } from '@/services/chessRoomService'
 
 const KEY = 'duospace-ular'
-interface Session { code: string; token: string; tour?: boolean }
+interface Session { code: string; token: string; tour?: boolean; bots?: string[] }
 interface Room { code: string; me: number; state: LadderState; tour?: boolean }
 
 const ERRORS: Record<string, string> = {
@@ -77,6 +78,27 @@ export function LadderPage() {
     if (key !== changed.current.key) changed.current = { key, at: key ? Date.now() : 0 }
   }, [s, me])
 
+  const botSeat = session?.bots && s?.phase === 'roll' && !fx.busy && s.turn > 0 ? s.turn : 0
+  useBotTurn(botSeat ? `${botSeat}-${s!.n ?? 0}` : '', async () => {
+    const token = session?.bots?.[botSeat - 1]
+    if (!session || !token) return
+    await botRpc('ladder', 'roll', token, session.code)
+    await call('state', session)
+  })
+
+  async function solo(count: number) {
+    unlockSound()
+    setBusy(true)
+    const next = await createBotRoom('ladder', crypto.randomUUID(), name.trim() || 'Kamu', count)
+    if (next) { save(next); setSession(next) }
+    else setError('Tidak bisa membuat permainan, coba lagi')
+    setBusy(false)
+  }
+  async function leave() {
+    for (const token of session?.bots ?? []) await botRpc('ladder', 'leave', token, session!.code)
+    await act('leave')
+  }
+
   async function act(action: string, who?: string, target = session) {
     if (!target) return
     unlockSound()
@@ -94,6 +116,10 @@ export function LadderPage() {
             <p className="text-sm text-ink-soft">2 sampai 4 pemain. Yang pertama berhenti pas di petak 100 menang; kelebihan angka dihitung mundur. Dapat angka 6 jalan lagi.</p>
             <input className={field} aria-label="Nama kamu" placeholder="Nama kamu" maxLength={14} value={name} onChange={(e) => setName(e.target.value)} />
             <button className={primary} disabled={busy || !name.trim()} onClick={() => enter('create')}>Buat room</button>
+            <p className="text-sm font-medium">Lawan komputer</p>
+            <div className="grid grid-cols-3 gap-2">
+              {[1, 2, 3].map((n) => <button key={n} className={btn} disabled={busy} onClick={() => void solo(n)}>{n} lawan</button>)}
+            </div>
             <input className={`${field} uppercase placeholder:normal-case`} aria-label="Kode room" placeholder="Kode room teman" value={code} onChange={(e) => setCode(normalizeCode(e.target.value))} />
             <button className={btn} disabled={busy || !name.trim() || !CODE_RE.test(code)} onClick={() => enter('join')}>Gabung room</button>
             {error && <p role="alert" className="text-sm text-bad">{error}</p>}
@@ -146,7 +172,7 @@ export function LadderPage() {
         <button type="button" className={wood} aria-pressed={!quiet} onClick={() => { unlockSound(); setMuted(!quiet); setQuiet(!quiet) }}>{quiet ? '🔇 Mati' : '🔊 Suara'}</button>
         {/* di turnamen tidak ada Keluar room: kembali saja, keluar lewat halaman turnamen */}
         {tour ? <Link className={`${wood} content-center text-center`} to="/turnamen" onClick={() => { if (s.phase === 'end') save(null) }}>← Turnamen</Link>
-          : <button className={wood} onClick={() => { if (s.phase !== 'roll' || window.confirm('Keluar dari room?')) void act('leave') }}>Keluar room</button>}
+          : <button className={wood} onClick={() => { if (s.phase !== 'roll' || window.confirm('Keluar dari room?')) void leave() }}>Keluar room</button>}
         </div>
       </aside>
     </main>

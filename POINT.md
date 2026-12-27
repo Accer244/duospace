@@ -615,3 +615,7 @@ Tahap 3 — Authentication & dua pengguna.
 - Diskusi 26 Des 2026 (DIBUAT): animasi koin sewa di Juragan Kota (biasa + turnamen): setelah pion sampai, koin keluar dari pembayar, menumpuk di bawah pesan tengah, lalu terbang ke pion pemilik petak dengan label +jumlah dan bunyi (ikut tombol 🔊). Berkas: `monopoly/RentCoins.tsx` (baru), `monopoly/Board.tsx`, `MonopolyPage.tsx`. Tanpa SQL baru.
   - Uji: typecheck, build, lint 0 error, browser server tiruan 390x800 dan 800x360. BELUM: Supabase asli, HP asli.
   - Paket terbaru: `turnamen-v9-koin.zip`.
+- Diskusi 26 Des 2026 (DIBUAT): LAWAN KOMPUTER untuk Juragan Kota dan Ular Tangga (1-3 komputer). Komputer = pemain tambahan di room (`lib/bots.ts`), aturan tetap dari server, BUTUH INTERNET. Juragan Kota: beli jika sisa uang >= 200, bayar penjara jika uang >= 1000, jual properti termurah dulu. Komputer berhenti jalan bila halaman ditutup, lanjut saat dibuka lagi.
+  - Berkas: `lib/bots.ts` (baru), `MonopolyPage.tsx`, `LadderPage.tsx`, `GameMenuPage.tsx`, `047_ular_tangga.sql` (hapus room kosong, WAJIB dijalankan ulang), tes.
+  - Uji: build, lint 0 error, test:rls 637, simulasi 600 langkah keputusan komputer Juragan Kota tanpa galat, browser server tiruan. BELUM: Supabase asli, HP asli.
+  - Paket terbaru: `turnamen-v10-komputer.zip`.

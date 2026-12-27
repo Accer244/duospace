@@ -6,8 +6,8 @@ import { CODE_RE, normalizeCode } from '@/services/chessRoomService'
 
 const GAMES = [
   { to: '/catur', name: 'Catur', info: '1–2 pemain', desc: 'Lawan komputer, atau online dengan kode room', action: 'Main catur' },
-  { to: '/monopoli', name: 'Juragan Kota', info: '2–4 pemain', desc: 'Beli kota dan tarik sewa, online dengan kode room', action: 'Main Juragan Kota' },
-  { to: '/ular-tangga', name: 'Ular Tangga', info: '2–4 pemain', desc: 'Berhenti pas di petak 100, online dengan kode room', action: 'Main Ular Tangga' },
+  { to: '/monopoli', name: 'Juragan Kota', info: '2–4 pemain', desc: 'Beli kota dan tarik sewa. Lawan komputer atau online', action: 'Main Juragan Kota' },
+  { to: '/ular-tangga', name: 'Ular Tangga', info: '2–4 pemain', desc: 'Berhenti pas di petak 100. Lawan komputer atau online', action: 'Main Ular Tangga' },
 ]
 
 // Miniatur papan: catur berupa kotak selang-seling, Juragan Kota berupa lintasan keliling dengan pion.
