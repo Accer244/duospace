@@ -18,6 +18,13 @@ const ERRORS: Record<string, string> = { admin: 'Hanya admin (anggota yang sudah
 const btn = 'min-h-11 rounded-xl border border-line px-4 text-sm font-medium disabled:opacity-40'
 const primary = `${btn} bg-sky-deep text-on-accent`
 
+// Keluar dari turnamen: sesi pertandingannya ikut dihapus, supaya halaman game kembali ke main biasa.
+function clearMatches() {
+  for (const key of ['duospace-monopoly', 'duospace-ular']) {
+    try { if ((JSON.parse(localStorage.getItem(key) ?? 'null') as { tour?: boolean } | null)?.tour) localStorage.removeItem(key) } catch { /* penyimpanan diblokir */ }
+  }
+}
+
 function load(KEY: string): { code: string; token: string } | null {
   try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') } catch { return null }
 }
@@ -49,7 +56,7 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
     if (err) return setError(err.code === 'PGRST202' ? 'Jalankan dulu supabase/032_turnamen.sql' : 'Tidak bisa terhubung')
     if (data.error) {
       // pemain yang sudah dikeluarkan kembali ke form gabung
-      if (action === 'state' && data.error === 'not_found') { setSession(null); setView(null); try { localStorage.removeItem(KEY) } catch { /* penyimpanan diblokir */ } }
+      if (action === 'state' && data.error === 'not_found') { clearMatches(); setSession(null); setView(null); try { localStorage.removeItem(KEY) } catch { /* penyimpanan diblokir */ } }
       return setError(ERRORS[data.error] ?? 'Permintaan ditolak')
     }
     if (action !== 'state') setError('')
@@ -98,6 +105,7 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
     auto.current = true
     if (code.length !== 6 || session?.code === code.toUpperCase()) return setJoining(false)
     void navigate(`/turnamen?kode=${code}`, { replace: true })
+    clearMatches()
     setSession(null); setView(null)
     void enter('join', undefined, who).finally(() => setJoining(false))
   })
@@ -188,6 +196,7 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
     await call('state', session)
   }
   function forget() {
+    clearMatches()
     try { localStorage.removeItem(KEY) } catch { /* penyimpanan diblokir */ }
     setSession(null); setView(null); setError('')
   }

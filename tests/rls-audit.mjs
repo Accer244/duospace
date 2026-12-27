@@ -1162,6 +1162,7 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('ular: 5 pemain jadi 2 sesi', v.data.matches.length === 2 && Object.keys(v.rooms).length === 2)
   const m = v.data.matches[0]
   await admin(`tournament_control('${tc}','pause')`)
+  check('ular: status jeda terkirim', (await call(`ladder('state','${tok[m.ids[0]]}','${m.room}')`)).block === 'paused')
   check('ular: dijeda', (await call(`ladder('roll','${tok[m.ids[0]]}','${m.room}')`)).error === 'paused')
   await admin(`tournament_control('${tc}','resume')`)
   await call(`ladder('leave','${tok[m.ids[0]]}','${m.room}')`)
@@ -1172,6 +1173,12 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('ular: akhiri sesi oleh admin', v.data.matches[1].winner !== null)
   v = await admin(`tournament('next','${tc}')`)
   v = await admin(`tournament('win','${tc}',null,'0:${v.data.matches[0].ids[1]}')`)
+  const tb = (await admin(`tournament('create')`)).code
+  await admin(`tournament_game('${tb}','ular')`)
+  for (let i = 0; i < 2; i++) await call(`tournament('join','${tb}','${tok[i]}','P${i}')`)
+  const vb = await admin(`tournament('next','${tb}')`)
+  await admin(`tournament_control('${tb}','cancel','uji')`)
+  check('ular: batal terkirim', (await call(`ladder('state','${tok[0]}','${vb.data.matches[0].room}')`)).block === 'ended')
   check('ular: juara tercatat', v.data.status === 'done' && v.data.champion === v.data.matches[0].winner)
 }
 

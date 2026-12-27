@@ -9,7 +9,7 @@ import { CODE_RE, normalizeCode } from '@/services/chessRoomService'
 
 const KEY = 'duospace-ular'
 interface Session { code: string; token: string; tour?: boolean; bots?: string[] }
-interface Room { code: string; me: number; state: LadderState; tour?: boolean }
+interface Room { code: string; me: number; state: LadderState; tour?: boolean; block?: 'paused' | 'ended' | null }
 
 const ERRORS: Record<string, string> = {
   not_found: 'Room tidak ditemukan', full: 'Room sudah penuh atau permainan sudah dimulai', name: 'Isi nama dulu', cannot: 'Belum bisa: butuh minimal 2 pemain',
@@ -37,6 +37,7 @@ export function LadderPage() {
   const navigate = useNavigate()
   const fromTour = useRef(!!session?.tour)
   const changed = useRef({ key: '', at: 0 })
+  const blocked = useRef(false)
   const fx = useLadderAnim(room?.state)
   const [quiet, setQuiet] = useState(isMuted)
 
@@ -63,7 +64,7 @@ export function LadderPage() {
       return
     }
     const poll = () => {
-      if (!document.hidden) void call(Date.now() - changed.current.at > 21000 && changed.current.at ? 'auto' : 'state', session)
+      if (!document.hidden) void call(!blocked.current && Date.now() - changed.current.at > 21000 && changed.current.at ? 'auto' : 'state', session)
     }
     void call('state', session)
     const timer = setInterval(poll, 1500)
@@ -72,13 +73,15 @@ export function LadderPage() {
 
   const s = room?.state
   const me = room?.me ?? 0
+  const block = room?.block
+  useEffect(() => { blocked.current = !!block }, [block])
   // jam diam: dipakai untuk melemparkan dadu pemain yang pergi
   useEffect(() => {
     const key = s?.phase === 'roll' && s.turn !== me ? `${s.turn}-${s.n ?? 0}` : ''
     if (key !== changed.current.key) changed.current = { key, at: key ? Date.now() : 0 }
   }, [s, me])
 
-  const botSeat = session?.bots && s?.phase === 'roll' && !fx.busy && s.turn > 0 ? s.turn : 0
+  const botSeat = session?.bots && !block && s?.phase === 'roll' && !fx.busy && s.turn > 0 ? s.turn : 0
   useBotTurn(botSeat ? `${botSeat}-${s!.n ?? 0}` : '', async () => {
     const token = session?.bots?.[botSeat - 1]
     if (!session || !token) return
@@ -155,7 +158,7 @@ export function LadderPage() {
         {(s.phase === 'roll' || (s.phase === 'end' && fx.busy)) && (
           <div className="flex items-center gap-3 pb-1">
             <Dice value={fx.face} rolling={fx.rolling} />
-            <button className={`${primary} min-w-0 flex-1`} disabled={busy || fx.busy || s.turn !== me} onClick={() => void act('roll')}>
+            <button className={`${primary} min-w-0 flex-1`} disabled={busy || fx.busy || !!block || s.turn !== me} onClick={() => void act('roll')}>
               {fx.busy ? 'Jalan…' : s.turn === me ? 'Lempar dadu' : `Giliran ${turnName}`}
             </button>
           </div>
@@ -166,12 +169,13 @@ export function LadderPage() {
             {!tour && <button className={primary} disabled={busy} onClick={() => void act('rematch')}>Main lagi</button>}
           </>
         )}
+        {block && <p role="status" className="rounded-2xl bg-[#ffd966] p-3 text-center font-medium text-[#10262f]">{block === 'paused' ? '⏸ Turnamen dijeda admin' : 'Pertandingan ini sudah dihentikan'}</p>}
         <p aria-live="polite" className="rounded-2xl bg-black/25 px-3 py-2 text-center text-sm landscape:[@media(max-height:500px)]:py-1 landscape:[@media(max-height:500px)]:text-xs">{fx.busy ? 'Dadu dilempar…' : s.msg}</p>
         {error && <p role="alert" className="text-sm text-[#ffd0d0]">{error}</p>}
         <div className="grid grid-cols-2 gap-2">
         <button type="button" className={wood} aria-pressed={!quiet} onClick={() => { unlockSound(); setMuted(!quiet); setQuiet(!quiet) }}>{quiet ? '🔇 Mati' : '🔊 Suara'}</button>
         {/* di turnamen tidak ada Keluar room: kembali saja, keluar lewat halaman turnamen */}
-        {tour ? <Link className={`${wood} content-center text-center`} to="/turnamen" onClick={() => { if (s.phase === 'end') save(null) }}>← Turnamen</Link>
+        {tour ? <Link className={`${wood} content-center text-center`} to="/turnamen" onClick={() => { if (s.phase === 'end' || block === 'ended') save(null) }}>← Turnamen</Link>
           : <button className={wood} onClick={() => { if (s.phase !== 'roll' || window.confirm('Keluar dari room?')) void leave() }}>Keluar room</button>}
         </div>
       </aside>

@@ -56,7 +56,9 @@ begin
     update public.ladder_rooms set tokens = r.tokens, state = s, updated_at = now() where code = v_code;
   end if;
   if me is null then return jsonb_build_object('error', 'not_found'); end if;
-  if p_action in ('state', 'join') then return jsonb_build_object('code', v_code, 'me', me, 'state', s, 'tour', r.tournament is not null); end if;
+  -- block: turnamen dijeda ('paused') atau pertandingan sudah tidak berlaku ('ended')
+  if p_action in ('state', 'join') then return jsonb_build_object('code', v_code, 'me', me, 'state', s, 'tour', r.tournament is not null,
+    'block', case when s->>'phase' <> 'end' then public.chess_tour_block(r.tournament, r.code) end); end if;
 
   v_block := public.chess_tour_block(r.tournament, r.code);
   if v_block is not null and p_action <> 'leave' then return jsonb_build_object('error', v_block); end if;
