@@ -84,6 +84,8 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
       delete tokens.current[key]
       if (game) await setGame(game, res.code)
       const next = { code: res.code, token: s.token }
+      // tiket klaim disimpan sejak gabung: juara yang tidak sempat membuka layar akhir tetap bisa klaim
+      if (action === 'join') saveTicket(next)
       try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* penyimpanan diblokir */ }
       setSession(next)
     } finally {

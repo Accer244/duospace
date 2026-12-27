@@ -67,7 +67,7 @@ export function loadTickets(): Ticket[] {
 export function saveTicket(t: Ticket) {
   const list = loadTickets()
   if (list.some((x) => x.code === t.code && x.token === t.token)) return
-  try { localStorage.setItem(KEY, JSON.stringify([...list, t].slice(-5))) } catch { /* penyimpanan diblokir */ }
+  try { localStorage.setItem(KEY, JSON.stringify([...list, t].slice(-10))) } catch { /* penyimpanan diblokir */ }
 }
 function dropTicket(t: Ticket) {
   try { localStorage.setItem(KEY, JSON.stringify(loadTickets().filter((x) => x.code !== t.code || x.token !== t.token))) } catch { /* penyimpanan diblokir */ }
