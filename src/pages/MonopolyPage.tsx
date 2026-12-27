@@ -106,7 +106,7 @@ export function MonopolyPage() {
   }, [news])
 
   // Batas 20 detik untuk lempar dan Beli/Lewati; dihitung setelah dadu sebelumnya berhenti.
-  const turnKey = (latest?.phase === 'roll' || latest?.phase === 'buy') && !latest.paused && !moving ? `${latest.round}|${latest.turn}|${latest.msg}` : ''
+  const turnKey = (latest?.phase === 'roll' || latest?.phase === 'buy' || latest?.phase === 'sell') && !latest.paused && !moving ? `${latest.round}|${latest.turn}|${latest.msg}` : ''
   const [timer, setTimer] = useState({ key: '', left: 20 })
   useEffect(() => {
     if (!turnKey) return
@@ -119,7 +119,7 @@ export function MonopolyPage() {
   const left = timer.key === turnKey ? timer.left : 20
   useEffect(() => {
     if (!turnKey || !session || !room || left > 0) return
-    if (room.state.turn === room.me) { if (left === 0 || left % 3 === 0) void call(room.state.phase === 'buy' ? 'skip' : 'roll', session) }
+    if (room.state.turn === room.me) { if (left === 0 || left % 3 === 0) void call(room.state.phase === 'sell' ? 'auto' : room.state.phase === 'buy' ? 'skip' : 'roll', session) }
     else if (left <= -3 && left % 3 === 0) void call('auto', session) // pemain yang giliran sedang tidak aktif
   }, [left]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -335,7 +335,7 @@ export function MonopolyPage() {
       {tour && <TournamentNotice low />}
       {!wide && toolbar}
       {s.event && s.phase !== 'end' && s.round <= s.event.to && <EventPopup key={`${s.event.type}${s.event.region}${s.event.from}${s.round >= s.event.from}`} event={s.event} round={s.round} />}
-      {s.phase === 'auction' && s.auction && session && !walking && <AuctionPopup auction={s.auction} players={s.players} me={room.me} code={session.code} token={session.token} />}
+      {s.phase === 'auction' && s.auction && session && !walking && !s.paused && <AuctionPopup auction={s.auction} players={s.players} me={room.me} code={session.code} token={session.token} />}
       {tall && turnHint && <p role="status" className="rounded-xl bg-[#ffd966] p-3 text-center text-sm font-medium text-[#10262f]">Putar HP kamu ke samping. Pastikan rotasi otomatis aktif.</p>}
       <div className={`flex min-h-0 min-w-0 flex-1 gap-2 ${wide ? 'flex-row' : 'flex-col max-sm:flex-none lg:flex-row'}`}>
         <div ref={view} className={`min-w-0 flex-1 ${wide ? 'min-h-0 overflow-hidden p-1' : 'min-h-[18rem] overflow-auto max-sm:flex-none'}`} style={{ touchAction: 'pan-x pan-y' }}>
@@ -370,6 +370,7 @@ export function MonopolyPage() {
               {mine && s.phase === 'sell' ? (
                 <div className="flex max-h-48 flex-1 flex-col gap-1.5 overflow-y-auto rounded-xl bg-surface p-2">
                   <p className="text-sm font-medium text-bad">Uangmu kurang {-(s.players[me]?.money ?? 0)}, jual properti</p>
+                  <p role="timer" className="text-xs text-ink-soft">{Math.max(0, left)} detik lagi, lalu yang termurah dijual otomatis</p>
                   {Object.keys(s.owner).filter((k) => s.owner[k] === me).map((k) => (
                     <button key={k} className={btn} disabled={busy || moving} onClick={() => void act('sell', k)}>Jual {NAMES[Number(k)]} (+{priceOf(Number(k)) / 2})</button>
                   ))}

@@ -1306,7 +1306,44 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   await bid('')
   const s = await get()
   check('lelang: pemenang membayar dan giliran tetap', s.owner[pos] === 0 && s.players[0].money === 500 - harga && s.phase === 'roll' && s.turn === 0)
+  await as(A, "select tournament_auction('LLTOUR',true,20,100)")
+  await db.query(`update monopoly_rooms set state = state || '{"phase":"roll"}' where code='LELANG'`)
+  await as(A, "select tournament_auction('LLTOUR',false,10,10,true)")
+  const cfg = (await as(A, "select tournament_auction('LLTOUR',null,15,50) r")).rows[0].r.cfg
+  check('lelang: kejutan tidak menimpa pengaturan', cfg.on === true && cfg.secs === 20 && cfg.pct === 100)
+  await db.query(`update monopoly_rooms set state = jsonb_set(state,'{auction,until}','0') || '{"paused":1}' where code='LELANG'`)
+  await db.query(`update monopoly_rooms set state = state - 'paused' where code='LELANG'`)
+  check('lelang: masih bisa ditawar setelah jeda', (await bid(',0')).ok === true)
+  // lewati pembelian -> lelang -> selesai -> giliran pindah
+  await db.query(`update monopoly_rooms set state = (state - 'auction') || '{"phase":"buy","turn":0,"owner":{}}' || jsonb_build_object('players', jsonb_set(state->'players','{0,pos}','1')) where code='LELANG'`)
+  const sk = (await as('', `select monopoly('skip','${tok}','LELANG') r`, 'anon')).rows[0].r
+  check('lelang: Lewati membuka lelang', sk.state?.phase === 'auction' && sk.state.auction.pos === 1)
+  await db.query(`update monopoly_rooms set state = jsonb_set(state,'{auction,until}','0') where code='LELANG'`)
+  await bid('')
+  check('lelang: giliran pindah setelah selesai', (await get()).phase === 'roll' && (await get()).turn === 1)
   await db.query(`delete from monopoly_rooms where code='LELANG'`); await db.query(`delete from tournaments where code='LLTOUR'`)
+}
+
+// Jual otomatis dan perbaikan lelang (054)
+{
+  const tok = '22222222-2222-2222-2222-222222222222'
+  const state = async () => (await db.query(`select state from monopoly_rooms where code='JUALAA'`)).rows[0].state
+  await db.query(`insert into monopoly_rooms (code, tokens, state, updated_at) values ('JUALAA', array['${tok}'::uuid, gen_random_uuid()], '{"round":1,"turn":0,"phase":"sell","msg":"x","owner":{"1":0,"3":0,"9":0},"players":[{"name":"A","money":-50,"out":false,"pos":9,"jail":false},{"name":"B","money":500,"out":false,"pos":0,"jail":false}]}', now())`)
+  const auto = () => as('', `select monopoly('auto','${tok}','JUALAA')`, 'anon')
+  await auto()
+  check('jual otomatis: belum 20 detik', (await state()).phase === 'sell')
+  await db.query(`update monopoly_rooms set updated_at = now() - interval '21 seconds' where code='JUALAA'`)
+  await auto()
+  const s = await state()
+  check('jual otomatis: termurah sampai lunas, giliran lanjut', s.players[0].money === -50 + 35 + 45 && !s.owner['1'] && !s.owner['3'] && s.owner['9'] === 0 && s.turn === 1)
+  await db.query(`update monopoly_rooms set state = state || '{"phase":"auction","paused":1,"auction":{"secs":10,"until":0}}' where code='JUALAA'`)
+  await db.query(`update monopoly_rooms set state = state - 'paused' where code='JUALAA'`)
+  check('lelang: waktu penuh lagi setelah jeda', (await state()).auction.until > Date.now() / 1000 + 5)
+  await db.query(`insert into tournaments (code, owner, tokens, data) values ('CFGTOU', '${A}', '{}', '{"status":"run","matches":[]}')`)
+  const cfg = async (x) => (await as(A, `select tournament_auction('CFGTOU',${x}) r`)).rows[0].r
+  await cfg('true,10,50'); await cfg('false,15,50,true')
+  check('lelang: kejutan tidak mematikan lelang otomatis', (await cfg('null,15,50')).cfg.on === true)
+  await db.query(`delete from monopoly_rooms where code='JUALAA'`); await db.query(`delete from tournaments where code='CFGTOU'`)
 }
 
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder', 'prize_claim', 'monopoly_auction')

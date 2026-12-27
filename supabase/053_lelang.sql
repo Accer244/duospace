@@ -250,9 +250,10 @@ declare t public.tournaments; r public.monopoly_rooms; pos int; n int := 0; cfg 
 begin
   select * into t from public.tournaments where code = upper(p_code) and owner = auth.uid() for update;
   if not found then return jsonb_build_object('error', 'admin'); end if;
+  if p_on is null then return jsonb_build_object('cfg', t.data->'auction'); end if;
   if p_secs not in (10, 15, 20) or p_pct not in (10, 50, 100) then return jsonb_build_object('error', 'cannot'); end if;
   cfg := jsonb_build_object('on', p_on, 'secs', p_secs, 'pct', p_pct);
-  update public.tournaments set data = data || jsonb_build_object('auction', cfg) where code = t.code;
+  if not p_surprise then update public.tournaments set data = data || jsonb_build_object('auction', cfg) where code = t.code; end if;
   if p_surprise then
     for r in select * from public.monopoly_rooms m where m.state->>'phase' = 'roll' and not m.state ? 'paused'
         and m.code in (select x->>'room' from jsonb_array_elements(t.data->'matches') x where x->>'winner' is null) for update loop
@@ -267,4 +268,14 @@ begin
 end $$;
 revoke execute on function public.tournament_auction(text, boolean, int, int, boolean) from public, anon;
 grant execute on function public.tournament_auction(text, boolean, int, int, boolean) to authenticated;
+create or replace function public.auction_resume() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if old.state ? 'paused' and not new.state ? 'paused' and new.state->>'phase' = 'auction' then
+    new.state := jsonb_set(new.state, '{auction,until}', to_jsonb(floor(extract(epoch from clock_timestamp())) + (new.state->'auction'->>'secs')::int + 2));
+  end if;
+  return new;
+end $$;
+revoke execute on function public.auction_resume() from public, anon, authenticated;
+drop trigger if exists auction_resume on public.monopoly_rooms;
+create trigger auction_resume before update on public.monopoly_rooms for each row execute function public.auction_resume();
 commit;

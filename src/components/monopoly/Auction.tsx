@@ -52,6 +52,13 @@ export function AuctionControl({ code }: { code: string }) {
   const [secs, setSecs] = useState(15)
   const [pct, setPct] = useState(50)
   const [note, setNote] = useState('')
+  // tampilkan pengaturan yang tersimpan, bukan bawaan
+  useEffect(() => {
+    void getSupabase()?.rpc('tournament_auction', { p_code: code, p_on: null, p_secs: 15, p_pct: 50 }).then(({ data }) => {
+      const c = data?.cfg as { on: boolean; secs: number; pct: number } | undefined
+      if (c) { setOn(c.on); setSecs(c.secs); setPct(c.pct) }
+    })
+  }, [code])
   async function send(surprise: boolean) {
     const res = await getSupabase()?.rpc('tournament_auction', { p_code: code, p_on: on, p_secs: secs, p_pct: pct, p_surprise: surprise })
     if (!res) return
