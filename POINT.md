@@ -612,3 +612,6 @@ Tahap 3 — Authentication & dua pengguna.
   - Uji: typecheck, build, lint 0 error, browser server tiruan 390x800, 800x360, 360x640 (animasi jalan, tombol terkunci saat animasi, muat tanpa gulir). BELUM: bunyi didengar di HP asli, iPhone, Supabase asli.
   - Paket terbaru: `turnamen-v7-rimba.zip`.
 - Diskusi 26 Des 2026 (DIPERBAIKI): pion Ular Tangga tidak melompat lagi, hanya bergeser petak demi petak; naik tangga/kena ular meluncur 0,7 detik. Tanpa SQL baru. Uji: build, lint 0 error, jejak posisi pion di browser mendatar mulus. Belum dicek di HP asli. Paket terbaru: `turnamen-v8-geser.zip`.
+- Diskusi 26 Des 2026 (DIBUAT): animasi koin sewa di Juragan Kota (biasa + turnamen): setelah pion sampai, koin keluar dari pembayar, menumpuk di bawah pesan tengah, lalu terbang ke pion pemilik petak dengan label +jumlah dan bunyi (ikut tombol 🔊). Berkas: `monopoly/RentCoins.tsx` (baru), `monopoly/Board.tsx`, `MonopolyPage.tsx`. Tanpa SQL baru.
+  - Uji: typecheck, build, lint 0 error, browser server tiruan 390x800 dan 800x360. BELUM: Supabase asli, HP asli.
+  - Paket terbaru: `turnamen-v9-koin.zip`.

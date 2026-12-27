@@ -297,7 +297,7 @@ export function MonopolyPage() {
       {tall && turnHint && <p role="status" className="rounded-xl bg-[#ffd966] p-3 text-center text-sm font-medium text-[#10262f]">Putar HP kamu ke samping. Pastikan rotasi otomatis aktif.</p>}
       <div className={`flex min-h-0 min-w-0 flex-1 gap-2 ${wide ? 'flex-row' : 'flex-col max-sm:flex-none lg:flex-row'}`}>
         <div ref={view} className={`min-w-0 flex-1 ${wide ? 'min-h-0 overflow-hidden p-1' : 'min-h-[18rem] overflow-auto max-sm:flex-none'}`} style={{ touchAction: 'pan-x pan-y' }}>
-          <Board tall={tall && !wide} wideHeight={wide ? wideHeight - 8 : undefined} onRoll={canTap ? () => { setPicked(null); void act('roll') } : undefined} players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={wide ? size - 8 : size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} deadline={s.phase === 'end' ? undefined : s.deadline} pausedAt={s.paused} picked={picked} onPick={setPicked} />
+          <Board tall={tall && !wide} wideHeight={wide ? wideHeight - 8 : undefined} onRoll={canTap ? () => { setPicked(null); void act('roll') } : undefined} players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={wide ? size - 8 : size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} deadline={s.phase === 'end' ? undefined : s.deadline} pausedAt={s.paused} picked={picked} onPick={setPicked} msg={s.msg} />
         </div>
         <aside className={`flex shrink-0 flex-col ${wide ? 'min-h-0 w-48 gap-1 overflow-y-auto' : 'gap-2 max-sm:contents lg:min-h-0 lg:w-72 lg:overflow-y-auto'}`}>
           <ul className={wide ? 'grid shrink-0 gap-1' : 'grid grid-cols-2 gap-2 max-sm:-order-1 max-sm:grid-cols-4 max-sm:gap-1 lg:grid-cols-1'}>
