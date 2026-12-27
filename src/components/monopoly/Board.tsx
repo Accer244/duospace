@@ -41,7 +41,7 @@ function cell(i: number, cols: number, rows: number): [number, number] {
 }
 const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]
 
-// Empat posisi rumah (level 1-4) di sekeliling petak.
+// Empat posisi bangunan di sekeliling petak: rumah (level 1-4) atau hotel (level 5-8).
 const HOUSES = ['left-[0.1em] top-[0.65em]', 'right-[0.1em] top-[0.65em]', 'right-[0.1em] bottom-[0.15em]', 'left-[0.1em] bottom-[0.15em]']
 
 function House({ color, delay, className }: { color: string; delay: number; className: string }) {
@@ -49,6 +49,16 @@ function House({ color, delay, className }: { color: string; delay: number; clas
     <svg aria-hidden="true" viewBox="0 0 24 24" className={`pointer-events-none absolute size-[1.35em] motion-safe:animate-[build_.7s_cubic-bezier(.3,1.6,.5,1)_both] ${className}`} style={{ animationDelay: `${delay}s` }}>
       <path d="M12 2 1 11h3v11h16V11h3z" fill={color} stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
       <path d="M10 22v-7h4v7z" fill="#fff" />
+    </svg>
+  )
+}
+
+// Hotel: gedung bertingkat, supaya jelas beda dari rumah.
+function Hotel({ color, className }: { color: string; className: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={`pointer-events-none absolute size-[1.5em] motion-safe:animate-[build_.7s_cubic-bezier(.3,1.6,.5,1)_both] ${className}`}>
+      <path d="M4 23V4h3V1h10v3h3v19z" fill={color} stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M8 7h2v2H8zm6 0h2v2h-2zm-6 5h2v2H8zm6 0h2v2h-2zm-4 11v-5h4v5z" fill="#fff" />
     </svg>
   )
 }
@@ -209,7 +219,9 @@ export function Board({ players, owner, level, turn, size, dice, rolling, round,
             {special ? !standing.length && <special.Icon style={{ width: '1.8em', height: '1.8em', color: edge }} /> : <span className="absolute inset-x-0 top-0 h-[0.55em]" style={{ background: edge }} />}
             <span className={`mt-[0.3em] max-w-full px-[0.1em] font-medium ${i === 39 ? 'text-center' : 'truncate'}`} style={{ fontSize: i === 39 ? '0.7em' : label.length > 8 ? '0.78em' : '0.95em' }}>{label}</span>
             {!special && <span className="mt-[0.2em] text-[0.8em] opacity-70">{priceOf(i)}</span>}
-            {own !== undefined && HOUSES.slice(0, level?.[i] ?? 1).map((pos, h) => <House key={`${own}-${h}`} color={COLORS[own]!} delay={0} className={pos} />)}
+            {own !== undefined && ((level?.[i] ?? 1) < 5
+              ? HOUSES.slice(0, level?.[i] ?? 1).map((pos, h) => <House key={`${own}-${h}`} color={COLORS[own]!} delay={0} className={pos} />)
+              : HOUSES.slice(0, (level?.[i] ?? 5) - 4).map((pos, h) => <Hotel key={`${own}-h${h}`} color={COLORS[own]!} className={pos} />))}
             {left.map(({ n }, k) => <span key={n} aria-hidden="true" className="pointer-events-none absolute rounded-[0.5em] border-[0.22em] border-dashed" style={{ inset: `${k * 0.25}em`, borderColor: COLORS[n] }} />)}
             {left.length > 0 && (
               <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 flex justify-center gap-[0.1em]">

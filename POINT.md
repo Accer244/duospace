@@ -621,3 +621,8 @@ Tahap 3 — Authentication & dua pengguna.
   - Paket terbaru: `turnamen-v10-komputer.zip`.
 - Diskusi 26 Des 2026: konfirmasi ke user, lawan komputer hanya ada di main biasa (Juragan Kota, Ular Tangga, Catur), tidak ada di turnamen.
 - Diskusi 26 Des 2026 (DIBUAT): uang di kartu pemain Juragan Kota berhitung turun/naik (1-2 detik), merah saat berkurang, hijau saat bertambah, dengan label selisih. Berkas: `monopoly/Money.tsx` (baru), `MonopolyPage.tsx`. Tanpa SQL baru. Uji: build, lint 0 error, browser server tiruan tegak dan miring. Belum di HP asli. Paket terbaru: `turnamen-v11-uang.zip`.
+- Diskusi 26 Des 2026: user bertanya level rumah maks. Di Juragan Kota maks level 4; naik 1 level gratis saat mendarat di petak sendiri; sewa = harga/4 x level, x2 bila wilayah lengkap. Belum ada perubahan.
+- Diskusi 26 Des 2026 (MENUNGGU KONFIRMASI, belum dikerjakan): user minta hotel, maks level 8, sewa hotel x3. Pemahaman: level 1-4 rumah, 5-8 hotel; sewa hotel = harga/4 x level x 3 (wilayah lengkap tetap x2). Contoh petak 200: L4=200, L5=750, L8=1200.
+- Diskusi 26 Des 2026 HOTEL DIPASANG (user setuju): level 1-4 rumah, 5-8 hotel (rumah diganti gedung hotel, mulai dari 1 lagi: level 5=1 hotel ... 8=4 hotel). Sewa hotel = harga/4 x level x 3 (wilayah lengkap x2). SQL BARU `supabase/048_hotel.sql`. Berkas: `Board.tsx`, `MonopolyPage.tsx`, `tests/rls-audit.mjs`. Uji: test:rls 641, build, lint 0 error, gambar papan server tiruan. BELUM: Supabase asli, HP asli.
+  - LANGKAH USER: jalankan 046 (bila belum), 047 (ulang), 048, lalu 024; commit dan push. JANGAN jalankan ulang 043/031 sesudah 048 (hotel hilang).
+  - Paket terbaru: `turnamen-v12-hotel.zip`.

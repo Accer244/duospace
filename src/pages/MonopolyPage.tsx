@@ -349,7 +349,7 @@ export function MonopolyPage() {
           <div className={`rounded-xl bg-surface text-sm ${wide ? 'order-1 px-2 py-1 text-xs' : 'px-3 py-2'}`}>
             <p className="font-medium">{NAMES[tile]}</p>
             <p className="text-ink-soft">
-              {SPECIAL[tile]?.info ?? `Harga ${priceOf(tile)}, sewa ${Math.floor(priceOf(tile) / 4) * (owner === undefined ? 1 : (s.level?.[tile] ?? 1)) * (fullRegion ? 2 : 1)}${fullRegion ? ' (wilayah lengkap, 2x)' : ''}, ${owner === undefined ? 'belum dimiliki' : `milik ${s.players[owner]?.name}, level ${s.level?.[tile] ?? 1} dari 4`}`}
+              {SPECIAL[tile]?.info ?? `Harga ${priceOf(tile)}, sewa ${Math.floor(priceOf(tile) / 4) * (owner === undefined ? 1 : (s.level?.[tile] ?? 1) * ((s.level?.[tile] ?? 1) >= 5 ? 3 : 1)) * (fullRegion ? 2 : 1)}${fullRegion ? ' (wilayah lengkap, 2x)' : ''}, ${owner === undefined ? 'belum dimiliki' : `milik ${s.players[owner]?.name}, level ${s.level?.[tile] ?? 1} dari 8 (${(s.level?.[tile] ?? 1) < 5 ? `${s.level?.[tile] ?? 1} rumah` : `${(s.level?.[tile] ?? 5) - 4} hotel, sewa x3`})`}`}
             </p>
           </div>
           {s.phase === 'end' ? (

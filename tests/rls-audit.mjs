@@ -1175,6 +1175,36 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('ular: juara tercatat', v.data.status === 'done' && v.data.champion === v.data.matches[0].winner)
 }
 
+// Hotel (048): level 5-8, sewa x3
+{
+  const call = async (q) => (await as('', `select ${q} r`, 'anon')).rows[0].r
+  const t = [1, 2].map((i) => `4900000${i}-0000-0000-0000-000000000000`)
+  const c = (await call(`monopoly('create','${t[0]}',null,'A')`)).code
+  await call(`monopoly('join','${t[1]}','${c}','B')`)
+  await call(`monopoly('start','${t[0]}','${c}')`)
+  const coba = async (pemilik, level) => {
+    for (let i = 0; i < 60; i++) {
+      const owner = {}, lv = {}
+      for (let k = 1; k < 39; k++) if (![4, 7, 10, 17, 20, 24, 27, 30, 35].includes(k)) { owner[k] = pemilik; lv[k] = level }
+      await db.query(`update monopoly_rooms set state = state || $1::jsonb || jsonb_build_object('players', jsonb_build_array(
+        (state->'players'->0) || '{"pos":0,"money":100000,"jail":false}', (state->'players'->1) || '{"money":100000}')) where code = '${c}'`,
+        [JSON.stringify({ phase: 'roll', turn: 0, owner, level: lv })])
+      const s = (await call(`monopoly('roll','${t[0]}','${c}')`)).state
+      const pos = s.players[0].pos
+      if (owner[pos] !== undefined) return { s, pos }
+    }
+  }
+  let r = await coba(0, 4)
+  check('hotel: level 4 naik jadi hotel', r.s.level[r.pos] === 5 && r.s.msg.includes('rumah diganti hotel'))
+  r = await coba(0, 8)
+  check('hotel: maksimal level 8', r.s.level[r.pos] === 8)
+  r = await coba(1, 5)
+  const dasar = Math.floor((60 + r.pos * 10) / 4)
+  check('hotel: sewa dikali 3', r.s.msg.includes(`bayar sewa ${dasar * 5 * 3 * 2}`))
+  r = await coba(1, 4)
+  check('hotel: sewa rumah tidak dikali 3', r.s.msg.includes(`bayar sewa ${Math.floor((60 + r.pos * 10) / 4) * 4 * 2}`))
+}
+
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
