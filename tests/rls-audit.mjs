@@ -1295,7 +1295,7 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   const tok = '11111111-1111-1111-1111-111111111111'
   await db.query(`insert into monopoly_rooms (code, tokens, state) values ('LELANG', array['${tok}'::uuid, gen_random_uuid()], '{"round":1,"turn":0,"phase":"roll","owner":{},"players":[{"name":"A","money":500,"out":false,"pos":0,"jail":false},{"name":"B","money":500,"out":false,"pos":0,"jail":false}]}')`)
   await db.query(`insert into tournaments (code, owner, tokens, data) values ('LLTOUR', '${A}', '{}', '{"status":"run","matches":[{"room":"LELANG","winner":null}]}')`)
-  const r = (await as(A, "select tournament_auction('LLTOUR',true,10,50,true) r")).rows[0].r
+  const r = (await as(A, "select tournament_auction('LLTOUR',0,10,50,true) r")).rows[0].r
   const get = async () => (await db.query(`select state from monopoly_rooms where code='LELANG'`)).rows[0].state
   const bid = async (x) => (await as('', `select monopoly_auction('LELANG','${tok}'${x}) r`, 'anon')).rows[0].r
   check('lelang: kejutan dibuka', r.rooms === 1 && (await get()).phase === 'auction')
@@ -1306,21 +1306,18 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   await bid('')
   const s = await get()
   check('lelang: pemenang membayar dan giliran tetap', s.owner[pos] === 0 && s.players[0].money === 500 - harga && s.phase === 'roll' && s.turn === 0)
-  await as(A, "select tournament_auction('LLTOUR',true,20,100)")
+  await as(A, "select tournament_auction('LLTOUR',3,20,100)")
   await db.query(`update monopoly_rooms set state = state || '{"phase":"roll"}' where code='LELANG'`)
-  await as(A, "select tournament_auction('LLTOUR',false,10,10,true)")
+  await as(A, "select tournament_auction('LLTOUR',0,10,10,true)")
   const cfg = (await as(A, "select tournament_auction('LLTOUR',null,15,50) r")).rows[0].r.cfg
-  check('lelang: kejutan tidak menimpa pengaturan', cfg.on === true && cfg.secs === 20 && cfg.pct === 100)
+  check('lelang: kejutan tidak menimpa pengaturan', cfg.every === 3 && cfg.secs === 20 && cfg.pct === 100)
   await db.query(`update monopoly_rooms set state = jsonb_set(state,'{auction,until}','0') || '{"paused":1}' where code='LELANG'`)
   await db.query(`update monopoly_rooms set state = state - 'paused' where code='LELANG'`)
   check('lelang: masih bisa ditawar setelah jeda', (await bid(',0')).ok === true)
   // lewati pembelian -> lelang -> selesai -> giliran pindah
   await db.query(`update monopoly_rooms set state = (state - 'auction') || '{"phase":"buy","turn":0,"owner":{}}' || jsonb_build_object('players', jsonb_set(state->'players','{0,pos}','1')) where code='LELANG'`)
   const sk = (await as('', `select monopoly('skip','${tok}','LELANG') r`, 'anon')).rows[0].r
-  check('lelang: Lewati membuka lelang', sk.state?.phase === 'auction' && sk.state.auction.pos === 1)
-  await db.query(`update monopoly_rooms set state = jsonb_set(state,'{auction,until}','0') where code='LELANG'`)
-  await bid('')
-  check('lelang: giliran pindah setelah selesai', (await get()).phase === 'roll' && (await get()).turn === 1)
+  check('lelang: Lewati tidak lagi membuka lelang', sk.state?.phase === 'roll' && sk.state.turn === 1)
   await db.query(`delete from monopoly_rooms where code='LELANG'`); await db.query(`delete from tournaments where code='LLTOUR'`)
 }
 
@@ -1341,9 +1338,22 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('lelang: waktu penuh lagi setelah jeda', (await state()).auction.until > Date.now() / 1000 + 5)
   await db.query(`insert into tournaments (code, owner, tokens, data) values ('CFGTOU', '${A}', '{}', '{"status":"run","matches":[]}')`)
   const cfg = async (x) => (await as(A, `select tournament_auction('CFGTOU',${x}) r`)).rows[0].r
-  await cfg('true,10,50'); await cfg('false,15,50,true')
-  check('lelang: kejutan tidak mematikan lelang otomatis', (await cfg('null,15,50')).cfg.on === true)
+  await cfg('3,10,50'); await cfg('0,15,50,true')
+  check('lelang: kejutan tidak mematikan lelang otomatis', (await cfg('null,15,50')).cfg.every === 3)
   await db.query(`delete from monopoly_rooms where code='JUALAA'`); await db.query(`delete from tournaments where code='CFGTOU'`)
+}
+
+// Lelang berkala (055)
+{
+  const get = async () => (await db.query(`select state from monopoly_rooms where code='BERKAL'`)).rows[0].state
+  await db.query(`insert into monopoly_rooms (code, tokens, state) values ('BERKAL', array[gen_random_uuid()], '{"turn":0,"phase":"roll","owner":{},"msg":"m"}')`)
+  await db.query(`insert into tournaments (code, owner, tokens, data) values ('BKTOUR', '${A}', '{}', '{"status":"run","auction":{"every":2,"secs":10,"pct":50,"since":0},"matches":[{"room":"BERKAL","winner":null}]}')`)
+  const next = (turn) => db.query(`update monopoly_rooms set state = state || '{"turn":${turn},"phase":"roll"}' where code='BERKAL'`)
+  await next(1)
+  check('berkala: lelang dibuka setelah jeda lewat', (await get()).phase === 'auction' && (await get()).msg === 'm')
+  await next(2)
+  check('berkala: tidak muncul lagi sebelum waktunya', (await get()).phase === 'roll')
+  await db.query(`delete from monopoly_rooms where code='BERKAL'`); await db.query(`delete from tournaments where code='BKTOUR'`)
 }
 
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder', 'prize_claim', 'monopoly_auction')

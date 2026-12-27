@@ -48,28 +48,31 @@ export function AuctionPopup({ auction: a, players, me, code, token }: Props) {
 }
 
 export function AuctionControl({ code }: { code: string }) {
-  const [on, setOn] = useState(false)
+  const [every, setEvery] = useState(0)
   const [secs, setSecs] = useState(15)
   const [pct, setPct] = useState(50)
   const [note, setNote] = useState('')
   // tampilkan pengaturan yang tersimpan, bukan bawaan
   useEffect(() => {
-    void getSupabase()?.rpc('tournament_auction', { p_code: code, p_on: null, p_secs: 15, p_pct: 50 }).then(({ data }) => {
-      const c = data?.cfg as { on: boolean; secs: number; pct: number } | undefined
-      if (c) { setOn(c.on); setSecs(c.secs); setPct(c.pct) }
+    void getSupabase()?.rpc('tournament_auction', { p_code: code, p_every: null, p_secs: 15, p_pct: 50 }).then(({ data }) => {
+      const c = data?.cfg as { every?: number; secs: number; pct: number } | undefined
+      if (c) { setEvery(c.every ?? 0); setSecs(c.secs); setPct(c.pct) }
     })
   }, [code])
   async function send(surprise: boolean) {
-    const res = await getSupabase()?.rpc('tournament_auction', { p_code: code, p_on: on, p_secs: secs, p_pct: pct, p_surprise: surprise })
+    const res = await getSupabase()?.rpc('tournament_auction', { p_code: code, p_every: every, p_secs: secs, p_pct: pct, p_surprise: surprise })
     if (!res) return
-    if (res.error) return setNote(res.error.code === 'PGRST202' ? 'Jalankan dulu supabase/053_lelang.sql' : 'Tidak bisa terhubung')
+    if (res.error) return setNote(res.error.code === 'PGRST202' ? 'Jalankan dulu supabase/055_lelang_berkala.sql' : 'Tidak bisa terhubung')
     if (res.data.error) return setNote('Ditolak')
     setNote(surprise ? `Lelang kejutan dibuka di ${res.data.rooms} sesi` : 'Pengaturan disimpan')
   }
   return (
     <section className="flex flex-col gap-2 rounded-[20px] bg-surface p-4 text-sm text-ink">
       <h2 className="text-base font-medium">🔨 Lelang</h2>
-      <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />Lelang otomatis bila properti dilewati</label>
+      <select aria-label="Jadwal lelang" className={field} value={every} onChange={(e) => setEvery(Number(e.target.value))}>
+        <option value={0}>Lelang otomatis mati</option>
+        {[2, 3, 5, 10, 15].map((n) => <option key={n} value={n}>Lelang tiap {n} menit</option>)}
+      </select>
       <select aria-label="Waktu tawar" className={field} value={secs} onChange={(e) => setSecs(Number(e.target.value))}>
         {[10, 15, 20].map((n) => <option key={n} value={n}>Waktu tawar {n} detik</option>)}
       </select>
