@@ -1275,7 +1275,41 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('simulasi: terhapus bersih', (await db.query(`select 1 from prize_claims where player = 'SIMULASI Juara' union all select 1 from tournaments where data ? 'sim'`)).rows.length === 0)
 }
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder', 'prize_claim')
+// Acara Kota (052)
+{
+  const ev = async (s, pos) => (await db.query(`select monopoly_event('${s}'::jsonb, ${pos}) r`)).rows[0].r
+  const st = '{"round":3,"event":{"type":"banjir","cells":[1,2,3],"from":3,"to":4}}'
+  check('acara: berlaku di wilayah', (await ev(st, 2)) === 'banjir')
+  check('acara: tidak berlaku di luar wilayah/putaran', (await ev(st, 5)) === null && (await ev(st.replace('"round":3', '"round":5'), 2)) === null)
+  check('acara: tamu ditolak', !!(await as('', "select tournament_event('AAAAAA','banjir',0,1)", 'anon')).error)
+  await db.query(`insert into monopoly_rooms (code, tokens, state) values ('EVTEST', array[gen_random_uuid()], '{"round":2,"phase":"roll"}')`)
+  await db.query(`insert into tournaments (code, owner, tokens, data) values ('EVTOUR', '${A}', '{}', '{"status":"run","matches":[{"room":"EVTEST","winner":null}]}')`)
+  const r = (await as(A, "select tournament_event('EVTOUR','festival',0,3) r")).rows[0].r
+  const e = (await db.query(`select state->'event' e from monopoly_rooms where code='EVTEST'`)).rows[0].e
+  check('acara: admin mengirim ke sesi berjalan', r.rooms === 1 && e.from === 3 && e.to === 5)
+  await db.query(`delete from monopoly_rooms where code='EVTEST'`); await db.query(`delete from tournaments where code='EVTOUR'`)
+}
+
+// Lelang (053)
+{
+  const tok = '11111111-1111-1111-1111-111111111111'
+  await db.query(`insert into monopoly_rooms (code, tokens, state) values ('LELANG', array['${tok}'::uuid, gen_random_uuid()], '{"round":1,"turn":0,"phase":"roll","owner":{},"players":[{"name":"A","money":500,"out":false,"pos":0,"jail":false},{"name":"B","money":500,"out":false,"pos":0,"jail":false}]}')`)
+  await db.query(`insert into tournaments (code, owner, tokens, data) values ('LLTOUR', '${A}', '{}', '{"status":"run","matches":[{"room":"LELANG","winner":null}]}')`)
+  const r = (await as(A, "select tournament_auction('LLTOUR',true,10,50,true) r")).rows[0].r
+  const get = async () => (await db.query(`select state from monopoly_rooms where code='LELANG'`)).rows[0].state
+  const bid = async (x) => (await as('', `select monopoly_auction('LELANG','${tok}'${x}) r`, 'anon')).rows[0].r
+  check('lelang: kejutan dibuka', r.rooms === 1 && (await get()).phase === 'auction')
+  check('lelang: tawar masuk', (await bid(',0')).ok === true && (await get()).auction.by === 0)
+  check('lelang: belum bisa ditutup', (await bid('')).error === 'wait')
+  const { pos, bid: harga } = (await get()).auction
+  await db.query(`update monopoly_rooms set state = jsonb_set(state,'{auction,until}','0') where code='LELANG'`)
+  await bid('')
+  const s = await get()
+  check('lelang: pemenang membayar dan giliran tetap', s.owner[pos] === 0 && s.players[0].money === 500 - harga && s.phase === 'roll' && s.turn === 0)
+  await db.query(`delete from monopoly_rooms where code='LELANG'`); await db.query(`delete from tournaments where code='LLTOUR'`)
+}
+
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder', 'prize_claim', 'monopoly_auction')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 

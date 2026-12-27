@@ -174,6 +174,7 @@ interface Props {
   level?: Record<string, number>
   turn: number
   size: number
+  fx?: { type: 'banjir' | 'festival' | 'diskon'; cells: number[] }
   dice?: number[]
   rolling: boolean
   round: number
@@ -197,7 +198,7 @@ function TimeLeft({ until, at }: { until: number; at?: number }) {
   return <p role="timer" className="text-[1.4em] font-medium tabular-nums">⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</p>
 }
 
-export function Board({ players, owner, level, turn, size, dice, rolling, round, picked, onPick, deadline, pausedAt, tall, wideHeight, onRoll, msg = '' }: Props) {
+export function Board({ players, owner, level, turn, size, dice, rolling, round, picked, onPick, deadline, pausedAt, tall, wideHeight, onRoll, msg = '', fx }: Props) {
   const shown = useWalk(players)
   const [pay, donePay] = usePayments({ msg, turn, players, owner, dice })
   // Titik tengah petak dalam piksel, mengikuti padding 0.5em dan jarak 0.2em pada grid.
@@ -240,6 +241,7 @@ export function Board({ players, owner, level, turn, size, dice, rolling, round,
                 ))}
               </span>
             )}
+            {fx?.cells.includes(i) && <span aria-hidden="true" className="ev-cell" data-type={fx.type}><i>{fx.type === 'banjir' ? '🌊' : fx.type === 'festival' ? '🎉' : '🏷️'}</i></span>}
           </button>
         )
       })}

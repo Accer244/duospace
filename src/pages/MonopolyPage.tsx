@@ -1,3 +1,5 @@
+import { AuctionPopup, type AuctionState } from '../components/monopoly/Auction'
+import { EventPopup, type CityEventState } from '../components/monopoly/CityEvent'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getSupabase } from '@/lib/supabase'
@@ -10,7 +12,7 @@ import { REGIONS, Pawn, Board, COLORS, NAMES, priceOf, SPECIAL, type Player } fr
 import { botRpc, createBotRoom, useBotTurn } from '@/lib/bots'
 import { playDice, setSound, soundOn, unlockSound, playEffect } from '@/lib/diceSound'
 
-interface State { players: Player[]; owner: Record<string, number>; level?: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'sell' | 'end'; msg: string; dice?: number[]; winner?: number; paused?: number; cancelled?: boolean; deadline?: number; log?: string[] }
+interface State { players: Player[]; owner: Record<string, number>; level?: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'sell' | 'auction' | 'end'; msg: string; dice?: number[]; winner?: number; paused?: number; cancelled?: boolean; deadline?: number; log?: string[]; event?: CityEventState; auction?: AuctionState }
 interface Room { code: string; me: number; state: State; idle?: number }
 
 const KEY = 'duospace-monopoly'
@@ -332,10 +334,12 @@ export function MonopolyPage() {
     <main className={`${wide ? 'fixed inset-0 z-50 overflow-hidden p-1' : `${full ? 'fixed inset-0 z-50' : 'mx-auto h-[92dvh] max-w-6xl'} overflow-y-auto p-2`} flex flex-col gap-2 bg-mist text-ink`}>
       {tour && <TournamentNotice low />}
       {!wide && toolbar}
+      {s.event && s.phase !== 'end' && s.round <= s.event.to && <EventPopup key={`${s.event.type}${s.event.region}${s.event.from}${s.round >= s.event.from}`} event={s.event} round={s.round} />}
+      {s.phase === 'auction' && s.auction && session && !walking && <AuctionPopup auction={s.auction} players={s.players} me={room.me} code={session.code} token={session.token} />}
       {tall && turnHint && <p role="status" className="rounded-xl bg-[#ffd966] p-3 text-center text-sm font-medium text-[#10262f]">Putar HP kamu ke samping. Pastikan rotasi otomatis aktif.</p>}
       <div className={`flex min-h-0 min-w-0 flex-1 gap-2 ${wide ? 'flex-row' : 'flex-col max-sm:flex-none lg:flex-row'}`}>
         <div ref={view} className={`min-w-0 flex-1 ${wide ? 'min-h-0 overflow-hidden p-1' : 'min-h-[18rem] overflow-auto max-sm:flex-none'}`} style={{ touchAction: 'pan-x pan-y' }}>
-          <Board tall={tall && !wide} wideHeight={wide ? wideHeight - 8 : undefined} onRoll={canTap ? () => { setPicked(null); void act('roll') } : undefined} players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={wide ? size - 8 : size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} deadline={s.phase === 'end' ? undefined : s.deadline} pausedAt={s.paused} picked={picked} onPick={setPicked} msg={s.msg} />
+          <Board fx={s.event && s.round >= s.event.from && s.round <= s.event.to ? s.event : undefined} tall={tall && !wide} wideHeight={wide ? wideHeight - 8 : undefined} onRoll={canTap ? () => { setPicked(null); void act('roll') } : undefined} players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={wide ? size - 8 : size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} deadline={s.phase === 'end' ? undefined : s.deadline} pausedAt={s.paused} picked={picked} onPick={setPicked} msg={s.msg} />
         </div>
         <aside className={`flex shrink-0 flex-col ${wide ? 'min-h-0 w-48 gap-1 overflow-y-auto' : 'gap-2 max-sm:contents lg:min-h-0 lg:w-72 lg:overflow-y-auto'}`}>
           <ul className={wide ? 'grid shrink-0 gap-1' : 'grid grid-cols-2 gap-2 max-sm:-order-1 max-sm:grid-cols-4 max-sm:gap-1 lg:grid-cols-1'}>
@@ -374,7 +378,7 @@ export function MonopolyPage() {
                 <>
                   {SPECIAL[here] ? (
                     <p role="alert" className="flex-1 text-sm text-bad">{NAMES[here]} tidak bisa dibeli. Jalankan ulang supabase/031_juragan_kota.sql, lalu buat room baru</p>
-                  ) : <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || moving} onClick={() => { setPicked(null); void act('buy') }}>{takeover === undefined ? `Beli ${NAMES[here]} (${priceOf(here)})` : `Ambil alih ${NAMES[here]} dari ${s.players[takeover]?.name} (${2 * priceOf(here) * (s.level?.[here] ?? 1)})`}</button>}
+                  ) : <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || moving} onClick={() => { setPicked(null); void act('buy') }}>{takeover === undefined ? `Beli ${NAMES[here]} (${s.event?.type === 'diskon' && s.round >= s.event.from && s.round <= s.event.to && s.event.cells.includes(here) ? priceOf(here) / 2 + ', diskon' : priceOf(here)})` : `Ambil alih ${NAMES[here]} dari ${s.players[takeover]?.name} (${2 * priceOf(here) * (s.level?.[here] ?? 1)})`}</button>}
                   <button className={`${btn} min-h-14 bg-surface`} disabled={busy || moving} onClick={() => void act('skip')}>Lewati ({Math.max(0, left)})</button>
                 </>
               ) : mine && s.players[me]?.jail ? (

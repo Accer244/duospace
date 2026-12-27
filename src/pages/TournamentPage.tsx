@@ -1,3 +1,5 @@
+import { AuctionControl } from '../components/monopoly/Auction'
+import { EventControl } from '../components/monopoly/CityEvent'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { AdminPanel, type Match, type Room } from '@/components/tournament/AdminPanel'
@@ -315,6 +317,7 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
           <button className={btn} onClick={() => void quit()}>{view.admin || d.status === 'done' || d.status === 'cancelled' ? 'Tutup' : 'Keluar turnamen'}</button>
         </>
       )}
+      {admin && property && d?.status === 'run' && session && <><EventControl key={session.code} code={session.code} /><AuctionControl key={`a${session.code}`} code={session.code} /></>}
       {admin && <Simulation />}
       {admin && <ClaimList />}
       {error && <p role="alert" className="text-sm text-bad">{error}</p>}

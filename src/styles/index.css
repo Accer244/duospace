@@ -350,3 +350,21 @@
     animation: none !important;
   }
 }
+
+/* Animasi Acara Kota: hanya di petak yang terkena */
+.ev-pop { animation: ev-pop .5s cubic-bezier(.2,1.6,.4,1); }
+.ev-cell { position: absolute; inset: 0; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; font-size: 1.2em; }
+.ev-cell > i { position: relative; font-style: normal; }
+.ev-cell[data-type='banjir']::before { content: ''; position: absolute; left: -50%; width: 200%; bottom: 0; height: 45%; border-radius: 40% 45% 0 0; background: rgb(56 152 236 / .5); animation: ev-water 1.8s ease-in-out infinite; }
+.ev-cell[data-type='banjir'] > i { animation: ev-float 1.8s ease-in-out infinite; }
+.ev-cell[data-type='festival'] { animation: ev-glow 1s ease-in-out infinite; }
+.ev-cell[data-type='festival'] > i { animation: ev-jump .7s ease-in-out infinite alternate; }
+.ev-cell[data-type='diskon'] { background: rgb(46 180 100 / .25); }
+.ev-cell[data-type='diskon'] > i { transform-origin: top center; animation: ev-swing 1s ease-in-out infinite alternate; }
+@keyframes ev-pop { from { transform: translateY(-120%) scale(.6); } }
+@keyframes ev-water { 50% { transform: translateX(15%); height: 62%; } }
+@keyframes ev-float { 50% { transform: translateY(-35%) rotate(8deg); } }
+@keyframes ev-glow { 50% { background: rgb(255 196 0 / .45); } }
+@keyframes ev-jump { to { transform: translateY(-45%) scale(1.25) rotate(-12deg); } }
+@keyframes ev-swing { from { transform: rotate(-25deg); } to { transform: rotate(25deg); } }
+@media (prefers-reduced-motion: reduce) { .ev-pop, .ev-cell, .ev-cell::before, .ev-cell > i { animation: none !important; } }
