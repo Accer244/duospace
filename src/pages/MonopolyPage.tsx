@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
 import { TournamentNotice } from '@/components/tournament/Announcement'
+import { useArrival } from '@/components/monopoly/useArrival'
 import { Money } from '@/components/monopoly/Money'
 import { Reactions } from '@/components/monopoly/Reactions'
 import { REGIONS, Pawn, Board, COLORS, NAMES, priceOf, SPECIAL, type Player } from '@/components/monopoly/Board'
@@ -89,8 +90,12 @@ export function MonopolyPage() {
     return () => clearTimeout(id)
   }, [rolling, rollKey])
 
-  // Notifikasi di tengah layar, muncul sebentar setelah dadu berhenti.
-  const news = rolling ? settled.state.msg : (latest?.msg ?? '')
+  // Sesudah dadu berhenti, pion berjalan dulu; hasilnya baru berlaku saat pion tiba di petak.
+  const { shown, walking } = useArrival(rolling ? settled.state : latest)
+  const moving = rolling || walking
+
+  // Notifikasi di tengah layar, muncul sebentar setelah pion tiba.
+  const news = shown?.msg ?? ''
   const [toast, setToast] = useState('')
   useEffect(() => {
     setToast(news)
@@ -99,7 +104,7 @@ export function MonopolyPage() {
   }, [news])
 
   // Batas 20 detik untuk lempar dan Beli/Lewati; dihitung setelah dadu sebelumnya berhenti.
-  const turnKey = (latest?.phase === 'roll' || latest?.phase === 'buy') && !latest.paused && !rolling ? `${latest.round}|${latest.turn}|${latest.msg}` : ''
+  const turnKey = (latest?.phase === 'roll' || latest?.phase === 'buy') && !latest.paused && !moving ? `${latest.round}|${latest.turn}|${latest.msg}` : ''
   const [timer, setTimer] = useState({ key: '', left: 20 })
   useEffect(() => {
     if (!turnKey) return
@@ -117,7 +122,7 @@ export function MonopolyPage() {
   }, [left]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Giliran komputer (kursi 1 dst). Keputusannya sederhana; hasilnya tetap ditentukan server.
-  const botSeat = session?.bots && latest && !rolling && ['roll', 'buy', 'sell'].includes(latest.phase) && latest.turn > 0 ? latest.turn : 0
+  const botSeat = session?.bots && latest && !moving && ['roll', 'buy', 'sell'].includes(latest.phase) && latest.turn > 0 ? latest.turn : 0
   useBotTurn(botSeat ? `${latest!.round}|${botSeat}|${latest!.phase}|${latest!.msg}` : '', async () => {
     const token = session?.bots?.[botSeat - 1]
     const st = latest
@@ -183,18 +188,18 @@ export function MonopolyPage() {
 
   // Suara kejadian: berbunyi saat pesan baru tampil (sesudah dadu berhenti), tidak saat halaman baru dibuka.
   const heard = useRef<string | null>(null)
-  const ended = latest?.phase === 'end' && !latest.cancelled && !rolling
+  const ended = shown?.phase === 'end' && !shown.cancelled && !moving
   useEffect(() => {
-    if (!latest || rolling) return
-    const key = `${latest.phase === 'end'}|${news}`
+    if (!shown || moving) return
+    const key = `${shown.phase === 'end'}|${news}`
     const before = heard.current
     heard.current = key
     if (before === null || before === key) return
     if (ended) playEffect('menang')
     else if (news.includes('masuk penjara')) playEffect('penjara')
-    else if (news.includes('bayar sewa')) playEffect('sewa')
-    else if (news.includes('membeli properti') || news.includes('mengambil alih')) playEffect('beli')
-  }, [news, ended, rolling]) // eslint-disable-line react-hooks/exhaustive-deps
+    else if (/bayar sewa|bayar pajak|kartu apes|dan bebas/.test(news)) playEffect('sewa')
+    else if (/membeli properti|mengambil alih|menjual properti|kartu rezeki|Dindin/.test(news)) playEffect('beli')
+  }, [news, ended, moving]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // HP miring: papan melebar di kiri, pemain dan tombol di kanan.
   const [wide, setWide] = useState(() => window.matchMedia('(orientation: landscape) and (max-height: 540px)').matches)
@@ -271,7 +276,7 @@ export function MonopolyPage() {
   }
 
   const { me } = room
-  const s = rolling ? settled.state : room.state
+  const s = shown ?? room.state
   const mine = s.turn === me && !s.players[me]?.out
   // hanya sesi turnamen yang membawa kunci deadline (null bila tanpa batas waktu)
   const tour = 'deadline' in s || !!s.cancelled
@@ -301,7 +306,7 @@ export function MonopolyPage() {
   // semua kota satu warna dimiliki satu pemain
   const fullRegion = owner !== undefined && !!REGIONS.find((r) => r.includes(tile))?.every((i) => s.owner[i] === owner)
   const worth = (n: number) => Object.values(s.owner).filter((o) => o === n).length
-  const canTap = mine && s.phase === 'roll' && !s.paused && !busy && !rolling
+  const canTap = mine && s.phase === 'roll' && !s.paused && !busy && !moving
   const toolbar = (
       <div className={`flex flex-wrap items-center gap-1.5 ${wide ? 'order-last [&>button]:min-h-9 [&>button]:px-2 [&>button]:text-xs' : ''}`}>
         <button className={btn} aria-label={sound ? 'Matikan suara dadu' : 'Nyalakan suara dadu'} aria-pressed={sound} onClick={() => { setSound(!sound); setSoundState(!sound); unlockSound() }}>{sound ? '🔊' : '🔇'}</button>
@@ -316,7 +321,7 @@ export function MonopolyPage() {
           else void document.documentElement.requestFullscreen?.().catch(() => {})
         }}>{focus ? 'Keluar fokus' : 'Mode fokus'}</button>
         {!tour && s.phase !== 'end' && me === s.players.findIndex((p) => !p.out) && (
-          <button className={`${btn} ml-auto`} disabled={busy || rolling} onClick={() => { if (window.confirm('Akhiri permainan? Pemain terkaya menang')) void act('finish') }}>Akhiri permainan</button>
+          <button className={`${btn} ml-auto`} disabled={busy || moving} onClick={() => { if (window.confirm('Akhiri permainan? Pemain terkaya menang')) void act('finish') }}>Akhiri permainan</button>
         )}
         {/* di turnamen tidak ada Keluar room: kembali saja, keluar lewat halaman turnamen */}
         {tour ? <Link className={`${btn} ml-auto content-center`} to="/turnamen" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen() }}>← Turnamen</Link>
@@ -362,23 +367,23 @@ export function MonopolyPage() {
                 <div className="flex max-h-48 flex-1 flex-col gap-1.5 overflow-y-auto rounded-xl bg-surface p-2">
                   <p className="text-sm font-medium text-bad">Uangmu kurang {-(s.players[me]?.money ?? 0)}, jual properti</p>
                   {Object.keys(s.owner).filter((k) => s.owner[k] === me).map((k) => (
-                    <button key={k} className={btn} disabled={busy || rolling} onClick={() => void act('sell', k)}>Jual {NAMES[Number(k)]} (+{priceOf(Number(k)) / 2})</button>
+                    <button key={k} className={btn} disabled={busy || moving} onClick={() => void act('sell', k)}>Jual {NAMES[Number(k)]} (+{priceOf(Number(k)) / 2})</button>
                   ))}
                 </div>
               ) : mine && s.phase === 'buy' ? (
                 <>
                   {SPECIAL[here] ? (
                     <p role="alert" className="flex-1 text-sm text-bad">{NAMES[here]} tidak bisa dibeli. Jalankan ulang supabase/031_juragan_kota.sql, lalu buat room baru</p>
-                  ) : <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || rolling} onClick={() => { setPicked(null); void act('buy') }}>{takeover === undefined ? `Beli ${NAMES[here]} (${priceOf(here)})` : `Ambil alih ${NAMES[here]} dari ${s.players[takeover]?.name} (${2 * priceOf(here) * (s.level?.[here] ?? 1)})`}</button>}
-                  <button className={`${btn} min-h-14 bg-surface`} disabled={busy || rolling} onClick={() => void act('skip')}>Lewati ({Math.max(0, left)})</button>
+                  ) : <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || moving} onClick={() => { setPicked(null); void act('buy') }}>{takeover === undefined ? `Beli ${NAMES[here]} (${priceOf(here)})` : `Ambil alih ${NAMES[here]} dari ${s.players[takeover]?.name} (${2 * priceOf(here) * (s.level?.[here] ?? 1)})`}</button>}
+                  <button className={`${btn} min-h-14 bg-surface`} disabled={busy || moving} onClick={() => void act('skip')}>Lewati ({Math.max(0, left)})</button>
                 </>
               ) : mine && s.players[me]?.jail ? (
                 <>
-                  <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || rolling} onClick={() => { setPicked(null); void act('roll') }}>{rolling ? 'Dadu berputar…' : `Lempar, butuh 12 (${Math.max(0, left)})`}</button>
-                  <button className={`${btn} min-h-14 bg-surface`} disabled={busy || rolling || s.players[me].money < 500} onClick={() => void act('pay')}>Bayar 500</button>
+                  <button className={`${primary} min-h-14 flex-1 text-base`} disabled={busy || moving} onClick={() => { setPicked(null); void act('roll') }}>{rolling ? 'Dadu berputar…' : walking ? 'Pion berjalan…' : `Lempar, butuh 12 (${Math.max(0, left)})`}</button>
+                  <button className={`${btn} min-h-14 bg-surface`} disabled={busy || moving || s.players[me].money < 500} onClick={() => void act('pay')}>Bayar 500</button>
                 </>
               ) : (
-                <button className={`${primary} min-h-14 flex-1 text-base`} disabled={!mine || busy || rolling} onClick={() => { setPicked(null); void act('roll') }}>{rolling ? 'Dadu berputar…' : `${mine ? 'Lempar dadu' : `Giliran ${s.players[s.turn]?.name}`}${turnKey ? ` (${Math.max(0, left)})` : ''}`}</button>
+                <button className={`${primary} min-h-14 flex-1 text-base`} disabled={!mine || busy || moving} onClick={() => { setPicked(null); void act('roll') }}>{rolling ? 'Dadu berputar…' : walking ? 'Pion berjalan…' : `${mine ? 'Lempar dadu' : `Giliran ${s.players[s.turn]?.name}`}${turnKey ? ` (${Math.max(0, left)})` : ''}`}</button>
               )}
               {!mine && (room.idle ?? 0) > 120 && <button className={`${btn} bg-surface`} onClick={() => void act('timeout')}>Keluarkan yang diam</button>}
             </div>
@@ -393,7 +398,7 @@ export function MonopolyPage() {
           </details>
         </aside>
       </div>
-      {s.phase === 'end' && !rolling && (
+      {s.phase === 'end' && !moving && (
         <div role="dialog" aria-modal="true" aria-label="Hasil akhir" className="fixed inset-0 z-[70] flex overflow-y-auto bg-black/70 p-4">
           <div className="m-auto flex w-full max-w-sm flex-col gap-3 rounded-[20px] bg-surface p-5 text-ink shadow-2xl">
             <h2 className="text-center text-2xl font-medium">{s.cancelled ? s.msg : `🏆 ${s.players[s.winner ?? 0]?.name} jadi juragan!`}</h2>
@@ -420,8 +425,8 @@ export function MonopolyPage() {
           </div>
         </div>
       )}
-      <div role="status" className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center p-6">
-        {toast && !rolling && s.phase !== 'end' && (
+      <div role="status" className="pointer-events-none fixed inset-0 z-[60] flex items-start justify-center px-6 pt-[22dvh] [@media(max-height:540px)]:pt-2">
+        {toast && !moving && s.phase !== 'end' && (
           <p className="max-w-sm rounded-[20px] border-2 border-white/80 bg-[#0b2e3a]/95 px-6 py-5 text-center text-xl font-medium text-white shadow-2xl motion-safe:animate-[pop_.3s_ease-out] sm:max-w-md sm:text-2xl">{toast}</p>
         )}
       </div>

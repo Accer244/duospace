@@ -1,4 +1,5 @@
-import { RentCoins } from './RentCoins'
+import { PayCoins, type Point } from './PayCoins'
+import { payments, type Payment, type Side, type Snapshot } from './payments'
 import { Coffee, Flag, Gift, HandHeart, Landmark, Lock, Siren } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -143,21 +144,18 @@ function useWalk(players: Player[]) {
   return shown
 }
 
-/** Mencatat pembayaran sewa dari pesan server: pembayar = pemain yang baru jalan, penerima = pemilik petaknya. */
-function useRent(players: Player[], owner: Record<string, number>, turn: number, msg: string) {
-  const [rent, setRent] = useState<{ id: number; payer: number; to: number; amount: number } | null>(null)
-  const prev = useRef({ msg, turn, money: players.map((p) => p.money) })
+/** Antrean transaksi untuk animasi koin: satu lemparan bisa berisi dua (mis. lewat Start lalu bayar sewa). */
+function usePayments(now: Snapshot) {
+  const [queue, setQueue] = useState<(Payment & { id: number })[]>([])
+  const prev = useRef(now)
+  const next = useRef(0)
+  const { msg, turn, players, owner, dice } = now
   useEffect(() => {
-    const old = prev.current
-    prev.current = { msg, turn, money: players.map((p) => p.money) }
-    if (msg === old.msg || !msg.includes('bayar sewa')) return
-    const payer = old.turn
-    const to = owner[players[payer]?.pos ?? -1]
-    if (to === undefined || to === payer) return
-    const amount = (players[to]?.money ?? 0) - (old.money[to] ?? 0)
-    if (amount > 0) setRent({ id: Date.now(), payer, to, amount })
-  }, [players, owner, turn, msg])
-  return [rent, setRent] as const
+    const found = payments(prev.current, { msg, turn, players, owner, dice }).map((p) => ({ ...p, id: ++next.current }))
+    prev.current = { msg, turn, players, owner, dice }
+    if (found.length) setQueue((q) => [...q, ...found].slice(-3))
+  }, [msg, turn, players, owner, dice])
+  return [queue[0], () => setQueue((q) => q.slice(1))] as const
 }
 
 interface Props {
@@ -191,7 +189,7 @@ function TimeLeft({ until, at }: { until: number; at?: number }) {
 
 export function Board({ players, owner, level, turn, size, dice, rolling, round, picked, onPick, deadline, pausedAt, tall, wideHeight, onRoll, msg = '' }: Props) {
   const shown = useWalk(players)
-  const [rent, setRent] = useRent(players, owner, turn, msg)
+  const [pay, donePay] = usePayments({ msg, turn, players, owner, dice })
   // Titik tengah petak dalam piksel, mengikuti padding 0.5em dan jarak 0.2em pada grid.
   const cols = tall ? 9 : 11
   const rows = tall ? 13 : 11
@@ -248,13 +246,15 @@ export function Board({ players, owner, level, turn, size, dice, rolling, round,
         {rolling && <p className="max-w-full rounded-[0.8em] bg-white/85 px-[0.9em] py-[0.5em] text-[1.1em]">Dadu sedang berputar…</p>}
         </div>
       </div>
-      {/* koin baru keluar setelah pion pembayar sampai di petaknya */}
-      {rent && players[rent.payer] && shown[rent.payer] === players[rent.payer]!.pos && (() => {
-        const spot = (n: number): [number, number] => {
-          const [row, col] = cell(shown[n] ?? players[n]!.pos, cols, rows)
+      {/* koin baru keluar setelah pion pelaku sampai di petaknya */}
+      {pay && players[pay.actor] && shown[pay.actor] === players[pay.actor]!.pos && (() => {
+        const spot = (side: Side): Point => {
+          if (side.player === undefined) return [size / 2, height * 0.8] // kotak Bank/Pajak/dll di bawah tengah papan
+          const [row, col] = cell(shown[side.player] ?? players[side.player]!.pos, cols, rows)
           return [center(col), center(row, tileH)]
         }
-        return <RentCoins key={rent.id} from={spot(rent.payer)} mid={[size / 2, height * 0.74]} to={spot(rent.to)} amount={rent.amount} coin={Math.max(18, side * 0.55)} onDone={() => setRent(null)} />
+        const between = !!pay.from.label || !!pay.to.label
+        return <PayCoins key={pay.id} from={spot(pay.from)} mid={[size / 2, height * (between ? 0.58 : 0.74)]} to={spot(pay.to)} fromLabel={pay.from.label} toLabel={pay.to.label} amount={pay.amount} coin={Math.max(18, side * 0.55)} onDone={donePay} />
       })()}
       {/* Pion di lapisan sendiri supaya bisa meluncur antar petak */}
       {players.map((p, n) => {
