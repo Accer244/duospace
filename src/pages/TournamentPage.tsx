@@ -6,7 +6,7 @@ import { AnnounceForm, NoticePopup, type Notice } from '@/components/tournament/
 import { LadderPanel } from '@/components/tournament/LadderPanel'
 import type { LadderState } from '@/components/game/LadderBoard'
 import { Lobby } from '@/components/tournament/Lobby'
-import { ClaimCard, ClaimList, PrizeInfo, PrizeSettings, saveTicket, type Prize } from '@/components/tournament/Prize'
+import { ClaimCard, ClaimList, PrizeInfo, PrizeSettings, saveTicket, Simulation, type Prize } from '@/components/tournament/Prize'
 import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
 
@@ -315,6 +315,7 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
           <button className={btn} onClick={() => void quit()}>{view.admin || d.status === 'done' || d.status === 'cancelled' ? 'Tutup' : 'Keluar turnamen'}</button>
         </>
       )}
+      {admin && <Simulation />}
       {admin && <ClaimList />}
       {error && <p role="alert" className="text-sm text-bad">{error}</p>}
       {!admin && <Link className="text-sm underline" to="/game">Kembali ke Game</Link>}

@@ -1263,6 +1263,18 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('klaim: turnamen dibatalkan menghapus klaim', (await guest(`prize_claim('${tc}','${tok[1]}')`)).error === 'none')
 }
 
+// Simulasi juara (051)
+{
+  const sim = async (args) => (await as(A, `select tournament_simulate(${args}) r`)).rows[0].r
+  check('simulasi: tamu ditolak', !!(await as('', 'select tournament_simulate(1)', 'anon')).error)
+  check('simulasi: robux salah ditolak', (await sim('0')).error === 'prize')
+  const r = await sim('5')
+  const c = (await as('', `select prize_claim('${r.code}','${r.token}','Uji_123',true) r`, 'anon')).rows[0].r
+  check('simulasi: juara bisa klaim', c.roblox === 'Uji_123' && c.robux === 5)
+  await sim('1, true')
+  check('simulasi: terhapus bersih', (await db.query(`select 1 from prize_claims where player = 'SIMULASI Juara' union all select 1 from tournaments where data ? 'sim'`)).rows.length === 0)
+}
+
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder', 'prize_claim')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)

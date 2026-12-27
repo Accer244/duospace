@@ -181,3 +181,37 @@ export function ClaimList() {
     </section>
   )
 }
+
+// Uji alur juara dan klaim tanpa pemain sungguhan.
+export function Simulation() {
+  const [robux, setRobux] = useState('1')
+  const [ticket, setTicket] = useState<Ticket | null>(null)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function run(clear: boolean) {
+    const client = getSupabase()
+    if (!client) return
+    setBusy(true)
+    const { data, error } = await client.rpc('tournament_simulate', { p_robux: Math.round(Number(robux)) || 0, p_clear: clear })
+    setBusy(false)
+    if (error) return setNote(error.code === 'PGRST202' ? 'Jalankan dulu supabase/051_simulasi_turnamen.sql' : 'Tidak bisa terhubung')
+    if (data.error) return setNote(data.error === 'prize' ? 'Isi Robux 1 sampai 1000000' : 'Hanya admin')
+    setTicket(clear ? null : (data as Ticket))
+    setNote(clear ? 'Data simulasi dihapus' : 'Juara simulasi dibuat. Isi klaim di bawah seperti pemain, lalu cek daftar klaim')
+  }
+  return (
+    <section className={`${card} flex flex-col gap-2`}>
+      <h2 className="text-base font-medium">🧪 Simulasi turnamen</h2>
+      <p className="text-ink-soft">Membuat juara palsu untuk menguji klaim hadiah. Tidak ada Robux yang dikirim dan turnamen asli tidak berubah.</p>
+      <label className="font-medium">Hadiah uji (Robux)
+        <input className={field} type="number" inputMode="numeric" min={1} max={1000000} value={robux} onChange={(e) => setRobux(e.target.value)} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button className={primary} disabled={busy} onClick={() => void run(false)}>Simulasikan juara</button>
+        <button className={btn} disabled={busy} onClick={() => void run(true)}>Hapus simulasi</button>
+      </div>
+      {note && <p role="status">{note}</p>}
+      {ticket && <ClaimCard key={ticket.code} {...ticket} />}
+    </section>
+  )
+}
