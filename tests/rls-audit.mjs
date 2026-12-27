@@ -1220,7 +1220,50 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('hotel: sewa rumah tidak dikali 3', r.s.msg.includes(`bayar sewa ${Math.floor((60 + r.pos * 10) / 4) * 4 * 2}`))
 }
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder')
+// Klaim hadiah juara (050)
+{
+  const call = async (q) => (await as(A, `select ${q} r`)).rows[0].r
+  const guest = async (q) => (await as('', `select ${q} r`, 'anon')).rows[0].r
+  const tok = ['7a', '8b'].map((c) => `${c.repeat(4)}-0000-0000-0000-000000000000`)
+  const baru = async () => {
+    const tc = (await call(`tournament('create')`)).code
+    for (const [i, t] of tok.entries()) await guest(`tournament('join','${tc}','${t}','Juara${i}')`)
+    return tc
+  }
+  let tc = await baru()
+  check('hadiah: tamu tidak bisa mengatur', !!(await as('', `select tournament_prize('${tc}',100,'x',24)`, 'anon')).error)
+  check('hadiah: nilai salah ditolak', (await call(`tournament_prize('${tc}',-5,'x',24)`)).error === 'prize')
+  await call(`tournament_prize('${tc}',100,'satu akun',24)`)
+  await call(`tournament('next','${tc}')`)
+  check('klaim: belum ada sebelum juara', (await guest(`prize_claim('${tc}','${tok[0]}')`)).error === 'none')
+  await call(`tournament('win','${tc}',null,'0:0')`)
+  let c = await guest(`prize_claim('${tc}','${tok[0]}')`)
+  check('klaim: juara melihat hadiahnya', c.robux === 100 && c.roblox === null && c.claim_code.length === 6)
+  check('klaim: yang kalah tidak dapat', (await guest(`prize_claim('${tc}','${tok[1]}','Budi123',true)`)).error === 'none')
+  check('klaim: wajib setuju', (await guest(`prize_claim('${tc}','${tok[0]}','Budi123',false)`)).error === 'agree')
+  check('klaim: username salah ditolak', (await guest(`prize_claim('${tc}','${tok[0]}','a b',true)`)).error === 'username' && (await guest(`prize_claim('${tc}','${tok[0]}','_abc',true)`)).error === 'username')
+  check('klaim: username tersimpan', (await guest(`prize_claim('${tc}','${tok[0]}','Budi_123',true)`)).roblox === 'Budi_123')
+  check('hadiah: terkunci setelah diisi', (await call(`tournament_prize('${tc}',5,'x',24)`)).error === 'cannot')
+  let row = (await call('prize_list()')).find((x) => x.code === tc)
+  check('klaim: admin melihat username', row.roblox === 'Budi_123' && row.player === 'Juara0')
+  check('klaim: tamu tidak bisa membaca daftar atau tabel', !!(await as('', 'select prize_list()', 'anon')).error && !!(await as('', 'select * from prize_claims', 'anon')).error)
+  check('klaim: akun lain tidak melihat', (await as(B, 'select prize_list() r')).rows[0].r.every((x) => x.code !== tc))
+  await db.exec(`delete from tournaments where code = '${tc}'`)
+  check('klaim: tetap ada setelah turnamen dihapus', (await guest(`prize_claim('${tc}','${tok[0]}')`)).roblox === 'Budi_123')
+  await call(`prize_mark('${row.id}', true)`)
+  check('klaim: setelah dikirim tidak bisa diganti', (await guest(`prize_claim('${tc}','${tok[0]}','Lain99',true)`)).error === 'sent')
+
+  tc = await baru()
+  await call(`tournament('next','${tc}')`); await call(`tournament('win','${tc}',null,'0:1')`)
+  await call(`tournament_prize('${tc}',50,'',1)`)
+  check('klaim: hadiah diatur sesudah juara', (await guest(`prize_claim('${tc}','${tok[1]}')`)).robux === 50)
+  await db.exec(`update prize_claims set deadline = now() - interval '1 minute' where tour_code = '${tc}'`)
+  check('klaim: lewat batas ditolak', (await guest(`prize_claim('${tc}','${tok[1]}','Budi123',true)`)).error === 'expired')
+  await call(`tournament_control('${tc}','cancel')`)
+  check('klaim: turnamen dibatalkan menghapus klaim', (await guest(`prize_claim('${tc}','${tok[1]}')`)).error === 'none')
+}
+
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder', 'prize_claim')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { PublicHeader } from '@/components/public/PublicHeader'
+import { ClaimCard, loadTickets } from '@/components/tournament/Prize'
 import { useAuth } from '@/hooks/useAuth'
 import { CODE_RE, normalizeCode } from '@/services/chessRoomService'
 
@@ -85,6 +86,7 @@ export function GameMenuPage() {
             </li>
           ))}
         </ul>
+        {loadTickets().map((t) => <div key={t.code + t.token} className="mt-4"><ClaimCard {...t} /></div>)}
         <JoinTournament />
       </main>
     </div>

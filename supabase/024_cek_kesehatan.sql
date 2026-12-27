@@ -20,7 +20,7 @@ declare
   v jsonb := '[]'::jsonb;
   -- Fungsi yang SENGAJA terbuka untuk tamu (samakan dengan supabase/cek_keamanan.sql dan tests/rls-audit.mjs).
   v_open text[] := array['public_story', 'public_favorites', 'public_favorite_image', 'public_access', 'check_access_pin',
-    'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder'];
+    'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder', 'prize_claim'];
   v_names text;
   v_n int;
   v_m int;
@@ -94,6 +94,8 @@ begin
     case when v_ok then 'Tabel room dan fungsi catur online ada.' else 'Belum dijalankan: supabase/030_catur_online.sql.' end);
 
   v_ok := exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_lobby');
+  v := v || public.health_row('mig-050', 'Database', 'Klaim hadiah juara (050)', case when to_regclass('public.prize_claims') is not null then 'ok' else 'bad' end,
+    'Jalankan supabase/050_klaim_hadiah.sql');
   v := v || public.health_row('mig-049', 'Database', 'Kota level 9-12 (049)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'monopoly' and prosrc like '%diganti kota%') then 'ok' else 'bad' end,
     'Jalankan supabase/049_kota.sql');
   v := v || public.health_row('mig-045', 'Database', 'Anti data dobel (045)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_kick') then 'ok' else 'bad' end,

@@ -6,10 +6,11 @@ import { AnnounceForm, NoticePopup, type Notice } from '@/components/tournament/
 import { LadderPanel } from '@/components/tournament/LadderPanel'
 import type { LadderState } from '@/components/game/LadderBoard'
 import { Lobby } from '@/components/tournament/Lobby'
+import { ClaimCard, ClaimList, PrizeInfo, PrizeSettings, saveTicket, type Prize } from '@/components/tournament/Prize'
 import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
 
-interface View { code: string; admin: boolean; me: number | null; data: { players: string[]; matches: Match[]; round: number; status: 'wait' | 'run' | 'done' | 'cancelled'; paused?: boolean; reason?: string; locked?: boolean; max?: number; money?: number; minutes?: number; champion?: number; game?: Game; notice?: Notice }; rooms: Record<string, Room | ChessRoom> | null }
+interface View { code: string; admin: boolean; me: number | null; data: { players: string[]; matches: Match[]; round: number; status: 'wait' | 'run' | 'done' | 'cancelled'; paused?: boolean; reason?: string; locked?: boolean; max?: number; money?: number; minutes?: number; champion?: number; game?: Game; notice?: Notice; prize?: Prize }; rooms: Record<string, Room | ChessRoom> | null }
 
 type Game = 'catur' | 'monopoli' | 'ular'
 const GAMES: Record<Game, string> = { catur: 'Catur', monopoli: 'Juragan Kota', ular: 'Ular Tangga' }
@@ -215,6 +216,9 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
   }
 
   const d = view?.data
+  // juara: simpan tiket klaim supaya formnya tetap bisa dibuka setelah halaman ditutup
+  const champion = !admin && !!session && d?.status === 'done' && view?.me === d.champion && !!d?.prize
+  useEffect(() => { if (champion && session) saveTicket(session) }, [champion, session])
   const chess = d?.game === 'catur'
   const property = !d?.game || d.game === 'monopoli' // uang awal dan menit hanya untuk Juragan Kota
   const mine = d?.matches.find((m) => view?.me !== null && m.ids.includes(view!.me!))
@@ -292,6 +296,9 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
               : mine.winner === null ? <button className={`${primary} min-h-14`} onClick={() => play(mine.room)}>Masuk ke pertandingan</button>
               : <p>{mine.winner === view.me ? 'Kamu lolos, tunggu babak berikutnya' : 'Kamu tersingkir, terima kasih sudah bermain'}</p>
           )}
+          {champion && <ClaimCard code={session.code} token={session.token} />}
+          {view.admin && admin && d.status !== 'cancelled' && <PrizeSettings key={view.code} code={view.code} prize={d.prize} onSaved={() => void call('state', session)} />}
+          {!admin && d.status !== 'cancelled' && !champion && <PrizeInfo prize={d.prize} />}
           {view.admin && admin && d.status !== 'cancelled' && <AnnounceForm notice={d.notice} onSend={announce} />}
           {!view.admin && <NoticePopup notice={d.notice} />}
           {d.status === 'cancelled' && <p role="status" className="rounded-xl border-2 border-bad p-4 text-center font-medium">Turnamen dibatalkan, tidak ada pemenang.{d.reason ? ` Alasan: ${d.reason}` : ''}</p>}
@@ -306,6 +313,7 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
           <button className={btn} onClick={() => void quit()}>{view.admin || d.status === 'done' || d.status === 'cancelled' ? 'Tutup' : 'Keluar turnamen'}</button>
         </>
       )}
+      {admin && <ClaimList />}
       {error && <p role="alert" className="text-sm text-bad">{error}</p>}
       {!admin && <Link className="text-sm underline" to="/game">Kembali ke Game</Link>}
     </div>
