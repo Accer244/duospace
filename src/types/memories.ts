@@ -15,6 +15,7 @@ export interface StorySettings {
 }
 
 export interface StoryData {
+  hidden?: boolean
   settings: StorySettings | null
   chapters: StoryChapter[]
 }

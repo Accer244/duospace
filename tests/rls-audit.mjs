@@ -1356,6 +1356,19 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   await db.query(`delete from monopoly_rooms where code='BERKAL'`); await db.query(`delete from tournaments where code='BKTOUR'`)
 }
 
+// Sembunyikan cerita dan favorit (056)
+{
+  const guest = async (fn) => (await as('', `select ${fn}() r`, 'anon')).rows[0].r
+  check('sembunyi: tamu tidak bisa mengatur', !!(await as('', 'select front_visibility(true, true)', 'anon')).error)
+  await as(A, 'select front_visibility(true, true)')
+  const s = await guest('public_story')
+  check('sembunyi: cerita tidak dikirim ke tamu', s.hidden === true && !s.settings && !s.chapters)
+  check('sembunyi: favorit kosong untuk tamu', (await guest('public_favorites')).photos.length === 0)
+  check('sembunyi: anggota tetap menerima cerita', Array.isArray((await as(A, 'select public_story() r')).rows[0].r.chapters))
+  await as(A, 'select front_visibility(false, false)')
+  check('sembunyi: tampil lagi', (await guest('public_story')).hidden === false)
+}
+
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder', 'prize_claim', 'monopoly_auction')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)

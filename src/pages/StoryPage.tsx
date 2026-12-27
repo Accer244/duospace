@@ -1,6 +1,6 @@
 import { ArrowRight, Heart } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Navigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { PublicHeader } from '@/components/public/PublicHeader'
 import { LoginLink } from '@/components/public/LoginGate'
 import { PublicChat } from '@/components/public/PublicChat'
@@ -112,7 +112,7 @@ export function StoryPage() {
   // Anggota yang sudah masuk langsung ke Beranda, kecuali melihat pratinjau dari halaman Cerita.
   if (session && !preview) return <Navigate to="/dashboard" replace />
 
-  const { title, intro, since, chapters, closing } = view
+  const { title, intro, since, chapters, closing, hidden } = view
   const photos = favorites?.photos ?? []
   const latest = chapters.length > 0 ? chapters.reduce((a, b) => (b.date > a.date ? b : a)) : null
   return (
@@ -121,7 +121,7 @@ export function StoryPage() {
 
       <main>
         <section aria-label="Ringkasan" className="mx-auto grid max-w-5xl gap-4 px-4 pt-8 pb-12 sm:px-6 sm:pt-12 lg:grid-cols-3">
-          <div className={cn('rounded-3xl border border-line bg-surface p-6 sm:p-10 lg:col-span-2', photos.length > 0 && 'lg:row-span-2')}>
+          <div className={cn('rounded-3xl border border-line bg-surface p-6 sm:p-10', hidden && photos.length === 0 ? 'lg:col-span-3' : 'lg:col-span-2', photos.length > 0 && 'lg:row-span-2')}>
             <h1 className="story-rise text-[2.25rem] sm:text-5xl" style={{ animationDelay: '300ms' }}>
               {title}
             </h1>
@@ -133,6 +133,14 @@ export function StoryPage() {
             <div className="story-rise" style={{ animationDelay: '600ms' }}>
               <Together since={since} className="mt-8" />
             </div>
+            {hidden && (
+              <>
+                <p className="mt-4 max-w-xl text-lg text-ink-soft">Ajak temanmu dan mainkan Catur, Juragan Kota, atau Ular Tangga.</p>
+                <Link to="/game" className="mt-8 inline-flex min-h-12 items-center gap-2 rounded-xl bg-sky-deep px-7 font-medium text-on-accent">
+                  Mulai bermain <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              </>
+            )}
           </div>
 
           {latest && (
@@ -167,7 +175,7 @@ export function StoryPage() {
           )}
         </section>
 
-        <section id="perjalanan" aria-label="Perjalanan kami" className="mx-auto max-w-5xl scroll-mt-20 px-4 pb-16 sm:px-6">
+        {!hidden && <section id="perjalanan" aria-label="Perjalanan kami" className="mx-auto max-w-5xl scroll-mt-20 px-4 pb-16 sm:px-6">
           {chapters.length === 0 ? (
             <p className="mx-auto max-w-md rounded-3xl border border-dashed border-line p-6 text-center text-ink-soft">
               Cerita belum ditulis.
@@ -179,7 +187,7 @@ export function StoryPage() {
               ))}
             </ol>
           )}
-        </section>
+        </section>}
 
         {photos.length > 0 && (
           <section aria-labelledby="favorit-judul" className="border-t border-line/60 bg-surface-2/40 px-4 py-16 sm:px-6">
@@ -216,7 +224,7 @@ export function StoryPage() {
           </section>
         )}
 
-        <section className="mx-auto max-w-2xl px-4 pt-16 pb-24 text-center sm:px-6">
+        {!hidden && <section className="mx-auto max-w-2xl px-4 pt-16 pb-24 text-center sm:px-6">
           <Reveal>
             <Heart className="mx-auto size-6 text-sky-deep" aria-hidden="true" />
             {closing && <p className="mt-4 whitespace-pre-line text-lg">{closing}</p>}
@@ -229,7 +237,7 @@ export function StoryPage() {
               </div>
             )}
           </Reveal>
-        </section>
+        </section>}
       </main>
       <PublicChat canModerate={!!session} />
       <PhotoViewer items={photos} index={open} load={fetchPublicFavoriteImage} onIndex={setOpen} onClose={() => setOpen(null)} />

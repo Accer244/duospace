@@ -9,6 +9,7 @@ export interface StoryView {
   intro: string
   since: string
   closing: string
+  hidden?: boolean
   chapters: { key: string; date: string; title: string; text: string; src: string | null }[]
 }
 
@@ -39,6 +40,9 @@ function fromFile(): StoryView {
   }
 }
 
+// Tampilan netral saat cerita disembunyikan (atau gagal dimuat, supaya tidak ada yang bocor).
+const BLANK: StoryView = { title: 'Selamat datang', intro: '', since: '', closing: '', chapters: [], hidden: true }
+
 /** Memuat cerita dari database; bila kosong atau gagal (mis. migrasi belum dijalankan), pakai isi file. */
 export function useStoryView() {
   const [view, setView] = useState<StoryView | null>(null)
@@ -51,6 +55,7 @@ export function useStoryView() {
     }
     fetchStory().then(
       (data) => {
+        if (data.hidden) return done(BLANK)
         if (!data.settings && data.chapters.length === 0) return done(fromFile())
         done({
           title: data.settings?.title ?? 'Cerita Kami',
@@ -60,7 +65,7 @@ export function useStoryView() {
           chapters: data.chapters.map((c) => ({ key: c.id, date: c.date, title: c.title, text: c.text, src: c.image })),
         })
       },
-      () => done(fromFile()),
+      () => done(BLANK),
     )
     return () => {
       alive = false

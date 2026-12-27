@@ -1,3 +1,4 @@
+import { VisibilityCard } from '@/components/story/VisibilityCard'
 import { BookHeart, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { AccessManager } from '@/components/story/AccessManager'
@@ -188,6 +189,7 @@ function StoryEditor({ workspaceId }: { workspaceId: string }) {
         ? !error && <Skeleton className="h-40" aria-busy="true" />
         : (
           <div className="space-y-6">
+            <VisibilityCard />
             <Card>
               <h2>Pengaturan cerita</h2>
               <SettingsForm

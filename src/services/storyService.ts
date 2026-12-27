@@ -10,7 +10,7 @@ function unwrap<T>({ data, error }: { data: unknown; error: unknown }): T {
 /** Cerita untuk halaman depan. Bisa dipanggil tamu (anon) maupun anggota. */
 export async function fetchStory(): Promise<StoryData> {
   const raw = unwrap<Partial<StoryData> | null>(await getSupabase().rpc('public_story'))
-  return { settings: raw?.settings ?? null, chapters: raw?.chapters ?? [] }
+  return { hidden: raw?.hidden ?? false, settings: raw?.settings ?? null, chapters: raw?.chapters ?? [] }
 }
 
 export async function saveStorySettings(workspaceId: string, s: StorySettings, original?: object | null): Promise<void> {
