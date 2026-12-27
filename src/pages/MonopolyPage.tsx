@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { getSupabase } from '@/lib/supabase'
 import { newToken } from '@/services/chessRoomService'
 import { TournamentNotice } from '@/components/tournament/Announcement'
+import { Money } from '@/components/monopoly/Money'
 import { Reactions } from '@/components/monopoly/Reactions'
 import { REGIONS, Pawn, Board, COLORS, NAMES, priceOf, SPECIAL, type Player } from '@/components/monopoly/Board'
 import { botRpc, createBotRoom, useBotTurn } from '@/lib/bots'
@@ -339,7 +340,7 @@ export function MonopolyPage() {
                   <Pawn color={COLORS[i]!} className="h-6 w-[18px] shrink-0 max-sm:h-4 max-sm:w-3" />
                   <span className="truncate">{p.name}{i === me ? ' (kamu)' : ''}</span>
                 </p>
-                <p className={`font-medium tabular-nums ${wide ? 'shrink-0 text-sm' : 'text-xl max-sm:text-base'}`}>{p.money}</p>
+                <p className={`font-medium tabular-nums ${wide ? 'shrink-0 text-sm' : 'text-xl max-sm:text-base'}`}><Money value={p.money} /></p>
                 {!p.out && p.from !== undefined && p.from !== p.pos && <p className={`truncate text-xs max-sm:hidden ${wide ? 'hidden' : ''}`}>{NAMES[p.from]} → {NAMES[p.pos]}</p>}
                 <p className={`text-xs text-ink-soft max-sm:hidden ${wide ? 'hidden' : ''}`}>{p.out ? 'Keluar' : p.jail ? `Di penjara, gagal ${p.tries ?? 0}/3` : `${worth(i)} kota`}</p>
               </li>

@@ -619,3 +619,5 @@ Tahap 3 — Authentication & dua pengguna.
   - Berkas: `lib/bots.ts` (baru), `MonopolyPage.tsx`, `LadderPage.tsx`, `GameMenuPage.tsx`, `047_ular_tangga.sql` (hapus room kosong, WAJIB dijalankan ulang), tes.
   - Uji: build, lint 0 error, test:rls 637, simulasi 600 langkah keputusan komputer Juragan Kota tanpa galat, browser server tiruan. BELUM: Supabase asli, HP asli.
   - Paket terbaru: `turnamen-v10-komputer.zip`.
+- Diskusi 26 Des 2026: konfirmasi ke user, lawan komputer hanya ada di main biasa (Juragan Kota, Ular Tangga, Catur), tidak ada di turnamen.
+- Diskusi 26 Des 2026 (DIBUAT): uang di kartu pemain Juragan Kota berhitung turun/naik (1-2 detik), merah saat berkurang, hijau saat bertambah, dengan label selisih. Berkas: `monopoly/Money.tsx` (baru), `MonopolyPage.tsx`. Tanpa SQL baru. Uji: build, lint 0 error, browser server tiruan tegak dan miring. Belum di HP asli. Paket terbaru: `turnamen-v11-uang.zip`.
