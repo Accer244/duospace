@@ -8,7 +8,7 @@ begin
   if not exists (select 1 from public.workspace_members w where w.user_id = auth.uid()) then return jsonb_build_object('error', 'admin'); end if;
   if not p_clear and coalesce(p_robux, 0) not between 1 and 1000000 then return jsonb_build_object('error', 'prize'); end if;
   -- simulasi lama dibuang dulu, turnamen asli tidak disentuh
-  delete from public.prize_claims c where c.owner = auth.uid() and c.player = 'SIMULASI Juara';
+  delete from public.prize_claims c where c.owner = auth.uid() and c.player = 'SIMULASI Juara' and c.terms = 'Uji coba, tidak ada Robux yang dikirim';
   delete from public.tournaments t where t.owner = auth.uid() and t.data ? 'sim';
   if p_clear then return jsonb_build_object('ok', true); end if;
   select string_agg(substr(abc, 1 + floor(random() * 32)::int, 1), '') into v_code from generate_series(1, 6);
