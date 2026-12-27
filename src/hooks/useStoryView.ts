@@ -41,7 +41,7 @@ function fromFile(): StoryView {
 }
 
 // Tampilan netral saat cerita disembunyikan (atau gagal dimuat, supaya tidak ada yang bocor).
-const BLANK: StoryView = { title: 'Selamat datang', intro: '', since: '', closing: '', chapters: [], hidden: true }
+export const BLANK: StoryView = { title: 'Selamat datang', intro: '', since: '', closing: '', chapters: [], hidden: true }
 
 /** Memuat cerita dari database; bila kosong atau gagal (mis. migrasi belum dijalankan), pakai isi file. */
 export function useStoryView() {
@@ -55,9 +55,10 @@ export function useStoryView() {
     }
     fetchStory().then(
       (data) => {
-        if (data.hidden) return done(BLANK)
+        if (data.hidden && !data.settings && data.chapters.length === 0) return done(BLANK)
         if (!data.settings && data.chapters.length === 0) return done(fromFile())
         done({
+          hidden: data.hidden,
           title: data.settings?.title ?? 'Cerita Kami',
           intro: data.settings?.intro ?? '',
           since: data.settings?.since ?? '',

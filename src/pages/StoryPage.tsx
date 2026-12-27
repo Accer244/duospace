@@ -9,7 +9,7 @@ import { Reveal } from '@/components/public/Reveal'
 import { Spinner } from '@/components/ui/Spinner'
 import { useAuth } from '@/hooks/useAuth'
 import { useNow } from '@/hooks/useNow'
-import { DAY, keyTime, useStoryView, validKey, type StoryView } from '@/hooks/useStoryView'
+import { BLANK, DAY, keyTime, useStoryView, validKey, type StoryView } from '@/hooks/useStoryView'
 import { env } from '@/lib/env'
 import { fetchPublicFavoriteImage, fetchPublicFavorites } from '@/services/favoriteService'
 import { DEFAULT_FAVORITE_TITLE, type FavoritesData } from '@/types/favorites'
@@ -112,7 +112,7 @@ export function StoryPage() {
   // Anggota yang sudah masuk langsung ke Beranda, kecuali melihat pratinjau dari halaman Cerita.
   if (session && !preview) return <Navigate to="/dashboard" replace />
 
-  const { title, intro, since, chapters, closing, hidden } = view
+  const { title, intro, since, chapters, closing, hidden } = view.hidden ? BLANK : view
   const photos = favorites?.photos ?? []
   const latest = chapters.length > 0 ? chapters.reduce((a, b) => (b.date > a.date ? b : a)) : null
   return (
