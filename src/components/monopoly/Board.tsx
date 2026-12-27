@@ -42,7 +42,7 @@ function cell(i: number, cols: number, rows: number): [number, number] {
 }
 const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]
 
-// Empat posisi bangunan di sekeliling petak: rumah (level 1-4) atau hotel (level 5-8).
+// Empat posisi bangunan di sekeliling petak: rumah (level 1-4), hotel (5-8), atau kota (9-12).
 const HOUSES = ['left-[0.1em] top-[0.65em]', 'right-[0.1em] top-[0.65em]', 'right-[0.1em] bottom-[0.15em]', 'left-[0.1em] bottom-[0.15em]']
 
 function House({ color, delay, className }: { color: string; delay: number; className: string }) {
@@ -158,6 +158,16 @@ function usePayments(now: Snapshot) {
   return [queue[0], () => setQueue((q) => q.slice(1))] as const
 }
 
+// Kota: deretan gedung pencakar langit.
+function City({ color, className }: { color: string; className: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={`pointer-events-none absolute size-[1.5em] motion-safe:animate-[build_.7s_cubic-bezier(.3,1.6,.5,1)_both] ${className}`}>
+      <path d="M1 23V11h6V5h3V1h4v4h3v10h6v8z" fill={color} stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M3 14h2v2H3zm0 4h2v2H3zm7-10h4v2h-4zm0 4h4v2h-4zm0 4h4v2h-4zm9 2h2v2h-2z" fill="#ffd966" />
+    </svg>
+  )
+}
+
 interface Props {
   players: Player[]
   owner: Record<string, number>
@@ -219,7 +229,9 @@ export function Board({ players, owner, level, turn, size, dice, rolling, round,
             {!special && <span className="mt-[0.2em] text-[0.8em] opacity-70">{priceOf(i)}</span>}
             {own !== undefined && ((level?.[i] ?? 1) < 5
               ? HOUSES.slice(0, level?.[i] ?? 1).map((pos, h) => <House key={`${own}-${h}`} color={COLORS[own]!} delay={0} className={pos} />)
-              : HOUSES.slice(0, (level?.[i] ?? 5) - 4).map((pos, h) => <Hotel key={`${own}-h${h}`} color={COLORS[own]!} className={pos} />))}
+              : (level?.[i] ?? 5) < 9
+                ? HOUSES.slice(0, (level?.[i] ?? 5) - 4).map((pos, h) => <Hotel key={`${own}-h${h}`} color={COLORS[own]!} className={pos} />)
+                : HOUSES.slice(0, (level?.[i] ?? 9) - 8).map((pos, h) => <City key={`${own}-k${h}`} color={COLORS[own]!} className={pos} />))}
             {left.map(({ n }, k) => <span key={n} aria-hidden="true" className="pointer-events-none absolute rounded-[0.5em] border-[0.22em] border-dashed" style={{ inset: `${k * 0.25}em`, borderColor: COLORS[n] }} />)}
             {left.length > 0 && (
               <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 flex justify-center gap-[0.1em]">
