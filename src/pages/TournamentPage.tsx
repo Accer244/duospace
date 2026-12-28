@@ -1,3 +1,4 @@
+import { JackpotControl } from '@/components/monopoly/Extras'
 import { MenuToggle } from '@/components/tournament/MenuToggle'
 import { AuctionControl } from '../components/monopoly/Auction'
 import { EventControl } from '../components/monopoly/CityEvent'
@@ -305,7 +306,7 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
           {view.admin && admin && d.status !== 'cancelled' && <PrizeSettings key={view.code} code={view.code} prize={d.prize} onSaved={() => void call('state', session)} />}
           {!admin && d.status !== 'cancelled' && !champion && <PrizeInfo prize={d.prize} />}
           {view.admin && admin && d.status !== 'cancelled' && <AnnounceForm notice={d.notice} onSend={announce} />}
-          {view.admin && admin && property && d.status === 'run' && <><EventControl key={view.code} code={view.code} /><AuctionControl key={`a${view.code}`} code={view.code} /></>}
+          {view.admin && admin && property && d.status === 'run' && <><EventControl key={view.code} code={view.code} /><AuctionControl key={`a${view.code}`} code={view.code} /><JackpotControl key={`j${view.code}`} code={view.code} /></>}
           {!view.admin && <NoticePopup notice={d.notice} />}
           {d.status === 'cancelled' && <p role="status" className="rounded-xl border-2 border-bad p-4 text-center font-medium">Turnamen dibatalkan, tidak ada pemenang.{d.reason ? ` Alasan: ${d.reason}` : ''}</p>}
           {d.status === 'run' && d.paused && <p role="status" className="rounded-xl bg-[#ffd966] p-4 text-center font-medium text-[#10262f]">⏸ Turnamen dijeda admin</p>}

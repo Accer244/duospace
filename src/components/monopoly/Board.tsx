@@ -174,6 +174,7 @@ interface Props {
   level?: Record<string, number>
   turn: number
   size: number
+  jackpot?: number
   fx?: { type: 'banjir' | 'festival' | 'diskon'; cells: number[] }
   dice?: number[]
   rolling: boolean
@@ -198,7 +199,7 @@ function TimeLeft({ until, at }: { until: number; at?: number }) {
   return <p role="timer" className="text-[1.4em] font-medium tabular-nums">⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</p>
 }
 
-export function Board({ players, owner, level, turn, size, dice, rolling, round, picked, onPick, deadline, pausedAt, tall, wideHeight, onRoll, msg = '', fx }: Props) {
+export function Board({ players, owner, level, turn, size, dice, rolling, round, picked, onPick, deadline, pausedAt, tall, wideHeight, onRoll, msg = '', fx, jackpot }: Props) {
   const shown = useWalk(players)
   const [pay, donePay] = usePayments({ msg, turn, players, owner, dice })
   // Titik tengah petak dalam piksel, mengikuti padding 0.5em dan jarak 0.2em pada grid.
@@ -250,6 +251,7 @@ export function Board({ players, owner, level, turn, size, dice, rolling, round,
         <div className={`relative flex flex-col items-center ${wide ? 'gap-[0.5em]' : 'gap-[0.8em]'}`}>
         <p className="rounded-full bg-white px-[0.8em] py-[0.25em] text-[2.2em] font-medium leading-none shadow-[0_0.18em_0_#f0a53a]">Juragan Kota</p>
         <p className="rounded-full bg-white/85 px-[0.9em] font-medium">Putaran {round}</p>
+        {!!jackpot && <p className="rounded-full bg-[#ffd966] px-[0.9em] font-medium text-[#10262f]">💰 Jackpot {jackpot}</p>}
         {deadline && <TimeLeft until={deadline} at={pausedAt} />}
         {onRoll ? (
           <button type="button" onClick={onRoll} aria-label="Lempar dadu" className="flex flex-col items-center gap-[0.5em] rounded-[1em] bg-white/70 p-[0.6em] ring-[0.2em] ring-[#f0a53a] active:scale-95">

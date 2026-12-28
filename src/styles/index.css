@@ -368,3 +368,14 @@
 @keyframes ev-jump { to { transform: translateY(-45%) scale(1.25) rotate(-12deg); } }
 @keyframes ev-swing { from { transform: rotate(-25deg); } to { transform: rotate(25deg); } }
 @media (prefers-reduced-motion: reduce) { .ev-pop, .ev-cell, .ev-cell::before, .ev-cell > i { animation: none !important; } }
+
+/* Piagam penghargaan dan lencana jackpot */
+.aw { container-type: inline-size; width: 100%; max-width: 40rem; display: flex; flex-direction: column; align-items: center; gap: .6rem; padding: 1.25rem; border-radius: 1.5rem; border: 3px solid #ffd966; background: linear-gradient(160deg, #1d2b53, #3b2a6b); color: #fff; text-align: center; }
+.aw ul { display: grid; gap: .6rem; width: 100%; }
+.aw li { display: flex; align-items: center; gap: .8rem; padding: .75rem; border-radius: 1rem; background: rgb(255 255 255 / .1); text-align: left; min-width: 0; }
+.aw li > span { font-size: 2rem; }
+@container (min-width: 30rem) { .aw ul { grid-auto-flow: column; grid-auto-columns: 1fr; } .aw li { flex-direction: column; text-align: center; } }
+.jp { display: flex; align-items: center; gap: .5em; padding: .15em .9em; border-radius: 99px; border: 2px solid #fff; background: linear-gradient(90deg, #ffb300, #ffe27a, #ffb300); color: #3d2600; box-shadow: 0 2px 8px rgb(0 0 0 / .25); animation: jp-glow 1.6s ease-in-out infinite; }
+.jp b { font-size: 1.35em; }
+@keyframes jp-glow { 50% { box-shadow: 0 0 14px 4px rgb(255 190 0 / .7); } }
+@media (prefers-reduced-motion: reduce) { .jp { animation: none; } }

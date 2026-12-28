@@ -1379,6 +1379,25 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   await as(A, 'select game_menu(false)')
 }
 
+// Jackpot dan catatan sewa (058)
+{
+  const get = async () => (await db.query(`select state from monopoly_rooms where code='JACKPT'`)).rows[0].state
+  const pl = (n, pos, money) => ({ name: n, pos, money, out: false, jail: false })
+  const put = (ps) => db.query(`update monopoly_rooms set state = jsonb_set(state, '{players}', '${JSON.stringify(ps)}') where code='JACKPT'`)
+  await db.query(`insert into monopoly_rooms (code, tokens, state) values ('JACKPT', array[gen_random_uuid()], '${JSON.stringify({ turn: 0, phase: 'done', msg: 'm', owner: { 3: 1 }, players: [pl('A', 0, 500), pl('B', 0, 500)] })}')`)
+  await db.query(`insert into tournaments (code, owner, tokens, data) values ('JPTOUR', '${A}', '{}', '{"status":"run","matches":[{"room":"JACKPT","winner":null}]}')`)
+  check('jackpot: tamu ditolak', !!(await as('', "select tournament_jackpot('JPTOUR', true)", 'anon')).error)
+  await as(A, "select tournament_jackpot('JPTOUR', true)")
+  await put([pl('A', 4, 400), pl('B', 0, 500)])
+  check('jackpot: pajak masuk', (await get()).jackpot === 100)
+  await put([pl('A', 20, 400), pl('B', 0, 500)])
+  check('jackpot: diambil di Warung', (await get()).players[0].money === 500 && (await get()).jackpot === 0)
+  await put([pl('A', 3, 480), pl('B', 0, 520)])
+  const st = (await get()).stats
+  check('sewa tercatat', st.paid['0'] === 20 && st.got['1'] === 20)
+  await db.query(`delete from monopoly_rooms where code='JACKPT'`); await db.query(`delete from tournaments where code='JPTOUR'`)
+}
+
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder', 'prize_claim', 'monopoly_auction', 'game_menu')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)

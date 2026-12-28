@@ -1,3 +1,4 @@
+import { Awards } from '@/components/monopoly/Extras'
 import { AuctionPopup, type AuctionState } from '../components/monopoly/Auction'
 import { EventPopup, type CityEventState } from '../components/monopoly/CityEvent'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -12,7 +13,7 @@ import { REGIONS, Pawn, Board, COLORS, NAMES, priceOf, SPECIAL, type Player } fr
 import { botRpc, createBotRoom, useBotTurn } from '@/lib/bots'
 import { playDice, setSound, soundOn, unlockSound, playEffect } from '@/lib/diceSound'
 
-interface State { players: Player[]; owner: Record<string, number>; level?: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'sell' | 'auction' | 'end'; msg: string; dice?: number[]; winner?: number; paused?: number; cancelled?: boolean; deadline?: number; log?: string[]; event?: CityEventState; auction?: AuctionState }
+interface State { players: Player[]; owner: Record<string, number>; level?: Record<string, number>; turn: number; round: number; phase: 'wait' | 'roll' | 'buy' | 'sell' | 'auction' | 'end'; msg: string; dice?: number[]; winner?: number; paused?: number; cancelled?: boolean; deadline?: number; log?: string[]; event?: CityEventState; auction?: AuctionState; jackpot?: number; stats?: { got?: Record<string, number>; paid?: Record<string, number> } }
 interface Room { code: string; me: number; state: State; idle?: number }
 
 const KEY = 'duospace-monopoly'
@@ -339,7 +340,7 @@ export function MonopolyPage() {
       {tall && turnHint && <p role="status" className="rounded-xl bg-[#ffd966] p-3 text-center text-sm font-medium text-[#10262f]">Putar HP kamu ke samping. Pastikan rotasi otomatis aktif.</p>}
       <div className={`flex min-h-0 min-w-0 flex-1 gap-2 ${wide ? 'flex-row' : 'flex-col max-sm:flex-none lg:flex-row'}`}>
         <div ref={view} className={`min-w-0 flex-1 ${wide ? 'min-h-0 overflow-hidden p-1' : 'min-h-[18rem] overflow-auto max-sm:flex-none'}`} style={{ touchAction: 'pan-x pan-y' }}>
-          <Board fx={s.event && s.round >= s.event.from && s.round <= s.event.to ? s.event : undefined} tall={tall && !wide} wideHeight={wide ? wideHeight - 8 : undefined} onRoll={canTap ? () => { setPicked(null); void act('roll') } : undefined} players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={wide ? size - 8 : size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} deadline={s.phase === 'end' ? undefined : s.deadline} pausedAt={s.paused} picked={picked} onPick={setPicked} msg={s.msg} />
+          <Board jackpot={s.jackpot} fx={s.event && s.round >= s.event.from && s.round <= s.event.to ? s.event : undefined} tall={tall && !wide} wideHeight={wide ? wideHeight - 8 : undefined} onRoll={canTap ? () => { setPicked(null); void act('roll') } : undefined} players={s.players} owner={s.owner} level={s.level} turn={s.turn} size={wide ? size - 8 : size * zoom} rolling={rolling} dice={room.state.dice} round={s.round} deadline={s.phase === 'end' ? undefined : s.deadline} pausedAt={s.paused} picked={picked} onPick={setPicked} msg={s.msg} />
         </div>
         <aside className={`flex shrink-0 flex-col ${wide ? 'min-h-0 w-48 gap-1 overflow-y-auto' : 'gap-2 max-sm:contents lg:min-h-0 lg:w-72 lg:overflow-y-auto'}`}>
           <ul className={wide ? 'grid shrink-0 gap-1' : 'grid grid-cols-2 gap-2 max-sm:-order-1 max-sm:grid-cols-4 max-sm:gap-1 lg:grid-cols-1'}>
@@ -403,6 +404,7 @@ export function MonopolyPage() {
           </details>
         </aside>
       </div>
+      {s.phase === 'end' && !moving && !shown?.cancelled && <Awards state={s} />}
       {s.phase === 'end' && !moving && (
         <div role="dialog" aria-modal="true" aria-label="Hasil akhir" className="fixed inset-0 z-[70] flex overflow-y-auto bg-black/70 p-4">
           <div className="m-auto flex w-full max-w-sm flex-col gap-3 rounded-[20px] bg-surface p-5 text-ink shadow-2xl">
