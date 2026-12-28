@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { PublicHeader } from '@/components/public/PublicHeader'
 import { ClaimCard, loadTickets } from '@/components/tournament/Prize'
 import { useAuth } from '@/hooks/useAuth'
+import { getSupabase } from '@/lib/supabase'
 import { CODE_RE, normalizeCode } from '@/services/chessRoomService'
 
 const GAMES = [
@@ -63,6 +64,15 @@ function JoinTournament() {
 export function GameMenuPage() {
   const { session } = useAuth()
   const [params] = useSearchParams()
+  // null = belum tahu; gagal dimuat dianggap tampil
+  const [hideTour, setHideTour] = useState<boolean | null>(null)
+  useEffect(() => {
+    try {
+      void getSupabase().rpc('game_menu', { p_hide: null }).then(({ data }) => setHideTour(data?.hide_tour === true))
+    } catch {
+      setHideTour(false)
+    }
+  }, [])
   // Tautan undangan catur lama (/game?room=KODE) tetap berfungsi.
   if (params.has('room')) return <Navigate to={`/catur?${params.toString()}`} replace />
 
@@ -87,7 +97,7 @@ export function GameMenuPage() {
           ))}
         </ul>
         {loadTickets().map((t) => <div key={t.code + t.token} className="mt-4"><ClaimCard {...t} /></div>)}
-        <JoinTournament />
+        {(hideTour === false || params.has('kode')) && <JoinTournament />}
       </main>
     </div>
   )

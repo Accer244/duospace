@@ -1,3 +1,4 @@
+import { MenuToggle } from '@/components/tournament/MenuToggle'
 import { AuctionControl } from '../components/monopoly/Auction'
 import { EventControl } from '../components/monopoly/CityEvent'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -318,6 +319,7 @@ export function TournamentPage({ admin = false }: { admin?: boolean }) {
           <button className={btn} onClick={() => void quit()}>{view.admin || d.status === 'done' || d.status === 'cancelled' ? 'Tutup' : 'Keluar turnamen'}</button>
         </>
       )}
+      {admin && <MenuToggle />}
       {admin && <Simulation />}
       {admin && <ClaimList />}
       {error && <p role="alert" className="text-sm text-bad">{error}</p>}
