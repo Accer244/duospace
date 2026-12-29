@@ -66,9 +66,9 @@
   .lb-slot { height: 6.5rem; }
 }
 
-/* HP miring: papan di kiri setinggi layar, sisanya di kanan */
-@media (orientation: landscape) and (max-height: 540px) {
-  .lb-col { max-width: none; width: auto; display: grid; grid-template-columns: calc(100dvh - 1rem) 17rem; grid-template-rows: auto auto 1fr auto; column-gap: .75rem; align-content: start; }
+/* Layar melebar (laptop dan HP miring): papan di kiri setinggi layar, sisanya di kanan */
+@media (orientation: landscape) {
+  .lb-col { max-width: none; width: auto; display: grid; grid-template-columns: min(calc(100dvh - 1rem), calc(100vw - 19rem)) 17rem; grid-template-rows: auto auto 1fr auto; column-gap: .75rem; align-content: start; }
   .lb-main { display: contents; }
   .lb-board { grid-column: 1; grid-row: 1 / span 4; align-self: start; }
   .lb-head { grid-column: 2; grid-row: 1; min-height: 3rem; }
@@ -84,4 +84,16 @@
   .lb-col > .lb-row { grid-column: 2; grid-row: 4; }
   .lb-col > .lb-row .lb-btn { padding: 0 .5rem; font-size: .75rem; }
   .lb-panel { position: fixed; inset: auto .5rem .5rem auto; width: 18rem; max-height: 90dvh; overflow: auto; z-index: 40; }
+}
+
+/* Laptop: kolom kanan lebih lega */
+@media (orientation: landscape) and (min-height: 541px) {
+  .lb-col { grid-template-columns: min(calc(100dvh - 1rem), calc(100vw - 25rem)) 22rem; column-gap: 1.25rem; align-self: center; }
+  .lb-head { min-height: 5rem; }
+  .lb-logo { font-size: 2rem; }
+  .lb-main .lb-box { font-size: .8rem; }
+  .lb-main .lb-box > b, .lb-main .lb-box > div { font-size: 1.2rem; min-height: 3rem; }
+  .lb-main .lb-box .lb-mini span { width: .6rem; height: .6rem; }
+  .lb-slot { height: 7.5rem; }
+  .lb-mini span { width: 1.2rem; height: 1.2rem; }
 }
