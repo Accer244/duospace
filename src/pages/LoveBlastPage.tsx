@@ -19,6 +19,8 @@ export function LoveBlastPage() {
   const [panel, setPanel] = useState<'' | 'photos' | 'settings'>('')
   const [paused, setPaused] = useState(false)
   const [note, setNote] = useState('')
+  const [float, setFloat] = useState<{ left: number; top: number; size: number } | null>(null)
+  const boardRef = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null)
   const audio = useRef<AudioContext | null>(null)
 
@@ -72,20 +74,41 @@ export function LoveBlastPage() {
     beep(res.lines ? 660 + res.combo * 110 : 330)
   }
 
-  // geser balok: di layar sentuh titik taruh dinaikkan supaya tidak tertutup jari
-  const under = (e: PointerEvent) => {
-    const el = document.elementFromPoint(e.clientX, e.clientY - (e.pointerType === 'touch' ? 56 : 0))
-    return Number((el as HTMLElement | null)?.dataset.lb ?? -1)
+  // Geser balok: balok melayang seukuran petak papan. Di layar sentuh ia berada di atas jari,
+  // dan menempel ke tempat muat terdekat (maksimal satu petak) supaya tidak harus pas sekali.
+  function aim(e: PointerEvent) {
+    const el = boardRef.current
+    const current = hand[pick]
+    if (!el || !current) return null
+    const box = el.getBoundingClientRect()
+    const size = (box.width - 14) / N
+    const rows = current.shape.split('/')
+    const left = e.clientX - (rows[0]!.length * size) / 2
+    const top = e.clientY - (e.pointerType === 'mouse' ? (rows.length * size) / 2 : rows.length * size + 40)
+    const col = (left - box.left - 7) / size
+    const row = (top - box.top - 7) / size
+    let cell = -1
+    let near = 1.2
+    for (let i = 0; i < N * N; i++) {
+      const gap = Math.hypot((i % N) - col, Math.floor(i / N) - row)
+      if (gap < near && spots(board, current.shape, i)) { near = gap; cell = i }
+    }
+    return { left, top, size, cell }
   }
   function move(e: PointerEvent) {
     const d = drag.current
-    if (!d || (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8)) return
+    if (!d || (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6)) return
     d.moved = true
-    setAt(under(e))
+    const to = aim(e)
+    if (!to) return
+    setFloat(to)
+    setAt(to.cell)
   }
+  const stop = () => { drag.current = null; setFloat(null); setAt(-1) }
   function up(e: PointerEvent) {
-    if (drag.current?.moved) drop(under(e))
-    drag.current = null
+    const to = drag.current?.moved ? aim(e) : null
+    stop()
+    if (to) drop(to.cell)
   }
 
   async function add(e: ChangeEvent<HTMLInputElement>, replace?: number) {
@@ -132,7 +155,7 @@ export function LoveBlastPage() {
           </div>
         </header>
         <div className="lb-main">
-        <div className="lb-board" onPointerLeave={() => setAt(-1)}>
+        <div ref={boardRef} className="lb-board" onPointerLeave={() => setAt(-1)}>
           {board.map((v, i) => {
             const ghost = !!preview?.includes(i)
             return (
@@ -155,7 +178,7 @@ export function LoveBlastPage() {
           {hand.map((p, i) => (
             <button key={i} type="button" className="lb-slot" disabled={!p} aria-label={`Balok ${i + 1}`} aria-pressed={i === pick && !!p}
               onPointerDown={(e) => { setPick(i); drag.current = { x: e.clientX, y: e.clientY, moved: false }; e.currentTarget.setPointerCapture(e.pointerId) }}
-              onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setAt(-1) }} onClick={() => setPick(i)}>
+              onPointerMove={move} onPointerUp={up} onPointerCancel={stop} onClick={(e) => { if (e.detail === 0) setPick(i) }}>
               {p && mini(p)}
             </button>
           ))}
@@ -188,6 +211,11 @@ export function LoveBlastPage() {
           </section>
         )}
       </div>
+      {float && piece && (
+        <div className="lb-float" aria-hidden="true" style={{ left: float.left, top: float.top, width: piece.shape.split('/')[0]!.length * float.size, gridTemplateColumns: `repeat(${piece.shape.split('/')[0]!.length}, 1fr)` }}>
+          {[...piece.shape.replace(/\//g, '')].map((v, i) => <span key={i}>{v === '1' && <i>{image(piece.photo)}</i>}</span>)}
+        </div>
+      )}
       {(paused || over) && (
         <div className="lb-over" role="dialog" aria-modal="true" aria-label={over ? 'Game Over' : 'Jeda'}>
           <h2 className="lb-title">{over ? `Game Over, skor ${score}` : 'Dijeda'}</h2>
