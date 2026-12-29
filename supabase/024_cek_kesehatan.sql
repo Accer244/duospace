@@ -94,6 +94,24 @@ begin
     case when v_ok then 'Tabel room dan fungsi catur online ada.' else 'Belum dijalankan: supabase/030_catur_online.sql.' end);
 
   v_ok := exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_lobby');
+  v := v || public.health_row('mig-059', 'Database', 'Jawaban jackpot (059)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'monopoly' and prosrc like '%returning state into s%') then 'ok' else 'bad' end,
+    case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'monopoly' and prosrc like '%returning state into s%') then 'Terpasang' else 'Jalankan supabase/059_jawaban_jackpot.sql' end);
+  v := v || public.health_row('mig-058', 'Database', 'Jackpot (058)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_jackpot') then 'ok' else 'bad' end,
+    case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_jackpot') then 'Terpasang' else 'Jalankan supabase/058_jackpot.sql' end);
+  v := v || public.health_row('mig-057', 'Database', 'Menu turnamen (057)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'game_menu') then 'ok' else 'bad' end,
+    case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'game_menu') then 'Terpasang' else 'Jalankan supabase/057_menu_turnamen.sql' end);
+  v := v || public.health_row('mig-056', 'Database', 'Sembunyikan cerita (056)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'front_visibility') then 'ok' else 'bad' end,
+    case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'front_visibility') then 'Terpasang' else 'Jalankan supabase/056_sembunyikan_cerita.sql' end);
+  v := v || public.health_row('mig-055', 'Database', 'Lelang berkala (055)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'auction_timed') then 'ok' else 'bad' end,
+    case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'auction_timed') then 'Terpasang' else 'Jalankan supabase/055_lelang_berkala.sql' end);
+  v := v || public.health_row('mig-054', 'Database', 'Jual otomatis (054)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'monopoly' and prosrc like '%dijual otomatis%') then 'ok' else 'bad' end,
+    case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'monopoly' and prosrc like '%dijual otomatis%') then 'Terpasang' else 'Jalankan supabase/054_jual_otomatis.sql' end);
+  v := v || public.health_row('mig-053', 'Database', 'Lelang (053)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'monopoly_auction') then 'ok' else 'bad' end,
+    case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'monopoly_auction') then 'Terpasang' else 'Jalankan supabase/053_lelang.sql' end);
+  v := v || public.health_row('mig-052', 'Database', 'Acara Kota (052)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_event') then 'ok' else 'bad' end,
+    case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_event') then 'Terpasang' else 'Jalankan supabase/052_acara_kota.sql' end);
+  v := v || public.health_row('mig-051', 'Database', 'Simulasi turnamen (051)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_simulate') then 'ok' else 'bad' end,
+    case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_simulate') then 'Terpasang' else 'Jalankan supabase/051_simulasi_turnamen.sql' end);
   v := v || public.health_row('mig-050', 'Database', 'Klaim hadiah juara (050)', case when to_regclass('public.prize_claims') is not null then 'ok' else 'bad' end,
     'Jalankan supabase/050_klaim_hadiah.sql');
   v := v || public.health_row('mig-049', 'Database', 'Kota level 9-12 (049)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'monopoly' and prosrc like '%diganti kota%') then 'ok' else 'bad' end,

@@ -1398,6 +1398,30 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   await db.query(`delete from monopoly_rooms where code='JACKPT'`); await db.query(`delete from tournaments where code='JPTOUR'`)
 }
 
+// Jawaban lempar harus sama dengan keadaan tersimpan saat jackpot dimenangkan (059)
+{
+  const t1 = '11111111-1111-1111-1111-111111111111', t2 = '22222222-2222-2222-2222-222222222222'
+  const call = async (a, t, c, n) => (await as('', `select monopoly('${a}','${t}',${c ? `'${c}'` : 'null'},${n ? `'${n}'` : 'null'}) r`, 'anon')).rows[0].r
+  const room = (await call('create', t1, null, 'A')).code
+  await call('join', t2, room, 'B'); await call('start', t1, room)
+  await db.query(`insert into tournaments (code, owner, tokens, data) values ('JPRESP', '${A}', '{}', '${JSON.stringify({ status: 'run', jackpot: true, matches: [{ room, winner: null }] })}')`)
+  let same = false, won = false
+  for (let i = 0; i < 2000 && !won; i++) {
+    await db.query(`update monopoly_rooms set state = state || jsonb_build_object('phase','roll','turn',0,'msg','x${i}') where code='${room}'`)
+    await db.query(`update monopoly_rooms set state = jsonb_set(state,'{players,0,pos}','13') where code='${room}'`)
+    await db.query(`update monopoly_rooms set state = state || '{"jackpot":300}' where code='${room}'`)
+    const res = await call('roll', t1, room)
+    if (res.state.players[0].pos !== 20) continue
+    won = true
+    const poll = await call('state', t1, room)
+    same = res.state.msg === poll.state.msg && res.state.players[0].money === poll.state.players[0].money && res.state.msg.includes('menang jackpot')
+  }
+  check('jackpot: jawaban lempar sama dengan polling', won && same)
+  await db.exec(readFileSync('supabase/059_jawaban_jackpot.sql', 'utf8'))
+  check('059 aman diulang', true)
+  await db.query(`delete from monopoly_rooms where code='${room}'`); await db.query(`delete from tournaments where code='JPRESP'`)
+}
+
 const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder', 'prize_claim', 'monopoly_auction', 'game_menu')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
