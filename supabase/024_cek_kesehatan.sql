@@ -19,7 +19,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v jsonb := '[]'::jsonb;
   -- Fungsi yang SENGAJA terbuka untuk tamu (samakan dengan supabase/cek_keamanan.sql dan tests/rls-audit.mjs).
-  v_open text[] := array['public_story', 'public_favorites', 'public_favorite_image', 'public_access', 'check_access_pin',
+  v_open text[] := array['love_photos', 'public_story', 'public_favorites', 'public_favorite_image', 'public_access', 'check_access_pin',
     'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder', 'prize_claim', 'monopoly_auction', 'game_menu'];
   v_names text;
   v_n int;
@@ -94,6 +94,8 @@ begin
     case when v_ok then 'Tabel room dan fungsi catur online ada.' else 'Belum dijalankan: supabase/030_catur_online.sql.' end);
 
   v_ok := exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_lobby');
+  v := v || public.health_row('mig-060', 'Database', 'Foto LOVE BLAST (060)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'love_photos') then 'ok' else 'bad' end,
+    case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'love_photos') then 'Terpasang' else 'Jalankan supabase/060_foto_love_blast.sql' end);
   v := v || public.health_row('mig-059', 'Database', 'Jawaban jackpot (059)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'monopoly' and prosrc like '%returning state into s%') then 'ok' else 'bad' end,
     case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'monopoly' and prosrc like '%returning state into s%') then 'Terpasang' else 'Jalankan supabase/059_jawaban_jackpot.sql' end);
   v := v || public.health_row('mig-058', 'Database', 'Jackpot (058)', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'tournament_jackpot') then 'ok' else 'bad' end,

@@ -5,6 +5,7 @@ import { AccessManager } from '@/components/story/AccessManager'
 import { PublicChatManager } from '@/components/story/PublicChatManager'
 import { TermsManager } from '@/components/story/TermsManager'
 import { FavoriteManager } from '@/components/story/FavoriteManager'
+import { LovePhotoManager } from '@/components/story/LovePhotoManager'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -245,6 +246,7 @@ function StoryEditor({ workspaceId }: { workspaceId: string }) {
         )}
 
       <FavoriteManager workspaceId={workspaceId} />
+      <LovePhotoManager workspaceId={workspaceId} />
 
       <AccessManager />
       <PublicChatManager />

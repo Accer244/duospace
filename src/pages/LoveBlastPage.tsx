@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { N, deal, fits, place, spots, type Cell, type Piece } from '@/components/loveblast/engine'
-import { listPhotos, removePhoto, savePhoto, shrink, type Photo } from '@/components/loveblast/photos'
+import { listPhotos, type Photo } from '@/components/loveblast/photos'
 import '@/components/loveblast/love-blast.css'
 
 const read = (k: string) => { try { return localStorage.getItem(`love-blast:${k}`) } catch { return null } }
@@ -10,13 +10,12 @@ const fresh = (ids: number[]) => ({ board: Array<Cell>(N * N).fill(null), hand: 
 
 export function LoveBlastPage() {
   const [photos, setPhotos] = useState<Photo[]>([])
-  const [urls, setUrls] = useState<Record<number, string>>({})
   const [game, setGame] = useState(() => fresh([]))
   const [pick, setPick] = useState(0)
   const [at, setAt] = useState(-1)
   const [best, setBest] = useState(() => Number(read('best')) || 0)
   const [sound, setSound] = useState(() => read('sound') !== 'off')
-  const [panel, setPanel] = useState<'' | 'photos' | 'settings'>('')
+  const [panel, setPanel] = useState<'' | 'settings'>('')
   const [paused, setPaused] = useState(false)
   const [note, setNote] = useState('')
   const [float, setFloat] = useState<{ left: number; top: number; size: number } | null>(null)
@@ -29,20 +28,12 @@ export function LoveBlastPage() {
   const preview = piece ? spots(board, piece.shape, at) : null
   const over = !hand.some((p) => p && fits(board, p.shape))
 
-  async function reload(initial = false) {
-    try {
-      const list = await listPhotos()
-      setPhotos(list)
-      // foto tersimpan langsung dipakai pada balok pertama
-      if (initial && list.length) setGame(fresh(list.map((p) => p.id)))
-    } catch { setNote('Penyimpanan foto tidak tersedia di browser ini.') }
-  }
-  useEffect(() => { void reload(true); return () => { void audio.current?.close(); audio.current = null } }, [])
+  const urls = Object.fromEntries(photos.map((p) => [p.id, p.url]))
+
   useEffect(() => {
-    const made = Object.fromEntries(photos.map((p) => [p.id, URL.createObjectURL(p.blob)]))
-    setUrls(made)
-    return () => Object.values(made).forEach((u) => URL.revokeObjectURL(u))
-  }, [photos])
+    listPhotos().then(setPhotos).catch(() => setNote('Foto belum bisa dimuat. Permainan tetap bisa dimainkan.'))
+    return () => { void audio.current?.close(); audio.current = null }
+  }, [])
 
   function beep(freq: number) {
     if (!sound) return
@@ -111,17 +102,6 @@ export function LoveBlastPage() {
     if (to) drop(to.cell)
   }
 
-  async function add(e: ChangeEvent<HTMLInputElement>, replace?: number) {
-    const files = [...(e.target.files ?? [])]
-    e.target.value = ''
-    setNote('')
-    let id = replace ?? Date.now()
-    for (const file of files) {
-      try { await savePhoto({ id, blob: await shrink(file) }) } catch { setNote('Ada foto yang tidak bisa disimpan. Coba JPG atau PNG.') }
-      id += 1
-    }
-    await reload()
-  }
   // balok di tangan langsung memakai daftar foto terbaru
   const ids = photos.map((p) => p.id).join()
   useEffect(() => {
@@ -184,26 +164,10 @@ export function LoveBlastPage() {
           ))}
         </div>
         <div className="lb-row">
-          <button className="lb-btn" aria-expanded={panel === 'photos'} onClick={() => setPanel(panel === 'photos' ? '' : 'photos')}>📷 Foto ({photos.length})</button>
           <Link className="lb-btn" to="/game">← Game</Link>
           <button className="lb-btn" aria-expanded={panel === 'settings'} onClick={() => setPanel(panel === 'settings' ? '' : 'settings')}>⚙ Pengaturan</button>
         </div>
         {note && <p role="alert">{note}</p>}
-        {panel === 'photos' && (
-          <section className="lb-panel">
-            <label className="lb-btn">Upload foto pasangan<input type="file" accept="image/*" multiple hidden onChange={(e) => void add(e)} /></label>
-            <div className="lb-gallery">
-              {photos.map((p) => (
-                <div key={p.id} className="lb-thumb">
-                  <img src={urls[p.id]} alt="Foto tersimpan" />
-                  <label>Ganti<input type="file" accept="image/*" hidden onChange={(e) => void add(e, p.id)} /></label>
-                  <button onClick={() => void removePhoto(p.id).then(() => reload())}>Hapus</button>
-                </div>
-              ))}
-            </div>
-            <p>Foto hanya tersimpan di perangkat ini.</p>
-          </section>
-        )}
         {panel === 'settings' && (
           <section className="lb-panel">
             <button className="lb-btn" onClick={() => { if (window.confirm('Mulai ulang permainan?')) restart() }}>Restart</button>
