@@ -18,13 +18,13 @@ export const listPhotos = () => run<Photo[]>('readonly', (s) => s.getAll())
 export const savePhoto = (p: Photo) => run('readwrite', (s) => s.put(p))
 export const removePhoto = (id: number) => run('readwrite', (s) => s.delete(id))
 
-/** Potong persegi di tengah lalu perkecil ke 320px. */
+/** Potong persegi di tengah lalu perkecil ke 640px. */
 export async function shrink(file: File): Promise<Blob> {
   const img = await createImageBitmap(file)
   const side = Math.min(img.width, img.height)
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 320
-  canvas.getContext('2d')!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 320, 320)
+  canvas.width = canvas.height = 640
+  canvas.getContext('2d')!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 640, 640)
   img.close()
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('gagal'))), 'image/jpeg', 0.85))
 }

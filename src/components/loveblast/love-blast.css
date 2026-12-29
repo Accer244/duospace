@@ -1,24 +1,42 @@
-.lb-page { min-height: 100dvh; padding: .75rem; background: linear-gradient(160deg, #efe7fb, #fde3ef); color: #3b1d60; display: flex; justify-content: center; }
-.lb-col { width: 100%; max-width: max(17rem, min(30rem, calc(100dvh - 20rem))); display: flex; flex-direction: column; gap: .6rem; }
+.lb-page { position: relative; isolation: isolate; overflow: hidden; min-height: 100dvh; padding: .5rem; background: linear-gradient(170deg, #d9cdee, #b7a7d6 60%, #cdbbe0); color: #fff; display: flex; justify-content: center; font-family: Fredoka, ui-rounded, system-ui, sans-serif; }
+.lb-col { width: 100%; max-width: max(20rem, min(38rem, calc((100dvh - 19rem) * 1.3))); display: flex; flex-direction: column; gap: .5rem; }
+.lb-hero, .lb-side-photo { position: absolute; z-index: -1; pointer-events: none; object-fit: cover; }
+.lb-hero { top: 0; left: 50%; translate: -35% 0; width: min(24rem, 75%); height: 15rem; opacity: .9; mask-image: radial-gradient(closest-side, #000 60%, transparent); }
+.lb-side-photo { bottom: 0; left: 0; width: 11rem; height: 14rem; opacity: .65; mask-image: radial-gradient(closest-side, #000 55%, transparent); }
+.lb-head { display: flex; justify-content: space-between; align-items: flex-start; min-height: 8rem; }
+.lb-logo { rotate: -6deg; font-size: clamp(2rem, 9vw, 3rem); font-weight: 700; line-height: .95; text-align: center; -webkit-text-stroke: .35rem #3b2a72; paint-order: stroke fill; }
+.lb-logo span { display: block; color: #ff8fc0; }
+.lb-logo small { display: block; font: 600 1.1rem Caveat, cursive; -webkit-text-stroke: 0; color: #3b2a72; }
+.lb-round { width: 2.9rem; height: 2.9rem; border-radius: 50%; border: 3px solid #a996ea; background: #54449a; color: #fff; font-size: 1.1rem; cursor: pointer; }
 .lb-row { display: flex; gap: .4rem; align-items: center; justify-content: space-between; }
-.lb-title { font-weight: 700; font-size: 1.15rem; text-align: center; }
-.lb-btn { min-height: 2.75rem; padding: 0 .8rem; border-radius: .9rem; border: 1px solid #d9c6f2; background: #fff; font-size: .875rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.lb-stat { flex: 1; text-align: center; background: #fff; border-radius: .9rem; padding: .3rem; font-size: .75rem; }
-.lb-stat b { display: block; font-size: 1.25rem; }
-.lb-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; padding: 6px; background: #5b2d8e; border-radius: 1rem; }
-.lb-cell { aspect-ratio: 1; border-radius: 22%; border: 0; padding: 0; overflow: hidden; background: #7a4bb0; }
-.lb-full { background: #e58fb8; }
-.lb-ghost { background: #f6c3da; opacity: .7; }
+.lb-main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(5.5rem, 24%, 9rem); gap: .5rem; align-items: start; }
+.lb-title { font-weight: 700; font-size: 1.3rem; text-align: center; }
+.lb-btn { min-height: 2.75rem; padding: 0 .8rem; border-radius: 999px; border: 2px solid #a996ea; background: #54449a; color: #fff; font: 500 .875rem Fredoka, system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.lb-box { background: #5d4ba6; border: 3px solid #b3a0f0; border-radius: 1rem; padding: .35rem; text-align: center; font-size: .9rem; margin-bottom: .5rem; }
+.lb-box b, .lb-box > div { display: block; background: #2a2259; border-radius: .7rem; padding: .25rem; font-size: clamp(1.1rem, 5vw, 1.7rem); }
+.lb-box > div { min-height: 5rem; display: grid; place-content: center; }
+.lb-gold { color: #ffd257; }
+.lb-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; padding: 5px; background: #4a3c8c; border: 4px solid #a996ea; border-radius: 1rem; box-shadow: 0 8px 24px rgb(50 30 100 / .35); }
+.lb-cell { aspect-ratio: 1; border-radius: 16%; border: 0; padding: 0; overflow: hidden; background: #221c4d; }
+.lb-full { background: #e58fb8; box-shadow: inset 0 0 0 2px #fff; }
+.lb-ghost { background: #8d6fc4; opacity: .65; }
 .lb-cell img, .lb-mini img, .lb-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.lb-full img { border: 2px solid #f4efff; border-radius: 16%; }
 .lb-tray { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
-.lb-slot { height: 7rem; border-radius: 1rem; border: 2px solid #d9c6f2; background: #fff; display: grid; place-content: center; touch-action: none; }
-.lb-slot[aria-pressed='true'] { border-color: #5b2d8e; background: #f7f0ff; }
+.lb-slot { height: 7rem; border-radius: 1rem; border: 3px solid #a996ea; background: #2a2259; display: grid; place-content: center; touch-action: none; }
+.lb-slot[aria-pressed='true'] { border-color: #ff9ccb; box-shadow: 0 0 0 2px #ff9ccb; }
 .lb-mini { display: grid; gap: 2px; }
-.lb-mini span { width: 1.2rem; height: 1.2rem; border-radius: 22%; overflow: hidden; }
-.lb-panel { background: #fff; border-radius: 1rem; padding: .75rem; display: flex; flex-direction: column; gap: .5rem; font-size: .875rem; }
+.lb-mini span { width: 1.2rem; height: 1.2rem; border-radius: 18%; overflow: hidden; }
+.lb-box .lb-mini span { width: .85rem; height: .85rem; }
+.lb-note { font: 600 1.25rem/1.1 Caveat, cursive; text-align: center; rotate: -6deg; color: #fff; text-shadow: 0 1px 4px #4a3c8c; }
+.lb-panel { background: #fff; color: #3b1d60; border-radius: 1rem; padding: .75rem; display: flex; flex-direction: column; gap: .5rem; font-size: .875rem; }
 .lb-gallery { display: flex; flex-wrap: wrap; gap: .5rem; }
 .lb-thumb { width: 4.5rem; display: flex; flex-direction: column; gap: .2rem; font-size: .75rem; text-align: center; }
 .lb-thumb > img { height: 4.5rem; border-radius: .6rem; }
 .lb-thumb label, .lb-thumb button { cursor: pointer; text-decoration: underline; min-height: 1.75rem; }
-.lb-over { position: fixed; inset: 0; z-index: 60; background: rgb(59 29 96 / .75); display: grid; place-content: center; gap: .75rem; text-align: center; color: #fff; }
-.lb-over .lb-btn { color: #3b1d60; }
+.lb-over { position: fixed; inset: 0; z-index: 60; background: rgb(42 34 89 / .85); display: grid; place-content: center; gap: .75rem; text-align: center; }
+@media (max-width: 480px) {
+  .lb-note { display: none; }
+  .lb-box { margin-bottom: .25rem; font-size: .75rem; padding: .2rem; }
+  .lb-box > div { min-height: 3rem; }
+}

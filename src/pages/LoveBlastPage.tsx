@@ -6,7 +6,7 @@ import '@/components/loveblast/love-blast.css'
 
 const read = (k: string) => { try { return localStorage.getItem(`love-blast:${k}`) } catch { return null } }
 const write = (k: string, v: string | number) => { try { localStorage.setItem(`love-blast:${k}`, String(v)) } catch { /* diblokir */ } }
-const fresh = (ids: number[]) => ({ board: Array<Cell>(N * N).fill(null), hand: deal(ids), score: 0, combo: 0 })
+const fresh = (ids: number[]) => ({ board: Array<Cell>(N * N).fill(null), hand: deal(ids), next: deal(ids), score: 0, combo: 0 })
 
 export function LoveBlastPage() {
   const [photos, setPhotos] = useState<Photo[]>([])
@@ -22,7 +22,7 @@ export function LoveBlastPage() {
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null)
   const audio = useRef<AudioContext | null>(null)
 
-  const { board, hand, score, combo } = game
+  const { board, hand, next, score, combo } = game
   const piece = hand[pick] ?? null
   const preview = piece ? spots(board, piece.shape, at) : null
   const over = !hand.some((p) => p && fits(board, p.shape))
@@ -63,9 +63,10 @@ export function LoveBlastPage() {
     setAt(-1)
     if (!res) return
     let rest = hand.map((p, i) => (i === pick ? null : p))
-    if (rest.every((p) => !p)) rest = deal(photos.map((p) => p.id))
+    const refill = rest.every((p) => !p)
+    if (refill) rest = next
     const total = score + res.gain
-    setGame({ board: res.board, hand: rest, score: total, combo: res.combo })
+    setGame({ board: res.board, hand: rest, next: refill ? deal(photos.map((p) => p.id)) : next, score: total, combo: res.combo })
     setPick(rest.findIndex(Boolean))
     if (total > best) { setBest(total); write('best', total) }
     beep(res.lines ? 660 + res.combo * 110 : 330)
@@ -102,7 +103,8 @@ export function LoveBlastPage() {
   const ids = photos.map((p) => p.id).join()
   useEffect(() => {
     const list = ids ? ids.split(',').map(Number) : []
-    setGame((g) => ({ ...g, hand: g.hand.map((p, i) => p && { ...p, photo: list.includes(p.photo) ? p.photo : (list[i % list.length] ?? 0) }) }))
+    const swap = (p: Piece | null, i: number) => p && { ...p, photo: list.includes(p.photo) ? p.photo : (list[i % list.length] ?? 0) }
+    setGame((g) => ({ ...g, hand: g.hand.map(swap), next: g.next.map(swap) }))
   }, [ids])
 
   const restart = () => { setGame(fresh(photos.map((p) => p.id))); setPick(0); setPaused(false); setPanel('') }
@@ -118,17 +120,18 @@ export function LoveBlastPage() {
 
   return (
     <main className="lb-page">
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Fredoka:wght@500;700&display=swap" />
+      {photos[0] && <img className="lb-hero" src={urls[photos[0].id]} alt="" />}
+      {photos.length > 1 && <img className="lb-side-photo" src={urls[photos[1]!.id]} alt="" />}
       <div className="lb-col">
-        <header className="lb-row">
-          <Link className="lb-btn" to="/game">← Game</Link>
-          <h1 className="lb-title">LOVE BLAST<br /><small>Couple Edition</small></h1>
-          <button className="lb-btn" onClick={() => setPaused(true)}>⏸ Jeda</button>
+        <header className="lb-head">
+          <h1 className="lb-logo">♛ LOVE<span>BLAST!</span><small>Couple Edition ♡</small></h1>
+          <div className="lb-row">
+            <button className="lb-round" aria-label={sound ? 'Matikan suara' : 'Nyalakan suara'} aria-pressed={sound} onClick={() => { setSound(!sound); write('sound', sound ? 'off' : 'on') }}>{sound ? '🔊' : '🔇'}</button>
+            <button className="lb-round" aria-label="Jeda" onClick={() => setPaused(true)}>⏸</button>
+          </div>
         </header>
-        <div className="lb-row">
-          <p className="lb-stat">Score<b data-testid="lb-score">{score}</b></p>
-          <p className="lb-stat">Best Score<b>{best}</b></p>
-          <p className="lb-stat">Combo<b>x{combo}</b></p>
-        </div>
+        <div className="lb-main">
         <div className="lb-board" onPointerLeave={() => setAt(-1)}>
           {board.map((v, i) => {
             const ghost = !!preview?.includes(i)
@@ -139,6 +142,14 @@ export function LoveBlastPage() {
               </button>
             )
           })}
+        </div>
+        <aside>
+          <p className="lb-box">Score<b data-testid="lb-score">{score}</b></p>
+          <p className="lb-box">High Score<b className="lb-gold">♛ {best.toLocaleString('id-ID')}</b></p>
+          <div className="lb-box">Next<div>{next[0] && mini(next[0])}</div></div>
+          <p className="lb-box">Combo x{combo}</p>
+          <p className="lb-note">Always<br />with you ♡</p>
+        </aside>
         </div>
         <div className="lb-tray">
           {hand.map((p, i) => (
@@ -151,7 +162,7 @@ export function LoveBlastPage() {
         </div>
         <div className="lb-row">
           <button className="lb-btn" aria-expanded={panel === 'photos'} onClick={() => setPanel(panel === 'photos' ? '' : 'photos')}>📷 Foto ({photos.length})</button>
-          <button className="lb-btn" aria-pressed={sound} onClick={() => { setSound(!sound); write('sound', sound ? 'off' : 'on') }}>{sound ? '🔊 Suara' : '🔇 Mati'}</button>
+          <Link className="lb-btn" to="/game">← Game</Link>
           <button className="lb-btn" aria-expanded={panel === 'settings'} onClick={() => setPanel(panel === 'settings' ? '' : 'settings')}>⚙ Pengaturan</button>
         </div>
         {note && <p role="alert">{note}</p>}
