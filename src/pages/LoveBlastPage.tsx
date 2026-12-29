@@ -177,7 +177,7 @@ export function LoveBlastPage() {
         <div className="lb-tray">
           {hand.map((p, i) => (
             <button key={i} type="button" className="lb-slot" disabled={!p} aria-label={`Balok ${i + 1}`} aria-pressed={i === pick && !!p}
-              onPointerDown={(e) => { setPick(i); drag.current = { x: e.clientX, y: e.clientY, moved: false }; e.currentTarget.setPointerCapture(e.pointerId) }}
+              onPointerDown={(e) => { if (!e.isPrimary || drag.current) return; setPick(i); drag.current = { x: e.clientX, y: e.clientY, moved: false }; e.currentTarget.setPointerCapture(e.pointerId) }}
               onPointerMove={move} onPointerUp={up} onPointerCancel={stop} onClick={(e) => { if (e.detail === 0) setPick(i) }}>
               {p && mini(p)}
             </button>
