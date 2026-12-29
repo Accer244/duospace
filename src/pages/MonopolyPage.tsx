@@ -1,3 +1,4 @@
+import { MenuButton } from '@/components/game/MenuButton'
 import { Awards } from '@/components/monopoly/Extras'
 import { AuctionPopup, type AuctionState } from '../components/monopoly/Auction'
 import { EventPopup, type CityEventState } from '../components/monopoly/CityEvent'
@@ -183,6 +184,7 @@ export function MonopolyPage() {
     return () => q.removeEventListener('change', change)
   }, [])
   const [sound, setSoundState] = useState(soundOn)
+  const [menu, setMenu] = useState(false)
   useEffect(() => {
     window.addEventListener('pointerdown', unlockSound)
     return () => window.removeEventListener('pointerdown', unlockSound)
@@ -312,8 +314,10 @@ export function MonopolyPage() {
   const canTap = mine && s.phase === 'roll' && !s.paused && !busy && !moving
   const toolbar = (
       <div className={`flex flex-wrap items-center gap-1.5 ${wide ? 'order-last [&>button]:min-h-9 [&>button]:px-2 [&>button]:text-xs' : ''}`}>
-        <button className={btn} aria-label={sound ? 'Matikan suara dadu' : 'Nyalakan suara dadu'} aria-pressed={sound} onClick={() => { setSound(!sound); setSoundState(!sound); unlockSound() }}>{sound ? '🔊' : '🔇'}</button>
+        <MenuButton open={menu} onClick={() => setMenu(!menu)} className={btn} />
         {session && <Reactions code={session.code} token={session.token} names={s.players.map((p) => p.name)} className={btn} />}
+        {menu && <>
+        <button className={btn} aria-label={sound ? 'Matikan suara dadu' : 'Nyalakan suara dadu'} aria-pressed={sound} onClick={() => { setSound(!sound); setSoundState(!sound); unlockSound() }}>{sound ? '🔊' : '🔇'}</button>
         {tall && <button className={btn} onClick={() => void landscape()}>⟳ Mode lebar</button>}
         <button className={`${btn} max-sm:hidden ${wide ? 'hidden' : ''}`} aria-label="Perkecil" onClick={() => setZoom((z) => Math.max(1, z - 0.25))}>−</button>
         <button className={`${btn} max-sm:hidden ${wide ? 'hidden' : ''}`} aria-label="Perbesar" onClick={() => setZoom((z) => Math.min(3, z + 0.25))}>+</button>
@@ -329,6 +333,7 @@ export function MonopolyPage() {
         {/* di turnamen tidak ada Keluar room: kembali saja, keluar lewat halaman turnamen */}
         {tour ? <Link className={`${btn} ml-auto content-center`} to="/turnamen" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen() }}>← Turnamen</Link>
           : <button className={`${btn} ${s.phase !== 'end' && me === s.players.findIndex((p) => !p.out) ? '' : 'ml-auto'}`} onClick={() => void leave()}>Keluar room</button>}
+        </>}
       </div>
   )
   return (

@@ -1,3 +1,4 @@
+import { MenuButton } from '@/components/game/MenuButton'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { TournamentNotice } from '@/components/tournament/Announcement'
@@ -40,6 +41,7 @@ export function LadderPage() {
   const blocked = useRef(false)
   const fx = useLadderAnim(room?.state)
   const [quiet, setQuiet] = useState(isMuted)
+  const [menu, setMenu] = useState(false)
 
   const call = useCallback(async (action: string, s: Session, who?: string) => {
     const client = getSupabase()
@@ -134,6 +136,8 @@ export function LadderPage() {
   }
 
   const tour = !!room.tour
+  // di luar giliran dadu (menunggu, selesai, dihentikan) menu selalu terbuka
+  const forced = s.phase !== 'roll' || !!block
   const turnName = s.players[s.turn]?.name
   return (
     <main onPointerDown={unlockSound} className="flex min-h-dvh flex-col gap-2 bg-[radial-gradient(circle_at_50%_0,#2f7d5b,#0d3326_75%)] p-2 text-white landscape:flex-row landscape:items-start landscape:justify-center">
@@ -172,12 +176,13 @@ export function LadderPage() {
         {block && <p role="status" className="rounded-2xl bg-[#ffd966] p-3 text-center font-medium text-[#10262f]">{block === 'paused' ? '⏸ Turnamen dijeda admin' : 'Pertandingan ini sudah dihentikan'}</p>}
         <p aria-live="polite" className="rounded-2xl bg-black/25 px-3 py-2 text-center text-sm landscape:[@media(max-height:500px)]:py-1 landscape:[@media(max-height:500px)]:text-xs">{fx.busy ? 'Dadu dilempar…' : s.msg}</p>
         {error && <p role="alert" className="text-sm text-[#ffd0d0]">{error}</p>}
-        <div className="grid grid-cols-2 gap-2">
+        {!forced && <MenuButton open={menu} onClick={() => setMenu(!menu)} className={wood} />}
+        {(menu || forced) && <div className="grid grid-cols-2 gap-2">
         <button type="button" className={wood} aria-pressed={!quiet} onClick={() => { unlockSound(); setMuted(!quiet); setQuiet(!quiet) }}>{quiet ? '🔇 Mati' : '🔊 Suara'}</button>
         {/* di turnamen tidak ada Keluar room: kembali saja, keluar lewat halaman turnamen */}
         {tour ? <Link className={`${wood} content-center text-center`} to="/turnamen" onClick={() => { if (s.phase === 'end' || block === 'ended') save(null) }}>← Turnamen</Link>
           : <button className={wood} onClick={() => { if (s.phase !== 'roll' || window.confirm('Keluar dari room?')) void leave() }}>Keluar room</button>}
-        </div>
+        </div>}
       </aside>
     </main>
   )

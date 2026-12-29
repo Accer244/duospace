@@ -1,3 +1,4 @@
+import { MenuButton } from '@/components/game/MenuButton'
 import { Link } from 'react-router-dom'
 import { TournamentNotice } from '@/components/tournament/Announcement'
 import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
@@ -83,6 +84,7 @@ export function GamePage() {
   const [level, setLevel] = useState<Level>(init.level)
   const [human, setHuman] = useState<Color>(init.human)
   const [manualFlip, setManualFlip] = useState(false)
+  const [menu, setMenu] = useState(false)
   const [copied, setCopied] = useState<'kode' | 'tautan' | null>(null)
   const [codeInput, setCodeInput] = useState('')
   const [params, setParams] = useSearchParams()
@@ -304,8 +306,11 @@ export function GamePage() {
   return (
     <div className="min-h-dvh bg-mist text-ink">
       {fromTour && <TournamentNotice />}
-      <PublicHeader member={!!session} backTo="/dashboard" current="game" />
-      <p className="mx-auto max-w-3xl px-4 pt-3 text-sm">{fromTour ? <Link className="inline-block min-h-11 content-center font-medium underline" to="/turnamen">← Kembali ke turnamen</Link> : <Link className="underline" to="/game">Pilih game lain</Link>}</p>
+      {menu && <PublicHeader member={!!session} backTo="/dashboard" current="game" />}
+      <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-3 px-4 pt-3 text-sm">
+        <MenuButton open={menu} onClick={() => setMenu(!menu)} className="min-h-11 rounded-xl border border-line bg-surface px-4 font-medium" />
+        {menu && <p>{fromTour ? <Link className="inline-block min-h-11 content-center font-medium underline" to="/turnamen">← Kembali ke turnamen</Link> : <Link className="underline" to="/game">Pilih game lain</Link>}</p>}
+      </div>
       <main className="mx-auto grid max-w-5xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,34rem)_1fr] lg:gap-10 lg:py-10">
         <section aria-label="Papan" className="min-w-0">
           <p role="status" aria-live="polite" className={cn('mb-3 min-h-6 text-base', gameOver ? 'font-medium' : 'text-ink-soft')}>
@@ -327,7 +332,7 @@ export function GamePage() {
             enabled={!gameOver && !aiTurn && !thinking && (!online || (!!room.room && !waiting && turn === myColor))}
             onSquare={onSquare}
           />
-          <div className="mt-3 flex flex-wrap gap-2">
+          {(menu || gameOver) && <div className="mt-3 flex flex-wrap gap-2">
             {online ? (
               room.room && (
                 <>
@@ -359,7 +364,7 @@ export function GamePage() {
               <FlipVertical2 className="size-4" aria-hidden="true" />
               Putar papan
             </Button>
-          </div>
+          </div>}
         </section>
 
         <aside className="min-w-0 space-y-5">
