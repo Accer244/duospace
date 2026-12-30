@@ -52,6 +52,9 @@ export function OnitPage() {
     return () => clearTimeout(t)
   }, [path, pick])
 
+  // Hati berkurang = papan diganti: pilihan dan garis lama tidak boleh terbawa.
+  useEffect(() => { setPick([]); setPath(null) }, [game.hearts])
+
   const reset = (next = start()) => { setGame(next); setPick([]); setPath(null); setPaused(false) }
   const tap = (i: number) => {
     if (path || paused || over) return
@@ -67,7 +70,7 @@ export function OnitPage() {
   return (
     <div className="on-page">
       <header className="on-row">
-        <Link to="/permainan" className="on-btn" aria-label="Kembali ke menu permainan">←</Link>
+        <Link to="/game" className="on-btn" aria-label="Kembali ke menu permainan">←</Link>
         <h1>ONIT<span>!</span></h1>
       </header>
       <div className="on-row">
