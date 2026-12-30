@@ -1,0 +1,21 @@
+.on-page { height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; gap: .5rem; padding: .5rem; padding-bottom: calc(.5rem + env(safe-area-inset-bottom, 0px)); max-width: 72rem; margin-inline: auto; background: #d6c9ee; color: #3b1d60; }
+.on-page h1 { margin: 0; font-size: 1.75rem; font-weight: 800; }
+.on-page h1 span { color: #c2186b; }
+.on-row { display: flex; gap: .5rem; align-items: center; }
+div.on-row > .on-btn { flex: 1; }
+.on-btn, .on-stat { background: #5b4aa0; color: #fff; border: 3px solid #a996e8; border-radius: 1rem; }
+.on-btn { min-height: 2.75rem; min-width: 2.75rem; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+.on-btn:disabled { opacity: .5; }
+.on-stat { flex: 1; text-align: center; font-size: .75rem; padding: .25rem; }
+.on-stat b { display: block; font-size: 1.125rem; }
+.on-time { height: .75rem; border-radius: 1rem; background: #2b2160; overflow: hidden; flex: none; }
+.on-time i { display: block; height: 100%; background: #ff7eb6; }
+.on-board { flex: 1; min-height: 0; background: #5b4aa0; border: 3px solid #a996e8; border-radius: 1rem; padding: .75rem; }
+.on-grid { position: relative; display: grid; gap: 4px; height: 100%; }
+.on-tile { min-width: 0; min-height: 0; overflow: hidden; border: 3px solid #4a3d8c; border-radius: .5rem; background: #221b4d; padding: 0; position: relative; font-size: 1.5rem; }
+.on-tile:disabled { visibility: hidden; }
+.on-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.on-pick { border-color: #ff7eb6; box-shadow: 0 0 0 3px #fff; }
+.on-grid svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.on-grid polyline { fill: none; stroke: #ffd25a; stroke-width: 4px; vector-effect: non-scaling-stroke; }
+.on-panel { position: fixed; inset: 50% 1rem auto; translate: 0 -50%; max-width: 20rem; margin-inline: auto; display: flex; flex-direction: column; gap: .5rem; text-align: center; background: #fff; border-radius: 1rem; padding: 1rem; box-shadow: 0 8px 28px rgb(30 15 70 / .5); z-index: 10; }

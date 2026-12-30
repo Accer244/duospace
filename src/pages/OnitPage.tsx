@@ -1,0 +1,104 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { W, H, findPair, link, newBoard, shuffle, type Point } from '@/components/onit/engine'
+import { listPhotos } from '@/components/loveblast/photos'
+import '@/components/onit/onit.css'
+
+const ICONS = ['❤️', '⭐', '🌙', '🌸', '👑', '💎', '🍓', '🐱']
+const limit = (level: number) => Math.max(90, 190 - level * 10)
+const readBest = () => { try { return Number(localStorage.getItem('onit:best')) || 0 } catch { return 0 } }
+const start = (level = 1, score = 0, hearts = 3) => ({ board: newBoard(), level, score, hearts, time: limit(level), hint: 3, mix: 2 })
+
+export function OnitPage() {
+  const [game, setGame] = useState(() => start())
+  const [photos, setPhotos] = useState<string[]>([])
+  const [pick, setPick] = useState<number[]>([])
+  const [path, setPath] = useState<Point[] | null>(null)
+  const [paused, setPaused] = useState(false)
+  const [best, setBest] = useState(readBest)
+  const [wide, setWide] = useState(() => matchMedia('(orientation: landscape)').matches)
+  const won = game.board.every((c) => !c)
+  const over = game.hearts === 0
+
+  useEffect(() => { listPhotos().then((p) => setPhotos(p.map((x) => x.url))).catch(() => { /* pakai ikon */ }) }, [])
+  useEffect(() => {
+    const m = matchMedia('(orientation: landscape)')
+    const on = () => setWide(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  useEffect(() => {
+    if (paused || won || over) return
+    const t = setInterval(() => setGame((g) => (g.time > 1 ? { ...g, time: g.time - 1 }
+      : g.hearts > 1 ? { ...start(g.level, g.score, g.hearts - 1) } : { ...g, time: 0, hearts: 0 })), 1000)
+    return () => clearInterval(t)
+  }, [paused, won, over])
+  useEffect(() => {
+    if (game.score <= best) return
+    setBest(game.score)
+    try { localStorage.setItem('onit:best', String(game.score)) } catch { /* diblokir */ }
+  }, [game.score, best])
+  // Garis penghubung tampil sebentar, lalu pasangannya dihapus.
+  useEffect(() => {
+    if (!path) return
+    const t = setTimeout(() => {
+      setGame((g) => {
+        const board = g.board.map((c, i) => (pick.includes(i) ? 0 : c))
+        const stuck = board.some(Boolean) && !findPair(board)
+        return { ...g, board: stuck ? shuffle(board) : board, score: g.score + 10 }
+      })
+      setPick([]); setPath(null)
+    }, 250)
+    return () => clearTimeout(t)
+  }, [path, pick])
+
+  const reset = (next = start()) => { setGame(next); setPick([]); setPath(null); setPaused(false) }
+  const tap = (i: number) => {
+    if (path || paused || over) return
+    const a = pick.length === 1 ? pick[0]! : -1
+    const found = a >= 0 ? link(game.board, a, i) : null
+    if (found) { setPick([a, i]); setPath(found) } else setPick(a === i ? [] : [i])
+  }
+  // Di layar lebar papan diputar (baris jadi kolom): sambungan antar kotak tetap sama.
+  const cols = wide ? H : W
+  const rows = wide ? W : H
+  const points = path?.map(([x, y]) => (wide ? [y, x] : [x, y]).map((v) => v + 0.5).join(',')).join(' ')
+
+  return (
+    <div className="on-page">
+      <header className="on-row">
+        <Link to="/permainan" className="on-btn" aria-label="Kembali ke menu permainan">←</Link>
+        <h1>ONIT<span>!</span></h1>
+      </header>
+      <div className="on-row">
+        {([['Skor', game.score], ['Level', game.level], ['Hati', '♥'.repeat(game.hearts) || '0'], ['Terbaik', best]] as const).map(([k, v]) => <div key={k} className="on-stat">{k}<b>{v}</b></div>)}
+      </div>
+      <div className="on-time" role="progressbar" aria-label="Sisa waktu" aria-valuenow={game.time} aria-valuemax={limit(game.level)}><i style={{ width: `${(game.time / limit(game.level)) * 100}%` }} /></div>
+      <div className="on-board">
+        <div className="on-grid" style={{ gridTemplate: `repeat(${rows}, 1fr) / repeat(${cols}, 1fr)` }}>
+          {game.board.map((c, i) => (
+            <button key={i} type="button" className={`on-tile${pick.includes(i) ? ' on-pick' : ''}`} onClick={() => tap(i)} disabled={!c}
+              aria-label={c ? `Gambar ${c}, kotak ${i + 1}` : 'Kosong'} aria-pressed={pick.includes(i)}
+              style={{ gridColumn: (wide ? Math.floor(i / W) : i % W) + 1, gridRow: (wide ? i % W : Math.floor(i / W)) + 1 }}>
+              {c > 0 && !paused && (photos[c - 1] ? <img src={photos[c - 1]} alt="" draggable={false} /> : <span>{ICONS[c - 1]}</span>)}
+            </button>
+          ))}
+          {points && <svg viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none" aria-hidden="true"><polyline points={points} /></svg>}
+        </div>
+      </div>
+      <div className="on-row">
+        <button type="button" className="on-btn" disabled={!game.hint || won || over || paused} onClick={() => { const p = findPair(game.board); if (p) { setPick(p); setGame({ ...game, hint: game.hint - 1 }) } }}>Petunjuk ({game.hint})</button>
+        <button type="button" className="on-btn" disabled={!game.mix || won || over || paused || !!path} onClick={() => { setPick([]); setGame({ ...game, board: shuffle(game.board), mix: game.mix - 1 }) }}>Acak ({game.mix})</button>
+        <button type="button" className="on-btn" disabled={won || over} onClick={() => setPaused(!paused)}>{paused ? 'Lanjut' : 'Jeda'}</button>
+      </div>
+      {(won || over || paused) && (
+        <div className="on-panel" role="dialog" aria-label="Status permainan">
+          <b>{won ? `Level ${game.level} selesai!` : over ? 'Permainan selesai' : 'Dijeda'}</b>
+          {won && <button type="button" className="on-btn" onClick={() => reset(start(game.level + 1, game.score + game.time, game.hearts))}>Level berikutnya</button>}
+          {paused && <button type="button" className="on-btn" onClick={() => setPaused(false)}>Lanjut</button>}
+          <button type="button" className="on-btn" onClick={() => reset()}>Mulai ulang</button>
+        </div>
+      )}
+    </div>
+  )
+}

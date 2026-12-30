@@ -12,6 +12,7 @@
     "test:spinner": "node tests/spinner.mjs",
     "test:chess": "node tests/chess.mjs",
     "test:love": "node tests/love-blast.mjs",
+    "test:onit": "node tests/onit.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/spa-fallback.mjs",
     "typecheck": "tsc -b",

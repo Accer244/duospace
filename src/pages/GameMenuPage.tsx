@@ -11,6 +11,7 @@ const GAMES = [
   { to: '/monopoli', name: 'Juragan Kota', info: '2–4 pemain', desc: 'Beli kota dan tarik sewa. Lawan komputer atau online', action: 'Main Juragan Kota' },
   { to: '/ular-tangga', name: 'Ular Tangga', info: '2–4 pemain', desc: 'Berhenti pas di petak 100. Lawan komputer atau online', action: 'Main Ular Tangga' },
   { to: '/love-blast', name: 'LOVE BLAST', info: '1 pemain', desc: 'Puzzle balok dengan foto pasangan', action: 'Play LOVE BLAST' },
+  { to: '/onit', name: 'Onit', info: '1 pemain', desc: 'Hubungkan dua foto yang sama', action: 'Main Onit' },
 ]
 
 // Miniatur papan: catur berupa kotak selang-seling, Juragan Kota berupa lintasan keliling dengan pion.
@@ -23,6 +24,7 @@ function Board({ to }: { to: string }) {
         const c = i % 8
         const ring = r === 0 || r === 7 || c === 0 || c === 7
         if (to === '/love-blast') return <span key={i} style={{ background: [9, 10, 13, 14, 17, 18, 19, 20, 21, 22, 26, 27, 28, 29, 35, 36].includes(i) ? '#e58fb8' : '#efe7fb' }} />
+        if (to === '/onit') return <span key={i} style={{ background: (r + c) % 3 ? '#efe7fb' : '#8b76c9' }} />
         if (to === '/ular-tangga') return <span key={i} className={(r + c) % 2 ? 'bg-sky-deep' : 'bg-surface'}>{[9, 18, 27, 44, 53, 62].includes(i) && <span className="block size-full bg-[#d99a00]" />}</span>
         const tone = chess ? ((r + c) % 2 ? 'bg-sky-deep' : 'bg-surface') : ring ? 'border border-line bg-surface' : 'bg-surface-2'
         const pawn = chess ? '' : ({ 2: '#dc2626', 31: '#16a34a', 58: '#d97706', 61: '#2563eb' } as Record<number, string>)[i]
