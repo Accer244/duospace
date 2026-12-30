@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { W, H, findPair, link, newBoard, shuffle, type Point } from '@/components/onit/engine'
 import { listPhotos } from '@/components/loveblast/photos'
@@ -30,6 +30,38 @@ export function OnitPage() {
   const [wide, setWide] = useState(() => matchMedia('(orientation: landscape)').matches)
   const won = game.board.every((c) => !c)
   const over = game.hearts === 0
+  const [sound, setSound] = useState(() => { try { return localStorage.getItem('onit:sound') !== 'off' } catch { return true } })
+  const audio = useRef<AudioContext | null>(null)
+
+  // Nada dibuat langsung oleh browser, tanpa berkas suara.
+  function play(...notes: number[]) {
+    if (!sound) return
+    try {
+      const ctx = (audio.current ??= new AudioContext())
+      void ctx.resume()
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        const at = ctx.currentTime + i * 0.11
+        osc.frequency.value = freq
+        gain.gain.setValueAtTime(0.08, at)
+        gain.gain.exponentialRampToValueAtTime(0.001, at + 0.15)
+        osc.connect(gain).connect(ctx.destination)
+        osc.start(at)
+        osc.stop(at + 0.16)
+      })
+    } catch { /* tanpa suara */ }
+  }
+  useEffect(() => () => { void audio.current?.close(); audio.current = null }, [])
+  // Menang, kalah, dan kehilangan hati. `hearts` awal dicatat agar membuka halaman tidak berbunyi.
+  const lives = useRef(game.hearts)
+  const wasWon = useRef(won)
+  useEffect(() => {
+    if (game.hearts < lives.current) play(330, 247, 165)
+    else if (won && !wasWon.current) play(523, 659, 784, 1047)
+    lives.current = game.hearts
+    wasWon.current = won
+  }, [game.hearts, won]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     try {
@@ -77,7 +109,10 @@ export function OnitPage() {
     if (path || paused || over) return
     const a = pick.length === 1 ? pick[0]! : -1
     const found = a >= 0 ? link(game.board, a, i) : null
-    if (found) { setPick([a, i]); setPath(found) } else setPick(a === i ? [] : [i])
+    if (found) { setPick([a, i]); setPath(found); play(660, 880); return }
+    // Gambar sama/beda yang tidak bisa dihubungkan berbunyi rendah; memilih atau membatalkan berbunyi klik.
+    play(a >= 0 && a !== i ? 180 : 440)
+    setPick(a === i ? [] : [i])
   }
   // Di layar lebar papan diputar (baris jadi kolom): sambungan antar kotak tetap sama.
   const cols = wide ? H : W
@@ -89,6 +124,8 @@ export function OnitPage() {
       <header className="on-row">
         <Link to="/game" className="on-btn" aria-label="Kembali ke menu permainan">←</Link>
         <h1>ONIT<span>!</span></h1>
+        <button type="button" className="on-btn" aria-label={sound ? 'Matikan suara' : 'Nyalakan suara'} aria-pressed={sound}
+          onClick={() => { setSound(!sound); try { localStorage.setItem('onit:sound', sound ? 'off' : 'on') } catch { /* diblokir */ } }}>{sound ? '🔊' : '🔇'}</button>
       </header>
       <div className="on-row">
         {([['Skor', game.score], ['Level', game.level], ['Hati', '♥'.repeat(game.hearts) || '0'], ['Terbaik', best]] as const).map(([k, v]) => <div key={k} className="on-stat">{k}<b>{v}</b></div>)}
