@@ -23,7 +23,7 @@ export function place(board: Cell[], piece: Piece, at: number, combo: number) {
   const lines = all.flatMap((a) => [all.map((b) => a * N + b), all.map((b) => b * N + a)]).filter((l) => l.every((i) => next[i] !== null))
   lines.flat().forEach((i) => { next[i] = null })
   const chain = lines.length ? combo + 1 : 0
-  return { board: next, combo: chain, lines: lines.length, gain: put.length * 100 + lines.length * lines.length * 1000 * Math.max(1, chain) }
+  return { board: next, combo: chain, lines: lines.length, gain: lines.length * 100 * chain }
 }
 
 const any = <T,>(list: readonly T[], rnd: () => number) => list[Math.floor(rnd() * list.length)]!

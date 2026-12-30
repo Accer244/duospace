@@ -9,11 +9,12 @@ assert.equal(spots(empty, '111', 6), null) // keluar papan
 assert.equal(spots([1, ...empty.slice(1)], '1', 0), null) // tabrakan
 const row = empty.map((v, i) => (i < 5 ? 0 : v))
 const r = place(row, { shape: '111', photo: 7 }, 5, 0)
-assert.deepEqual([r.lines, r.combo, r.gain], [1, 1, 1300])
+assert.deepEqual([r.lines, r.combo, r.gain], [1, 1, 100])
 assert.ok(r.board.every((v) => v === null))
 const col = empty.map((v, i) => (i % 8 === 0 && i < 56 ? 0 : v))
 assert.equal(place(col, { shape: '1', photo: 0 }, 56, 1).combo, 2)
 assert.equal(place(empty, { shape: '1', photo: 0 }, 0, 3).combo, 0)
+assert.equal(place(empty, { shape: "1", photo: 0 }, 0, 3).gain, 0) // hanya menaruh balok: tanpa poin
 assert.equal(fits(Array(64).fill(0), '1'), false) // game over
 assert.equal(deal([5]).every((p) => p.photo === 5), true)
 // papan sempit: semua balok harus muat, yang pertama menghapus baris
