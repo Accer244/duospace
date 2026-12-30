@@ -8,10 +8,19 @@ const read = (k: string) => { try { return localStorage.getItem(`love-blast:${k}
 const write = (k: string, v: string | number) => { try { localStorage.setItem(`love-blast:${k}`, String(v)) } catch { /* diblokir */ } }
 const fresh = (ids: number[]) => ({ board: Array<Cell>(N * N).fill(null), hand: deal(ids), next: deal(ids), score: 0, combo: 0, help: 5 })
 
+// Permainan yang belum gagal disimpan di perangkat ini.
+function readSave() {
+  try {
+    const g = JSON.parse(read('save') ?? 'null') as ReturnType<typeof fresh> | null
+    const ok = g && g.board?.length === N * N && [g.hand, g.next].every((h) => Array.isArray(h) && h.length === 3 && h.every((p) => !p || typeof p.shape === 'string'))
+    return ok && [g.score, g.combo, g.help].every(Number.isInteger) ? g : null
+  } catch { return null }
+}
+
 export function LoveBlastPage() {
   const [photos, setPhotos] = useState<Photo[]>([])
-  const [game, setGame] = useState(() => fresh([]))
-  const [pick, setPick] = useState(0)
+  const [game, setGame] = useState(() => readSave() ?? fresh([]))
+  const [pick, setPick] = useState(() => Math.max(0, game.hand.findIndex(Boolean)))
   const [at, setAt] = useState(-1)
   const [best, setBest] = useState(() => Number(read('best')) || 0)
   const [sound, setSound] = useState(() => read('sound') !== 'off')
@@ -34,6 +43,11 @@ export function LoveBlastPage() {
     listPhotos().then(setPhotos).catch(() => setNote('Foto belum bisa dimuat. Permainan tetap bisa dimainkan.'))
     return () => { void audio.current?.close(); audio.current = null }
   }, [])
+
+  // Gagal = tidak ada balok yang muat dan bantuan habis: simpanan dibuang.
+  useEffect(() => {
+    if (over && !help) { try { localStorage.removeItem('love-blast:save') } catch { /* diblokir */ } } else write('save', JSON.stringify(game))
+  }, [game, over, help])
 
   function beep(freq: number) {
     if (!sound) return
@@ -106,6 +120,7 @@ export function LoveBlastPage() {
   // balok di tangan langsung memakai daftar foto terbaru
   const ids = photos.map((p) => p.id).join()
   useEffect(() => {
+    if (!ids) return // foto belum dimuat: jangan hapus foto pada simpanan
     const list = ids ? ids.split(',').map(Number) : []
     const swap = (p: Piece | null, i: number) => p && { ...p, photo: list.includes(p.photo) ? p.photo : (list[i % list.length] ?? 0) }
     setGame((g) => ({ ...g, hand: g.hand.map(swap), next: g.next.map(swap) }))

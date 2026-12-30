@@ -9,17 +9,34 @@ const limit = (level: number) => Math.max(90, 190 - level * 10)
 const readBest = () => { try { return Number(localStorage.getItem('onit:best')) || 0 } catch { return 0 } }
 const start = (level = 1, score = 0, hearts = 3) => ({ board: newBoard(), level, score, hearts, time: limit(level), hint: 3, mix: 2 })
 
+// Permainan yang belum gagal disimpan di perangkat ini.
+function readSave() {
+  try {
+    const g = JSON.parse(localStorage.getItem('onit:save') ?? 'null') as ReturnType<typeof start> | null
+    const ok = g && Array.isArray(g.board) && g.board.length === W * H && g.board.every(Number.isInteger) && g.hearts > 0 && g.time > 0
+    return ok && [g.level, g.score, g.hint, g.mix].every(Number.isInteger) ? g : null
+  } catch { return null }
+}
+
 export function OnitPage() {
-  const [game, setGame] = useState(() => start())
+  const [saved] = useState(readSave)
+  const [game, setGame] = useState(() => saved ?? start())
   const [photos, setPhotos] = useState<string[]>([])
   const [pick, setPick] = useState<number[]>([])
   const [path, setPath] = useState<Point[] | null>(null)
-  const [paused, setPaused] = useState(false)
+  // Lanjutan dibuka dalam keadaan dijeda supaya waktu tidak langsung berjalan.
+  const [paused, setPaused] = useState(() => !!saved?.board.some(Boolean))
   const [best, setBest] = useState(readBest)
   const [wide, setWide] = useState(() => matchMedia('(orientation: landscape)').matches)
   const won = game.board.every((c) => !c)
   const over = game.hearts === 0
 
+  useEffect(() => {
+    try {
+      if (game.hearts) localStorage.setItem('onit:save', JSON.stringify(game))
+      else localStorage.removeItem('onit:save')
+    } catch { /* diblokir */ }
+  }, [game])
   useEffect(() => { listPhotos().then((p) => setPhotos(p.map((x) => x.url))).catch(() => { /* pakai ikon */ }) }, [])
   useEffect(() => {
     const m = matchMedia('(orientation: landscape)')
