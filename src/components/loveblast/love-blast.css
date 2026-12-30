@@ -29,7 +29,7 @@
 .lb-mini span { width: 1.2rem; height: 1.2rem; border-radius: 18%; overflow: hidden; }
 .lb-box .lb-mini span { width: .85rem; height: .85rem; }
 .lb-note { font: 600 1.25rem/1.1 Caveat, cursive; text-align: center; rotate: -6deg; color: #fff; text-shadow: 0 1px 4px #4a3c8c; }
-.lb-panel { background: #fff; color: #3b1d60; border-radius: 1rem; padding: .75rem; display: flex; flex-direction: column; gap: .5rem; font-size: .875rem; }
+.lb-panel { position: fixed; inset: auto .5rem calc(.5rem + env(safe-area-inset-bottom, 0px)) .5rem; z-index: 40; max-width: 24rem; max-height: 90dvh; overflow: auto; margin-inline: auto; background: #fff; color: #3b1d60; border-radius: 1rem; padding: .75rem; display: flex; flex-direction: column; gap: .5rem; font-size: .875rem; box-shadow: 0 8px 28px rgb(30 15 70 / .5); }
 .lb-over { position: fixed; inset: 0; z-index: 60; background: rgb(42 34 89 / .85); display: grid; place-content: center; gap: .75rem; text-align: center; }
 @media (max-width: 480px) {
   .lb-note { display: none; }
@@ -79,7 +79,7 @@
   .lb-mini span { width: .9rem; height: .9rem; }
   .lb-col > .lb-row { grid-column: 2; grid-row: 4; }
   .lb-col > .lb-row .lb-btn { padding: 0 .5rem; font-size: .75rem; }
-  .lb-panel { position: fixed; inset: auto .5rem .5rem auto; width: 18rem; max-height: 90dvh; overflow: auto; z-index: 40; }
+  .lb-panel { inset: auto .5rem .5rem auto; width: 18rem; margin: 0; }
 }
 
 /* Laptop: kolom kanan lebih lega */

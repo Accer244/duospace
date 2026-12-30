@@ -174,6 +174,7 @@ export function LoveBlastPage() {
           <section className="lb-panel">
             <button className="lb-btn" onClick={() => { if (window.confirm('Mulai ulang permainan?')) restart() }}>Restart</button>
             <button className="lb-btn" onClick={() => { if (window.confirm('Hapus rekor skor?')) { setBest(0); write('best', 0) } }}>Reset Best Score</button>
+            <button className="lb-btn" onClick={() => setPanel('')}>Tutup</button>
           </section>
         )}
       </div>
