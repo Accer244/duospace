@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { N, deal, fits, place, spots, type Cell, type Piece } from '@/components/loveblast/engine'
+import { N, deal, fits, place, refill, spots, type Cell, type Piece } from '@/components/loveblast/engine'
 import { listPhotos, type Photo } from '@/components/loveblast/photos'
 import '@/components/loveblast/love-blast.css'
 
 const read = (k: string) => { try { return localStorage.getItem(`love-blast:${k}`) } catch { return null } }
 const write = (k: string, v: string | number) => { try { localStorage.setItem(`love-blast:${k}`, String(v)) } catch { /* diblokir */ } }
-const fresh = (ids: number[]) => ({ board: Array<Cell>(N * N).fill(null), hand: deal(ids), next: deal(ids), score: 0, combo: 0 })
+const fresh = (ids: number[]) => ({ board: Array<Cell>(N * N).fill(null), hand: deal(ids), next: deal(ids), score: 0, combo: 0, help: 5 })
 
 export function LoveBlastPage() {
   const [photos, setPhotos] = useState<Photo[]>([])
@@ -23,7 +23,7 @@ export function LoveBlastPage() {
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null)
   const audio = useRef<AudioContext | null>(null)
 
-  const { board, hand, next, score, combo } = game
+  const { board, hand, next, score, combo, help } = game
   const piece = hand[pick] ?? null
   const preview = piece ? spots(board, piece.shape, at) : null
   const over = !hand.some((p) => p && fits(board, p.shape))
@@ -56,10 +56,11 @@ export function LoveBlastPage() {
     setAt(-1)
     if (!res) return
     let rest = hand.map((p, i) => (i === pick ? null : p))
-    const refill = rest.every((p) => !p)
-    if (refill) rest = next
+    const empty = rest.every((p) => !p)
+    const ids = photos.map((p) => p.id)
+    if (empty) rest = refill(next, ids, res.board)
     const total = score + res.gain
-    setGame({ board: res.board, hand: rest, next: refill ? deal(photos.map((p) => p.id)) : next, score: total, combo: res.combo })
+    setGame({ ...game, board: res.board, hand: rest, next: empty ? deal(ids) : next, score: total, combo: res.combo })
     setPick(rest.findIndex(Boolean))
     if (total > best) { setBest(total); write('best', total) }
     beep(res.lines ? 660 + res.combo * 110 : 330)
@@ -110,6 +111,7 @@ export function LoveBlastPage() {
     setGame((g) => ({ ...g, hand: g.hand.map(swap), next: g.next.map(swap) }))
   }, [ids])
 
+  const rescue = () => { setGame((g) => ({ ...g, hand: deal(photos.map((p) => p.id), g.board), help: g.help - 1 })); setPick(0) }
   const restart = () => { setGame(fresh(photos.map((p) => p.id))); setPick(0); setPaused(false); setPanel('') }
   const image = (id: Cell) => (id && urls[id] ? <img src={urls[id]} alt="" draggable={false} /> : null)
   const mini = (p: Piece) => {
@@ -147,7 +149,7 @@ export function LoveBlastPage() {
           })}
         </div>
         <aside>
-          <p className="lb-box">Score<b data-testid="lb-score">{score}</b></p>
+          <p className="lb-box">Score<b data-testid="lb-score">{score.toLocaleString('id-ID')}</b></p>
           <p className="lb-box">High Score<b className="lb-gold">♛ {best.toLocaleString('id-ID')}</b></p>
           <div className="lb-box">Next<div>{next[0] && mini(next[0])}</div></div>
           <p className="lb-box">Combo x{combo}</p>
@@ -183,6 +185,7 @@ export function LoveBlastPage() {
       {(paused || over) && (
         <div className="lb-over" role="dialog" aria-modal="true" aria-label={over ? 'Game Over' : 'Jeda'}>
           <h2 className="lb-title">{over ? `Game Over, skor ${score}` : 'Dijeda'}</h2>
+          {over && help > 0 && <button className="lb-btn" onClick={rescue}>Ganti balok (sisa {help})</button>}
           {!over && <button className="lb-btn" onClick={() => setPaused(false)}>Lanjutkan</button>}
           <button className="lb-btn" onClick={restart}>Restart</button>
           <Link className="lb-btn" to="/game">Kembali ke Game</Link>
