@@ -13,7 +13,7 @@ export function pasang(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: T
 export type Manusia = { g: THREE.Group; badan: THREE.Group; paha: THREE.Group[]; betis: THREE.Group[]; lengan: THREE.Group[] }
 
 /** Orang dengan sendi pinggul, lutut, dan bahu supaya bisa berjalan dan duduk. Menghadap +z. */
-export function manusia(baju: string, celana: string, topi: 'caping' | 'kupluk' | 'rambut' | 'sanggul' | 'peci', warnaKulit = '#c98e66'): Manusia {
+export function manusia(baju: string, celana: string, topi: 'caping' | 'kupluk' | 'rambut' | 'sanggul' | 'peci' | 'hijab', warnaKulit = '#c98e66'): Manusia {
   const g = new THREE.Group()
   const badan = new THREE.Group()
   g.add(badan)
@@ -23,6 +23,15 @@ export function manusia(baju: string, celana: string, topi: 'caping' | 'kupluk' 
   pasang(badan, new THREE.SphereGeometry(0.19, 20, 16), kulit, 0, 1.81, 0).scale.y = 1.12
   for (const s of [-1, 1]) pasang(badan, new THREE.SphereGeometry(0.022, 8, 8), '#1d1712', s * 0.07, 1.83, 0.175)
   if (topi === 'caping') pasang(badan, new THREE.ConeGeometry(0.42, 0.22, 24), '#c9a451', 0, 2.05, 0)
+  else if (topi === 'hijab') {
+    const jilbab = bahan('#e0558f', 0.85)
+    jilbab.side = THREE.DoubleSide
+    const celah = 0.9 // bukaan wajah, menghadap +z
+    pasang(badan, new THREE.SphereGeometry(0.23, 24, 16, Math.PI / 2 + celah, Math.PI * 2 - celah * 2), jilbab, 0, 1.82, -0.005).scale.y = 1.12
+    pasang(badan, new THREE.SphereGeometry(0.232, 24, 8, 0, Math.PI * 2, 0, Math.PI * 0.27), jilbab, 0, 1.82, -0.005).scale.y = 1.12
+    // Juntaian menutup leher, dada atas, dan bahu.
+    pasang(badan, new THREE.CylinderGeometry(0.16, 0.42, 0.44, 24, 1, true), jilbab, 0, 1.45, 0).scale.z = 0.74
+  }
   else if (topi === 'peci') pasang(badan, new THREE.CylinderGeometry(0.17, 0.18, 0.16, 18), '#15151a', 0, 2.0, 0)
   else {
     if (topi === 'sanggul') pasang(badan, new THREE.SphereGeometry(0.12, 12, 8), '#241a14', 0, 1.98, -0.17)

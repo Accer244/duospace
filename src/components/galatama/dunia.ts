@@ -193,7 +193,7 @@ function padatkan(grup: THREE.Group) {
   }
 }
 
-export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, dekat: (t: Tempat | null) => void, suara: Suara) {
+export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, dekat: (t: Tempat | null) => void, dekatBu: (d: boolean) => void, suara: Suara) {
   const gl = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
   gl.setPixelRatio(Math.min(devicePixelRatio, 1.75))
   gl.shadowMap.enabled = true
@@ -230,6 +230,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   let pancuran: THREE.Mesh[] = []
   let hidup: (t: number) => void = () => {}
   let gerbang: THREE.Group
+  let atasGerbang: THREE.Object3D[] = []
   let palang: THREE.Object3D
   let status: ReturnType<typeof teksHidup>, angka: ReturnType<typeof teksHidup>
   let keranjang: THREE.Group
@@ -561,13 +562,14 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       rintang(s, depan, 0.2, 0.2)
     }
     for (const s of [-1.9, 1.9]) pasang(gerbang, kotak(0.3, 2.1, 0.3), '#6b3f22', s, 2.5, depan)
-    pasang(gerbang, kotak(4.5, 0.2, 0.42), '#6b3f22', 0, 4.25, depan)
+    const balokAtas = pasang(gerbang, kotak(4.5, 0.2, 0.42), '#6b3f22', 0, 4.25, depan)
     const lengkung = bidangTeks([['GALATAMA', '#ffffff', 82]], 3.5, 0.75, '#3a2414')
     lengkung.position.set(0, 3.75, depan + 0.17)
     const dalam = lengkung.clone()
     dalam.position.z = depan - 0.17
     dalam.rotation.y = Math.PI
     gerbang.add(lengkung, dalam)
+    atasGerbang = [lengkung, dalam, balokAtas]
     palang = new THREE.Group()
     palang.position.set(-1.9, 1.1, depan)
     for (let i = 0; i < 8; i++) pasang(palang, kotak(0.48, 0.14, 0.12), i % 2 ? '#f4f1ea' : '#c0392b', 0.24 + i * 0.48, 0, 0)
@@ -581,8 +583,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   scene.add(pemain.g)
 
   // Bu RT Dindin: menunggu di luar palang, masuk bila diizinkan, lalu pulang.
-  const bu = manusia('#7a2f8f', '#3a2a44', 'rambut')
-  pasang(bu.badan, new THREE.SphereGeometry(0.12, 12, 8), '#241a14', 0, 1.98, -0.17)
+  const bu = manusia('#7a2f8f', '#3a2a44', 'hijab')
   const namaBu = teksHidup(2.1), ucapBu = teksHidup(2.3)
   namaBu.isi('Bu RT Dindin', '#7a2f8f', '#ffffff')
   namaBu.s.position.y = 2.35
@@ -590,7 +591,9 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   bu.g.add(namaBu.s, ucapBu.s)
   bu.g.visible = false
   scene.add(bu.g)
-  let pergi = -99, menunggu = false
+  let menunggu = false, diDekatBu = false
+  // Rute pemeriksaan: tujuan, ucapan saat tiba, dan lama berhenti. Kosong = sudah pulang.
+  let rute: { x: number; z: number; kata: string; diam: number }[] = [], berhenti = 0, kataBu = ''
 
   // NPC: berjalan dari gerbang ke kursi, memancing, lalu pulang.
   const BAJU = ['#2563c9', '#c62828', '#2e8b3d', '#f2c230', '#f2f0e8', '#23232b', '#e8649a', '#19a7b5', '#8d5a2b', '#9aa3ad', '#a6d13a', '#1b2a6b']
@@ -783,16 +786,38 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       ucapBu.isi('Permisi, iuran!')
       gayaJalan(bu, 0, false)
     } else {
-      if (menunggu) { menunggu = false; pergi = t }
-      const lama = t - pergi
-      bu.g.visible = lama < 9
-      if (bu.g.visible) {
-        ucapBu.isi(u.iuran === 20 ? 'Terima kasih, ya!' : 'Kelamaan! Jadi 50%.')
-        // Diizinkan: masuk ke halaman dulu, baru pulang.
-        const jalanBu = jalanKe(bu.g, 0, u.iuran === 20 && lama < 4.5 ? rz + 5.5 : rz + 14, Math.min(delta, 0.25))
+      if (menunggu) {
+        // Diizinkan atau tidak, ia masuk, mengelilingi kolam, lalu pulang.
+        menunggu = false
+        const x = rx + 1.15, z = rz + 1.15
+        rute = [[0, rz + 3, 'Saya cek dulu, ya.'], [-x, z, 'Airnya bersih?'], [-x, -z, 'Saung aman.'], [x, -z, 'Hmm, ramai juga.'], [x, z, 'Oke, sudah dicek.'], [0, rz + 3, 'Permisi, saya pulang.'], [0, rz + 14, '']]
+          .map(([a, b, kata]) => ({ x: a as number, z: b as number, kata: kata as string, diam: 1.6 }))
+        berhenti = 0
+        kataBu = u.iuran === 20 ? 'Terima kasih, ya!' : 'Kelamaan! Jadi 50%.'
+      }
+      bu.g.visible = rute.length > 0
+      if (rute.length) {
+        ucapBu.isi(kataBu)
+        const langkahDt = Math.min(delta, 0.25), tujuan = rute[0]
+        let jalanBu = false
+        if (berhenti > 0) {
+          // Berhenti sejenak, menoleh ke arah kolam kiri dan kanan.
+          berhenti -= langkahDt
+          bu.g.rotation.y = Math.atan2(-bu.g.position.x, -bu.g.position.z) + Math.sin(berhenti * 4) * 0.5
+          if (berhenti <= 0) rute.shift()
+        } else {
+          jalanBu = jalanKe(bu.g, tujuan.x, tujuan.z, langkahDt)
+          if (!jalanBu) {
+            if (tujuan.kata) { kataBu = tujuan.kata; berhenti = tujuan.diam }
+            else rute.shift()
+          }
+        }
         gayaJalan(bu, t * 8, jalanBu)
       }
     }
+    // Pemilik harus berdiri di dekat Bu RT untuk bisa mengizinkan.
+    const kiniDekat = u.rt > 0 && p.distanceTo(bu.g.position) < 2.8
+    if (kiniDekat !== diDekatBu) { diDekatBu = kiniDekat; dekatBu(kiniDekat) }
     const buLewat = bu.g.visible && !menunggu && Math.abs(bu.g.position.z - rz - 8) < 1.3
     palang.rotation.z = THREE.MathUtils.lerp(palang.rotation.z, u.buka || lewat || buLewat ? Math.PI / 2 : 0, Math.min(1, dt * 4))
 
@@ -920,7 +945,10 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     // Tulisan Bu RT disembunyikan bila terlalu dekat kamera agar tidak menutupi layar.
     namaBu.s.visible = cam.position.distanceTo(bu.g.position) > 7
     if (!namaBu.s.visible) ucapBu.s.visible = false
-    status.s.visible = cam.position.distanceTo(status.s.position) > 7
+    // Kamera di luar pagar: bagian atas gerbang disembunyikan agar tidak menutupi pemilik.
+    const terhalang = !kendali.atas && cam.position.z > rz + 8
+    for (const o of atasGerbang) o.visible = !terhalang
+    status.s.visible = !terhalang && cam.position.distanceTo(status.s.position) > 7
     const kabut = scene.fog as THREE.Fog
     kabut.far = kendali.atas ? 420 : 110 + rx * 2
     kabut.near = kendali.atas ? 220 : 40 + rx

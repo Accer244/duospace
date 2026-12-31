@@ -38,6 +38,7 @@ export function GalatamaPage() {
   const [u, setU] = useState(muat)
   const [dekat, setDekat] = useState<Tempat | null>(null)
   const [panel, setPanel] = useState<Tempat | null>(null)
+  const [dekatRT, setDekatRT] = useState(false)
   const [gagal, setGagal] = useState(false)
   const [atas, setAtas] = useState(false)
   const [buku, setBuku] = useState(false)
@@ -73,7 +74,7 @@ export function GalatamaPage() {
     setSuara(s)
     setBunyi(s.nyala())
     let tutup: (() => void) | undefined
-    try { tutup = buatDunia(wadah.current!, () => live.current, kendali.current, (t) => { posisi.current = t; setDekat(t); setPanel(null) }, s) }
+    try { tutup = buatDunia(wadah.current!, () => live.current, kendali.current, (t) => { posisi.current = t; setDekat(t); setPanel(null) }, setDekatRT, s) }
     catch { setGagal(true) }
     return () => { tutup?.(); s.buang() }
   }, [])
@@ -92,6 +93,9 @@ export function GalatamaPage() {
   }, [u, suara])
   // Panel terbuka: hentikan stik yang mungkin masih tertahan.
   useEffect(() => { if (panel || buku) geser(0, 0) }, [panel, buku])
+  // Bu RT datang: tutup lembar yang terbuka supaya stik jalan bisa dipakai.
+  const adaRT = u.rt > 0
+  useEffect(() => { if (adaRT) { setPanel(null); setBuku(false) } }, [adaRT])
   const terkumpul = KARAKTER.filter((_, i) => u.koleksi[i]).length
 
   function geser(x: number, y: number) {
@@ -152,7 +156,9 @@ export function GalatamaPage() {
         <section className="gl-panel gl-rt" role="alertdialog" aria-label="Bu RT Dindin di gerbang">
           <h2>Bu RT Dindin di gerbang</h2>
           <p>Izinkan masuk dalam <b>{u.rt} detik</b>. Iuran 20% = {Math.round(u.rtKoin * 0.2)} koin, kalau terlambat 50% = {Math.round(u.rtKoin * 0.5)} koin.</p>
-          <button type="button" className="gl-btn gl-buka" onClick={() => setU(izinkanRT)}>Izinkan masuk</button>
+          {dekatRT
+            ? <button type="button" className="gl-btn gl-buka" onClick={() => setU(izinkanRT)}>Izinkan masuk</button>
+            : <p><b>Dekati Bu RT di gerbang untuk mengizinkannya.</b></p>}
         </section>
       ) : kabarRT && <p className="gl-panel gl-rt" role="status">{kabarRT}</p>}
 
@@ -165,7 +171,7 @@ export function GalatamaPage() {
           </div>
           {dekat ? (
             <button type="button" className="gl-btn gl-aksi" onClick={() => { setBuku(false); setPanel(dekat) }}>Buka {JUDUL[dekat]}</button>
-          ) : !atas && (
+          ) : !atas && !u.rt && !kabarRT && (
             <p className="gl-panel gl-petunjuk">Tebar ikan di Toko, lalu tekan TUTUP untuk membuka. Berdiri di Loket atau Timbangan agar antrean lebih cepat. Geser layar untuk memutar kamera. Komputer: WASD.</p>
           )}
         </>
