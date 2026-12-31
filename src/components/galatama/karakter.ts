@@ -26,9 +26,11 @@ export const MITOS_AWAL = KARAKTER.findIndex((k) => k.rarity === 4)
 export const namaKarakter = (i: number, mitos: string[]) => (KARAKTER[i].rarity === 4 ? mitos[i - MITOS_AWAL]?.trim() : '') || KARAKTER[i].nama
 
 /** Undi rarity, lalu karakternya. Satu karakter tidak pernah hadir dua kali sekaligus, jadi tidak ada yang kembar. */
-export function undiKarakter(hadir: (number | undefined)[], acak: () => number) {
-  let r = acak() * 100
-  const rarity = Math.max(0, RARITY.findIndex((x) => (r -= x.peluang) < 0))
+export function undiKarakter(hadir: (number | undefined)[], acak: () => number, langka = 1) {
+  // `langka` > 1 memperbesar bobot semua rarity di atas Biasa (dipakai malam hari).
+  const bobot = RARITY.map((x, i) => x.peluang * (i ? langka : 1))
+  let r = acak() * bobot.reduce((a, b) => a + b, 0)
+  const rarity = Math.max(0, bobot.findIndex((x) => (r -= x) < 0))
   const bebas = KARAKTER.map((k, i) => ({ ...k, i })).filter((k) => !hadir.includes(k.i))
   let pool = bebas.filter((k) => k.rarity === rarity)
   if (!pool.length) pool = bebas.filter((k) => !k.rarity)

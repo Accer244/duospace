@@ -108,3 +108,26 @@ for (const jalur of [2.2, 2.8, 3.4]) for (const [x, z] of [[9, 8], [-11, 9], [0,
   susuri({ x, z }, 28, PAGAR + jalur)
 }
 console.log('rute gerbang ok')
+
+// Waktu memengaruhi keramaian; malam memperbesar peluang karakter langka.
+const datangPada = (menit, n = 4000) => {
+  let jumlah = 0
+  const dasar = { ...G.AWAL, buka: true, menit: menit - 4, tagih: 999, lombaHari: 999 }
+  for (let i = 0; i < n; i++) jumlah += G.langkah(dasar, acak).tamu.length
+  return jumlah / n
+}
+const [pg, sg, sr, ml] = [480, 720, 960, 1200].map((m) => datangPada(m))
+assert.ok(sr > pg && pg > sg && sg > ml, `${pg} ${sg} ${sr} ${ml}`)
+const langkaDari = (x) => Array.from({ length: 6000 }, () => G.KARAKTER[G.undiKarakter([], acak, x)].rarity).filter(Boolean).length
+assert.ok(langkaDari(2) > langkaDari(1) * 1.3)
+// Lomba: mulai 09.00 hari ke-2 bila buka, juara dapat hadiah dari tiket peserta, lalu 3 hari lagi.
+let l = G.saklar({ ...G.AWAL, level: 5, nama_baik: 90, koin: 5000, hari: 2, menit: 536, tagih: 999, stok: [200, 0, 0, 0, 0, 0] })
+l = G.langkah(l, acak)
+assert.ok(l.lomba)
+let pimpinan = l.lomba
+while (l.lomba) { pimpinan = l.lomba; l = G.langkah(l, acak) }
+assert.ok(pimpinan.kg > 0 && pimpinan.tiket > 0)
+assert.equal(l.lombaHari, 5)
+assert.match(l.laporan, /Juara lomba/)
+assert.equal(G.langkah({ ...G.AWAL, hari: 2, menit: 600, tagih: 999 }, acak).lomba, null) // tutup: tidak ada lomba
+console.log('waktu dan lomba ok', { pg, sg, sr, ml }, pimpinan)

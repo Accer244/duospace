@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BookOpen, CalendarDays, Coins, Eye, Fish, Lock, Moon, Star, Sun, Sunrise, Sunset, Store, Users, Volume2, VolumeX, X } from 'lucide-react'
-import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, bukaKunci, cariTempat, izinkanRT, jamTeks, waktu, hargaPerluas, hargaTiket, kapasitas, langkah, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
+import { ArrowLeft, BookOpen, CalendarDays, Coins, Eye, Fish, Lock, Moon, Star, Sun, Sunrise, Sunset, Trophy, Store, Users, Volume2, VolumeX, X } from 'lucide-react'
+import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, bukaKunci, cariTempat, LOMBA, izinkanRT, jamTeks, waktu, hargaPerluas, hargaTiket, kapasitas, langkah, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
 import { NAMA_LEVEL, buatDunia, type Tempat } from '@/components/galatama/dunia'
 import { KARAKTER, MITOS_AWAL, RARITY, namaKarakter } from '@/components/galatama/karakter'
 import { buatSuara, type Suara } from '@/components/galatama/suara'
@@ -18,11 +18,12 @@ function muat(): Usaha {
   try {
     const lama = JSON.parse(localStorage.getItem(KUNCI) ?? '{}') as Partial<Usaha>
     const u = { ...AWAL, ...lama }
-    const sah = [u.koin, u.level, u.tiket, u.hargaKg, u.nama_baik, u.hari, u.detik, u.menit, u.tagih, u.rt, u.rtKoin].every(Number.isFinite)
+    const sah = [u.koin, u.level, u.tiket, u.hargaKg, u.nama_baik, u.hari, u.detik, u.menit, u.tagih, u.rt, u.rtKoin, u.lombaHari].every(Number.isFinite)
     return sah && u.level >= 1 && u.level <= MAX && Array.isArray(u.stok) && Array.isArray(u.tamu) && Array.isArray(u.nota)
       ? {
           ...u,
           tagih: Number.isFinite(lama.tagih) ? u.tagih : u.hari + 2,
+          lombaHari: Number.isFinite(lama.lombaHari) ? u.lombaHari : u.hari + 1,
           // Simpanan lama: lengkapi jenis ikan baru; jenis yang sudah ada stoknya dianggap terbuka.
           koleksi: u.koleksi && typeof u.koleksi === 'object' ? u.koleksi : {},
           namaMitos: Array.isArray(u.namaMitos) ? u.namaMitos.map((n) => n ?? '') : [],
@@ -99,6 +100,23 @@ export function GalatamaPage() {
   // Pengingat sehari sebelum dan pada pagi hari Bu RT datang.
   const ingat = u.rt ? '' : u.hari >= u.tagih ? 'Hari ini jam 08.00 Bu RT datang menagih iuran.' : u.tagih - u.hari === 1 ? 'Besok jam 08.00 Bu RT datang menagih iuran.' : ''
   useEffect(() => { if (ingat) setKabarRT(ingat) }, [ingat])
+  const infoLomba = u.lomba
+    ? `Lomba sampai 18.00. ${u.lomba.nama ? `Teratas: ${u.lomba.nama} ${u.lomba.kg.toFixed(1)} kg.` : 'Belum ada ikan.'}`
+    : u.lombaHari - u.hari === 1 ? 'Besok ada lomba ikan terberat.'
+      : u.hari === u.lombaHari && u.menit < LOMBA.selesai ? 'Hari ini lomba mulai 09.00, buka galatama.' : ''
+  // Hasil lomba ditahan sebentar agar tidak tertimpa laporan lain.
+  const [hasil, setHasil] = useState('')
+  const adaLomba = !!u.lomba
+  const dulu = useRef(adaLomba)
+  useEffect(() => {
+    if (dulu.current && !adaLomba) { setHasil(u.laporan); suara?.main('lonceng') }
+    dulu.current = adaLomba
+  }, [adaLomba, u.laporan, suara])
+  useEffect(() => {
+    if (!hasil) return
+    const id = setTimeout(() => setHasil(''), 10000)
+    return () => clearTimeout(id)
+  }, [hasil])
   const terkumpul = KARAKTER.filter((_, i) => u.koleksi[i]).length
 
   function geser(x: number, y: number) {
@@ -137,6 +155,7 @@ export function GalatamaPage() {
           <span className="gl-panel gl-chip" title="Ikan di kolam"><Fish />{ada}/{kapasitas(u.level)}</span>
           <span className="gl-panel gl-chip" title="Nama baik"><Star />{u.nama_baik}</span>
           <span className="gl-panel gl-chip" title="Hari"><CalendarDays />{u.hari}</span>
+          {u.lomba && <span className="gl-panel gl-chip gl-ingat" title="Lomba ikan terberat"><Trophy />{u.lomba.kg.toFixed(1)} kg</span>}
           <span className="gl-panel gl-chip" title="Jam"><IkonWaktu />{waktu(u.menit)} {jamTeks(u.menit)}</span>
           <span className="gl-panel gl-chip" title="Pemancing di dalam"><Users />{u.tamu.length}</span>
           <button type="button" className={`gl-btn gl-saklar ${u.buka ? 'gl-buka' : 'gl-tutup'}`} aria-pressed={u.buka} onClick={() => setU(saklar(u))}>
@@ -158,7 +177,7 @@ export function GalatamaPage() {
             {dekatRT && <button type="button" className="gl-btn gl-buka" onClick={() => setU(izinkanRT)}>Izinkan masuk</button>}
           </div>
         ) : (
-          <p className={`gl-panel gl-laporan${ingat || kabarRT ? ' gl-ingat' : ''}`} role="status">{kabarRT || <>Lv {u.level} {NAMA_LEVEL[u.level - 1]}. {u.laporan} {ingat || `Iuran berikutnya: hari ${u.tagih}.`}</>}</p>
+          <p className={`gl-panel gl-laporan${ingat || kabarRT || hasil || u.lomba ? ' gl-ingat' : ''}`} role="status">{hasil || kabarRT || <>Lv {u.level} {NAMA_LEVEL[u.level - 1]}. {u.laporan} {infoLomba} {ingat || `Iuran berikutnya: hari ${u.tagih}.`}</>}</p>
         )}
       </div>
 
@@ -185,7 +204,7 @@ export function GalatamaPage() {
           </header>
           {RARITY.map((r, n) => (
             <div key={r.nama}>
-              <h3 style={{ color: r.warna }}>{r.nama} <small>peluang {r.peluang}% tiap pemancing datang</small></h3>
+              <h3 style={{ color: r.warna }}>{r.nama} <small>peluang {r.peluang}% tiap pemancing datang, malam lebih sering selain Biasa</small></h3>
               <div className="gl-koleksi">
                 {KARAKTER.map((k, i) => k.rarity === n && (
                   <div key={i} className={u.koleksi[i] ? 'gl-kartu' : 'gl-kartu gl-terkunci'} style={{ borderColor: r.warna }}>
@@ -227,7 +246,7 @@ export function GalatamaPage() {
             <>
               {atur('Tiket dasar', 'tiket', 10, 80)}
               <ul>
-                {PAKET.map((p, i) => <li key={p.nama}><span>Paket {p.nama} ({p.detik} dtk)</span><b>{hargaTiket(u.tiket, i)} koin</b></li>)}
+                {PAKET.map((p, i) => <li key={p.nama}><span>Paket {p.nama} ({p.detik} dtk)</span><b>{Math.round(hargaTiket(u.tiket, i) * (u.lomba ? LOMBA.tiket : 1))} koin</b></li>)}
               </ul>
               {atur('Beli ikan per kg', 'hargaKg', 10, 40)}
               <p>Harga baru berlaku untuk tiket berikutnya. Hari ini: tiket {u.omzetTiket}, ikan {u.omzetIkan} koin.</p>

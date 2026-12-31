@@ -237,6 +237,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   let atasGerbang: THREE.Object3D[] = []
   let palang: THREE.Object3D
   let status: ReturnType<typeof teksHidup>, angka: ReturnType<typeof teksHidup>
+  let spanduk: ReturnType<typeof teksHidup>
   let keranjang: THREE.Group
 
   function bangun(lv: number) {
@@ -588,6 +589,9 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     status = teksHidup(2.2)
     status.s.position.set(0, 2.4, depan)
     gerbang.add(status.s)
+    spanduk = teksHidup(6)
+    spanduk.s.position.set(0, 5.6, -(rz + 2.4))
+    dunia.add(spanduk.s)
   }
 
   const pemain = manusia('#d9542b', '#27364f', 'kupluk')
@@ -792,6 +796,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     for (const k of Object.keys(pos) as Tempat[]) if (p.distanceTo(pos[k]) < 2.6) ada = k
     if (ada !== terakhir) { terakhir = ada; dekat(ada) }
 
+    spanduk.isi(u.lomba ? (u.lomba.nama ? `JUARA SEMENTARA ${u.lomba.kg.toFixed(1)} kg` : 'LOMBA IKAN TERBERAT') : '', '#b7791f', '#ffffff')
     status.isi(u.buka ? 'BUKA' : 'TUTUP', u.buka ? '#1f7a3f' : '#a32b22', '#ffffff')
     // Palang juga terangkat untuk orang yang sedang lewat keluar.
     const lewat = [...aktif.values()].some((o) => Math.abs(o.m.g.position.z - rz - 8) < 1.3 && Math.abs(o.m.g.position.x) < 2)

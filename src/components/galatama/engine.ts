@@ -24,11 +24,14 @@ export type Tamu = {
   id: number; nama: string; ke: Keadaan; kar?: number
   sudut: number; jarak: number // tempat duduk di tepi kolam, dipilih acak
   t: number // detik tersisa pada keadaan ini
+  lomba?: boolean // tiketnya dibeli saat lomba, jadi ikannya ikut dinilai
   dompet: number; jago: number; paket: number; hargaKg: number
   ikan: number[]; jenis: number[]; ditimbang: number; ucap: string // ikan[n] = berat, jenis[n] = indeks IKAN
 }
 export type Nota = { nama: string; ekor: number; bruto: number; neto: number; harga: number; bayar: number }
 export type Usaha = {
+  lombaHari: number // hari lomba berikutnya
+  lomba: { nama: string; kg: number; tiket: number } | null // lomba yang sedang berlangsung: pemimpin dan uang tiket peserta
   menit: number // jam permainan, dihitung dari 00:00
   tagih: number; rt: number; rtKoin: number; iuran: number // Bu RT: hari datang berikutnya, sisa detik menunggu, koin saat ia datang, persen terakhir
   koin: number; stok: number[]; terbuka: number; level: number; nama_baik: number; tiket: number; hargaKg: number
@@ -39,7 +42,7 @@ export type Usaha = {
 export const AWAL: Usaha = {
   koin: 500, stok: IKAN.map(() => 0), terbuka: 1, level: 1, nama_baik: 50, tiket: 30, hargaKg: 22, hari: 1, buka: false, detik: 0, nomor: 0,
   tamu: [], nota: [], omzetTiket: 0, omzetIkan: 0, dilayani: 0, laporan: 'Tebar ikan dulu, lalu buka galatama.',
-  koleksi: {}, namaMitos: [], menit: 360, tagih: 3, rt: 0, rtKoin: 0, iuran: 0,
+  lombaHari: 2, lomba: null, koleksi: {}, namaMitos: [], menit: 360, tagih: 3, rt: 0, rtKoin: 0, iuran: 0,
 }
 
 export const MENIT_PER_DETIK = 4 // sehari penuh = 6 menit nyata
@@ -55,6 +58,26 @@ function bayarRT(u: Usaha, persen: 20 | 50): Usaha {
     laporan: persen === 20 ? `Bu RT Dindin masuk. Iuran 20%: ${bayar} koin.` : `Bu RT Dindin terlalu lama menunggu. Iuran 50%: ${bayar} koin.` }
 }
 export const izinkanRT = (u: Usaha) => (u.rt > 0 ? bayarRT(u, 20) : u)
+
+export const RAMAI = { Pagi: 1, Siang: 0.6, Sore: 1.5, Malam: 0.4 } as const // pengali peluang datang
+export const LANGKA_MALAM = 2
+export const LOMBA = { tiap: 3, mulai: 9 * 60, selesai: 18 * 60, tiket: 1.5, ramai: 1.5, hadiah: 0.3 }
+
+/** Membuka dan menutup lomba. Hadiah juara diambil dari sebagian uang tiket peserta, jadi pemilik tidak rugi. */
+function aturLomba(u: Usaha): Usaha {
+  const jam = u.menit >= LOMBA.mulai && u.menit < LOMBA.selesai
+  if (u.lomba) {
+    if (jam && u.hari === u.lombaHari) return u
+    const hadiah = Math.min(u.koin, Math.round(u.lomba.tiket * LOMBA.hadiah))
+    return { ...u, lomba: null, lombaHari: u.hari + LOMBA.tiap, koin: u.koin - hadiah,
+      nama_baik: u.lomba.nama ? Math.min(100, u.nama_baik + 5) : u.nama_baik,
+      laporan: u.lomba.nama ? `Juara lomba: ${u.lomba.nama}, ikan ${u.lomba.kg.toFixed(1)} kg. Hadiah ${hadiah} koin.` : `Lomba selesai tanpa juara. Hadiah ${hadiah} koin.` }
+  }
+  if (u.hari < u.lombaHari) return u
+  // Terlewat (galatama tidak dibuka, atau simpanan lama): jadwalkan lagi.
+  if (u.hari > u.lombaHari || u.menit >= LOMBA.selesai) return { ...u, lombaHari: u.hari + LOMBA.tiap }
+  return jam && u.buka ? { ...u, lomba: { nama: '', kg: 0, tiket: 0 }, laporan: 'Lomba ikan terberat dimulai!' } : u
+}
 
 export const total = (stok: number[]) => stok.reduce((a, b) => a + b, 0)
 export const kapasitas = (level: number) => level * 40
@@ -116,8 +139,10 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
   const ubah = (p: Tamu, ke: Keadaan, t: number, ucap = '') => Object.assign(p, { ke, t, ucap })
 
   // Tidak ada batas jumlah: ramai tidaknya hanya ditentukan peluang datang.
-  if (u.buka && acak() < minat(u)) {
-    const kar = undiKarakter(tamu.map((p) => p.kar), acak), r = RARITY[KARAKTER[kar].rarity]
+  const kini = waktu(menit)
+  let lomba = u.lomba && { ...u.lomba }
+  if (u.buka && acak() < Math.min(0.75, minat(u) * RAMAI[kini] * (lomba ? LOMBA.ramai : 1))) {
+    const kar = undiKarakter(tamu.map((p) => p.kar), acak, kini === 'Malam' ? LANGKA_MALAM : 1), r = RARITY[KARAKTER[kar].rarity]
     let nama = namaKarakter(kar, u.namaMitos)
     if (!koleksi[kar]) laporan = `Koleksi baru: ${nama} (${r.nama})!`
     else if (KARAKTER[kar].rarity >= 3) laporan = `${r.nama} datang: ${nama}!`
@@ -144,8 +169,10 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
       else if (paket < 0) { ubah(p, 'pulang', 14, pilih(['Wah, kemahalan.', 'Lain kali saja.', 'Dompet tipis, Bos.'], acak)); nilai(-1) }
       else {
         if (paket && acak() < 0.35) paket-- // tidak semua mau ambil paket terlama
-        const harga = hargaTiket(u.tiket, paket)
+        const harga = Math.round(hargaTiket(u.tiket, paket) * (lomba ? LOMBA.tiket : 1))
         koin += harga; omzetTiket += harga
+        p.lomba = !!lomba
+        if (lomba) lomba.tiket += harga
         p.paket = paket; p.hargaKg = u.hargaKg
         ubah(p, 'ke_kursi', 7, pilih([`Paket ${PAKET[paket].nama}, ya.`, `Ambil ${PAKET[paket].nama}, Bos.`, 'Semoga dapat babon!'], acak))
         laporan = `${p.nama} beli tiket ${PAKET[paket].nama} ${harga} koin.`
@@ -161,6 +188,8 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
           stok[i]--
           p.ikan.push(bulat(IKAN[i].kg * (0.7 + acak() * 0.65)))
           p.jenis.push(i)
+          const kg = p.ikan[p.ikan.length - 1]
+          if (lomba && p.lomba && kg > lomba.kg) lomba = { ...lomba, nama: p.nama, kg }
           p.ucap = i >= 2 ? `${IKAN[i].nama}! Strike!` : pilih(['Strike!', 'Nah, makan!', 'Dapat!'], acak)
         } else if (i >= 2) p.ucap = 'Aduh, mocel!'
       }
@@ -198,10 +227,10 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
     laporan = `Tutup buku hari ${hari}: ${dilayani} pemancing, tiket ${omzetTiket} + ikan ${omzetIkan} koin.`
     omzetTiket = omzetIkan = dilayani = 0
   }
-  const baru = { ...u, koin, stok, nama_baik, tamu, nota, omzetTiket, omzetIkan, dilayani, nomor, laporan, koleksi, hari, menit, detik: u.detik + 1 }
+  const baru = aturLomba({ ...u, lomba, koin, stok, nama_baik, tamu, nota, omzetTiket, omzetIkan, dilayani, nomor, laporan, koleksi, hari, menit, detik: u.detik + 1 })
   if (u.rt > 1) return { ...baru, rt: u.rt - 1 }
   if (u.rt === 1) return bayarRT(baru, 50)
   if (hari >= u.tagih && menit >= JAM_RT)
-    return { ...baru, rt: TUNGGU_RT, rtKoin: koin, tagih: hari + 2, laporan: 'Tok tok! Bu RT Dindin menunggu di gerbang.' }
+    return { ...baru, rt: TUNGGU_RT, rtKoin: baru.koin, tagih: hari + 2, laporan: 'Tok tok! Bu RT Dindin menunggu di gerbang.' }
   return baru
 }
