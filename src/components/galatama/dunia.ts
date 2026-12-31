@@ -4,9 +4,10 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js'
 import { Water } from 'three/examples/jsm/objects/Water.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ons, total, type Tamu, type Usaha } from './engine'
-import { bahan, gayaDuduk, gayaJalan, manusia, pasang } from './manusia'
+import { bahan, gayaJalan, manusia, pasang } from './manusia'
 import { atraksi } from './atraksi'
 import { lingkungan, ujungTrotoar } from './lingkungan'
+import { alatPancing } from './pancing'
 import { mobilPromosi } from './mobil'
 import { KARAKTER, MITOS_AWAL, RARITY } from './karakter'
 import type { Suara } from './suara'
@@ -645,7 +646,6 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   const BAJU = ['#2563c9', '#c62828', '#2e8b3d', '#f2c230', '#f2f0e8', '#23232b', '#e8649a', '#19a7b5', '#8d5a2b', '#9aa3ad', '#a6d13a', '#1b2a6b']
   const CELANA = ['#33302b', '#2c3b55', '#4a4038', '#8a7a55', '#5b6168']
   const TOPI = ['caping', 'kupluk', 'rambut', 'sanggul', 'peci'] as const
-  const tali = new THREE.LineBasicMaterial({ color: '#e8eef2', transparent: true, opacity: 0.7 })
   // Sosok NPC dibuat saat dibutuhkan dan dipakai ulang setelah tamunya pulang.
   /** Penampilan menurut nomor: 0-124 karakter koleksi, sesudahnya warga sekitar. */
   function orang(i: number) {
@@ -678,13 +678,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   function buatSosok(i: number, rarity: number) {
     const warna = RARITY[rarity].warna
     const m = orang(i)
-    const joran = new THREE.Group()
-    joran.position.set(0.2, 0.85, 0.35)
-    pasang(joran, tabung(0.012, 0.035, 2.4, 6), bahan('#1c1c1c', 0.3, 0.5), 0, 1.2, 0)
-    m.g.add(joran)
-    const pelampung = pasang(scene, new THREE.SphereGeometry(0.1, 10, 8), '#e8402c')
-    const senar = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), tali)
-    senar.frustumCulled = false
+    const pancing = alatPancing(m.g, scene)
     const kursi = pasang(m.g, tabung(0.26, 0.22, 0.5), '#2b6cb0', 0, 0.25, 0)
     const balon = teksHidup(2.3)
     // Langka ke atas: cincin warna rarity di kaki; Epik ke atas juga papan nama.
@@ -693,20 +687,20 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     label.s.position.set(0, 2.15, 0)
     label.s.visible = false
     m.g.add(label.s)
-    scene.add(m.g, senar, balon.s)
+    scene.add(m.g, balon.s)
     const wadah = new THREE.Group()
     // Ember dijinjing di tangan kanan: pegangannya menempel di telapak.
     wadah.position.set(0.04, -0.66, 0)
     pasang(wadah, new THREE.TorusGeometry(0.15, 0.012, 6, 16, Math.PI), '#c7ccd1', 0, -0.15, 0)
     pasang(wadah, tabung(0.16, 0.12, 0.24), '#2f6f46', 0, -0.27, 0)
     m.lengan[1].add(wadah)
-    return { m, joran, pelampung, senar, kursi, balon, label, wadah, kar: i, ekor: 0, angkat: -9, ucap: '', ucapT: -9, timbang: 0 }
+    return { m, pancing, kursi, balon, label, wadah, kar: i, ekor: 0, angkat: -9, ucap: '', ucapT: -9, timbang: 0 }
   }
   type Sosok = ReturnType<typeof buatSosok>
   const aktif = new Map<number, Sosok>()
   // Tamu yang sudah dilepas mesin tetapi masih berjalan menuju ujung trotoar.
   const pergi: Sosok[] = []
-  const hapus = (o: Sosok) => { for (const b of [o.m.g, o.pelampung, o.senar, o.balon.s]) { scene.remove(b); buang(b) } }
+  const hapus = (o: Sosok) => { for (const b of [o.m.g, o.pancing.pelampung, o.pancing.senar, o.balon.s]) { scene.remove(b); buang(b) } }
   const jalurPulang = (kar: number) => ({ x: ujungTrotoar(rx + 4.6), z: rz + 10.2 + (kar % 3) * 0.6 })
 
   /** Melangkah ke tujuan tanpa memotong kolam. Mengembalikan true bila masih berjalan. */
@@ -911,7 +905,8 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     for (const [id, o] of aktif) {
       if (hadir.has(id)) continue
       aktif.delete(id)
-      o.joran.visible = o.pelampung.visible = o.senar.visible = o.kursi.visible = o.label.s.visible = false
+      o.pancing.tampil(false)
+      o.kursi.visible = o.label.s.visible = false
       o.balon.isi('')
       pergi.push(o)
     }
@@ -938,7 +933,8 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       const sz = diSekat ? (((q.id * 0.618) % 1) * 2 - 1) * (rz - 1) : tepian.z
       const hadap = q.id % 2 ? 1 : -1
       o.m.g.visible = true
-      o.joran.visible = o.pelampung.visible = o.senar.visible = o.wadah.visible = o.kursi.visible = false
+      o.wadah.visible = o.kursi.visible = false
+      if (q.ke !== 'mancing') o.pancing.tampil(false)
       const g = o.m.g
       let tx = sx, tz = sz
       if (q.ke === 'datang' || q.ke === 'antre') {
@@ -975,29 +971,22 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
         g.rotation.y = Math.atan2(meja.x - tx, meja.z - tz)
         return
       }
-      o.joran.visible = o.pelampung.visible = o.senar.visible = o.kursi.visible = true
+      o.pancing.tampil(true)
+      o.kursi.visible = true
       g.position.set(sx, 0, sz)
       g.rotation.y = diSekat ? (hadap * Math.PI) / 2 : Math.atan2(-sx, -sz)
       const air = diTepi(q.sudut, rx - 1.8, rz - 1.8)
       // Pelampung harus jatuh di air kolam terdekat, bukan di jalan pemisah.
       const k = kolam.reduce((a, b) => (Math.hypot(b.x - air.x, b.z - air.z) < Math.hypot(a.x - air.x, a.z - air.z) ? b : a))
       const bx = THREE.MathUtils.clamp(air.x, k.x - k.hx + 0.3, k.x + k.hx - 0.3), bz = THREE.MathUtils.clamp(air.z, k.z - k.hz + 0.3, k.z + k.hz - 0.3)
-      o.pelampung.position.set(diSekat ? sx + hadap * 2 : bx, -0.26 + Math.sin(t * 2.4 + i) * 0.035, diSekat ? sz : bz)
+      const lx = diSekat ? sx + hadap * 2 : bx, lz = diSekat ? sz : bz
       if (q.ikan.length > o.ekor) {
         o.angkat = t
         suara.main(q.ikan[q.ikan.length - 1] >= 2.7 ? 'babon' : 'strike', Math.max(0.2, keras))
-        lompatan = { t, dari: o.pelampung.position.clone(), ke: new THREE.Vector3(sx, 1.2, sz) }
+        lompatan = { t, dari: new THREE.Vector3(lx, -0.26, lz), ke: new THREE.Vector3(sx, 1.2, sz) }
       }
       o.ekor = q.ikan.length
-      const angkat = Math.max(0, 1 - (t - o.angkat) / 1)
-      gayaDuduk(o.m, angkat)
-      o.joran.rotation.x = 1.05 - angkat * 0.8
-      g.updateMatrixWorld(true)
-      const garis = o.senar.geometry.getAttribute('position') as THREE.BufferAttribute
-      const ujung = o.joran.localToWorld(new THREE.Vector3(0, 2.4, 0))
-      garis.setXYZ(0, ujung.x, ujung.y, ujung.z)
-      garis.setXYZ(1, o.pelampung.position.x, o.pelampung.position.y, o.pelampung.position.z)
-      garis.needsUpdate = true
+      o.pancing.gerak(o.m, t, i, lx, lz, Math.max(0, 1 - (t - o.angkat) / 1.4))
     })
     dimuat = true
 

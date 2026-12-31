@@ -60,6 +60,9 @@ export function manusia(baju: string, celana: string, topi: 'caping' | 'kupluk' 
 export function gayaJalan(m: Manusia, fase: number, jalan: boolean) {
   const a = jalan ? Math.sin(fase) * 0.65 : 0
   m.badan.position.y = jalan ? Math.abs(Math.cos(fase)) * 0.05 : 0
+  m.badan.position.z = 0
+  m.badan.rotation.set(0, 0, 0) // bersihkan sisa gerak memancing
+  for (const l of m.lengan) l.rotation.z = 0
   m.paha.forEach((p, i) => {
     const s = i ? -1 : 1
     p.position.y = 0.9
