@@ -61,7 +61,7 @@ export function perluas(u: Usaha): Usaha {
 export function saklar(u: Usaha): Usaha {
   if (!u.buka) return { ...u, buka: true, laporan: 'Galatama BUKA. Pemancing boleh masuk.' }
   // Yang belum punya tiket pulang; yang sudah bayar boleh menyelesaikan sesinya.
-  const tamu = u.tamu.map((p) => (p.ke === 'datang' || p.ke === 'antre' ? { ...p, ke: 'pulang' as const, t: 8, ucap: 'Yah, sudah tutup.' } : p))
+  const tamu = u.tamu.map((p) => (p.ke === 'datang' || p.ke === 'antre' ? { ...p, ke: 'pulang' as const, t: 14, ucap: 'Yah, sudah tutup.' } : p))
   return { ...u, buka: false, tamu, laporan: 'Galatama TUTUP. Tidak ada tamu baru.' }
 }
 
@@ -91,7 +91,8 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
   if (u.buka && acak() < minat(u)) {
     let nama = `${pilih(SAPAAN, acak)} ${pilih(NAMA, acak)}`
     if (tamu.some((p) => p.nama === nama)) nama += ` ${nomor + 1}`
-    tamu.push({ id: ++nomor, ...cariTempat(tamu, acak), nama, ke: 'datang', t: 3 + Math.floor(acak() * 6), dompet: 25 + Math.floor(acak() * 90), jago: 0.7 + acak() * 0.7, paket: 0, hargaKg: u.hargaKg, ikan: [], ditimbang: 0, ucap: '' })
+    tamu.push({ id: ++nomor, ...cariTempat(tamu, acak), nama, ke: 'datang', t: 7 + Math.floor(acak() * 4), // cukup lama untuk lewat gerbang sampai loket
+      dompet: 25 + Math.floor(acak() * 90), jago: 0.7 + acak() * 0.7, paket: 0, hargaKg: u.hargaKg, ikan: [], ditimbang: 0, ucap: '' })
   }
 
   // Makin panjang antrean, makin banyak asisten yang ikut melayani.
@@ -107,8 +108,8 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
       // Pilih paket terlama yang masih muat di dompet; NPC bisa batal.
       let paket = PAKET.length - 1
       while (paket >= 0 && hargaTiket(u.tiket, paket) > p.dompet) paket--
-      if (!total(stok)) { ubah(p, 'pulang', 8, 'Kolamnya kosong, Gan!'); nilai(-1) }
-      else if (paket < 0) { ubah(p, 'pulang', 8, pilih(['Wah, kemahalan.', 'Lain kali saja.', 'Dompet tipis, Bos.'], acak)); nilai(-1) }
+      if (!total(stok)) { ubah(p, 'pulang', 14, 'Kolamnya kosong, Gan!'); nilai(-1) }
+      else if (paket < 0) { ubah(p, 'pulang', 14, pilih(['Wah, kemahalan.', 'Lain kali saja.', 'Dompet tipis, Bos.'], acak)); nilai(-1) }
       else {
         if (paket && acak() < 0.35) paket-- // tidak semua mau ambil paket terlama
         const harga = hargaTiket(u.tiket, paket)
@@ -132,7 +133,7 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
       }
       if (!p.t) {
         if (p.ikan.length) ubah(p, 'ke_timbang', 7, 'Waktunya nimbang.')
-        else { ubah(p, 'pulang', 9, pilih(['Boncos...', 'Ikannya pintar.', 'Besok balas!'], acak)); nilai(-2); dilayani++ }
+        else { ubah(p, 'pulang', 14, pilih(['Boncos...', 'Ikannya pintar.', 'Besok balas!'], acak)); nilai(-2); dilayani++ }
       }
     } else if (p.ke === 'ke_timbang' && !p.t) ubah(p, 'antre_timbang', 0)
     else if (diTimbang.has(p)) {
@@ -152,7 +153,7 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
       nota = [{ nama: p.nama, ekor: p.ikan.length, bruto: ons(neto + WADAH), neto, harga: p.hargaKg, bayar }, ...nota].slice(0, 5)
       laporan = `${p.nama} bayar ${neto.toFixed(1)} kg ikan: ${bayar} koin.`
       nilai(p.hargaKg > 28 ? 0 : 1)
-      ubah(p, 'pulang', 9, pilih(['Mantap, Bos!', 'Besok datang lagi.', 'Lumayan buat makan.'], acak))
+      ubah(p, 'pulang', 14, pilih(['Mantap, Bos!', 'Besok datang lagi.', 'Lumayan buat makan.'], acak))
     }
   }
   tamu = tamu.filter((p) => p.ke !== 'pulang' || p.t > 0)

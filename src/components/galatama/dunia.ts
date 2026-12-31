@@ -115,6 +115,42 @@ function diTepi(a: number, w: number, d: number) {
   return { x: c * k * w, z: s * k * d }
 }
 
+type Titik = { x: number; z: number }
+
+/** Apakah garis a-b memotong persegi setengah lebar w, setengah dalam d yang berpusat di 0. */
+function memotong(a: Titik, b: Titik, w: number, d: number) {
+  let masuk = 0, keluar = 1
+  for (const [asal, arah, batas] of [[a.x, b.x - a.x, w], [a.z, b.z - a.z, d]]) {
+    if (Math.abs(arah) < 1e-9) { if (Math.abs(asal) >= batas) return false; continue }
+    const t1 = (-batas - asal) / arah, t2 = (batas - asal) / arah
+    masuk = Math.max(masuk, Math.min(t1, t2))
+    keluar = Math.min(keluar, Math.max(t1, t2))
+  }
+  return masuk < keluar
+}
+
+/** Titik yang harus dituju dari `a` agar sampai ke `b` tanpa menyeberangi kolam. */
+export function titikLewat(a: Titik, b: Titik, rx: number, rz: number): Titik {
+  const jauh = (p: Titik, q: Titik) => Math.hypot(p.x - q.x, p.z - q.z)
+  const terhalang = (p: Titik, q: Titik) => memotong(p, q, rx + 0.45, rz + 0.45)
+  if (!terhalang(a, b)) return b
+  const sudut = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => ({ x: i * (rx + 1), z: j * (rz + 1) }))
+  let pilihan = b
+  function cari(p: Titik, sisa: Titik[]): number {
+    if (!terhalang(p, b)) return jauh(p, b)
+    let terbaik = Infinity
+    for (const c of sisa) if (!terhalang(p, c)) terbaik = Math.min(terbaik, jauh(p, c) + cari(c, sisa.filter((x) => x !== c)))
+    return terbaik
+  }
+  let terbaik = Infinity
+  for (const c of sudut) {
+    if (jauh(a, c) < 0.1 || terhalang(a, c)) continue
+    const n = jauh(a, c) + cari(c, sudut.filter((x) => x !== c))
+    if (n < terbaik) { terbaik = n; pilihan = c }
+  }
+  return pilihan
+}
+
 function bidangTeks(baris: [string, string, number][], lebar: number, tinggi: number, latar: string) {
   const c = document.createElement('canvas')
   c.width = 512; c.height = Math.round((512 * tinggi) / lebar)
@@ -239,6 +275,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     const rumput = new THREE.Shape().absarc(0, 0, 90, 0, Math.PI * 2, false)
     rumput.holes.push(lubang())
     pasang(dunia, new THREE.ShapeGeometry(rumput, 48), peta('#55702f', ['#6f8f3a', '#40571f', '#4d6b28'], 0.18, false, 1), 0, -0.04, 0).rotation.x = -Math.PI / 2
+    balok(0, -0.02, depan + 6, 3.4, 0.05, 12, w('#8f887c', 0.95)) // jalan menuju gerbang
     // Sumbu y bentuk menjadi -z dunia setelah direbahkan.
     const lantai = new THREE.Shape([[-luarX, -depan], [luarX, -depan], [luarX, -belakang], [-luarX, -belakang]].map(([x, y]) => new THREE.Vector2(x, y)))
     lantai.holes.push(lubang())
@@ -387,6 +424,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     dunia.add(meja)
     pasang(meja, kotak(0.9, 0.1, 0.7), bahan('#c7ccd1', 0.25, 0.8), 0, 0.86, 0)
     keranjang = new THREE.Group()
+    keranjang.position.y = 1.07 // alas keranjang tepat di atas piring timbangan
     meja.add(keranjang)
     pasang(keranjang, tabung(0.36, 0.27, 0.32, 14), '#2f6f46')
     for (let i = 0; i < 6; i++) pasang(keranjang, new THREE.SphereGeometry(0.1, 10, 8), bahan('#3a3f38', 0.35), Math.cos(i) * 0.16, 0.14 + (i % 2) * 0.05, Math.sin(i) * 0.16).scale.z = 2
@@ -488,9 +526,11 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     const balon = teksHidup(2.3)
     scene.add(m.g, senar, balon.s)
     const wadah = new THREE.Group()
-    wadah.position.set(0, 0.95, 0.38)
-    pasang(wadah, tabung(0.2, 0.15, 0.22), '#2f6f46')
-    m.g.add(wadah)
+    // Ember dijinjing di tangan kanan: pegangannya menempel di telapak.
+    wadah.position.set(0.04, -0.66, 0)
+    pasang(wadah, new THREE.TorusGeometry(0.15, 0.012, 6, 16, Math.PI), '#c7ccd1', 0, -0.15, 0)
+    pasang(wadah, tabung(0.16, 0.12, 0.24), '#2f6f46', 0, -0.27, 0)
+    m.lengan[1].add(wadah)
     return { m, joran, pelampung, senar, kursi, balon, wadah, ekor: 0, angkat: -9, ucap: '', ucapT: -9 }
   }
   type Sosok = ReturnType<typeof buatSosok>
@@ -501,16 +541,18 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   function jalanKe(o: THREE.Object3D, x: number, z: number, dt: number) {
     const p = o.position
     if (Math.hypot(x - p.x, z - p.z) < 0.08) return false
-    const ax = rx + 1.6, az = rz + 1.6
     let tx = x, tz = z
-    // Bila garis lurus melewati air, susuri tepi kolam dulu.
-    let potong = false
-    for (let k = 1; k < 10 && !potong; k++) potong = Math.abs(p.x + ((x - p.x) * k) / 10) < rx + 0.45 && Math.abs(p.z + ((z - p.z) * k) / 10) < rz + 0.45
-    if (potong) {
-      const a = Math.atan2(p.z / az, p.x / ax), b = Math.atan2(z / az, x / ax)
-      const beda = Math.atan2(Math.sin(b - a), Math.cos(b - a))
-      ;({ x: tx, z: tz } = diTepi(a + Math.sign(beda) * Math.min(Math.abs(beda), 0.25), ax, az))
+    // Keluar-masuk area hanya lewat gerbang di tengah pagar depan.
+    const pagar = rz + 8
+    const diLuar = p.z > pagar + 0.05, keLuar = z > pagar + 0.05
+    if (diLuar !== keLuar) {
+      const lurus = Math.abs(p.x) < 1.3
+      tx = lurus ? p.x : 0.6 * Math.sign(p.x)
+      tz = diLuar ? (lurus ? pagar - 1 : pagar + 0.8) : (lurus ? pagar + 1 : pagar - 0.8)
+      x = tx; z = tz // titik antara di gerbang, tetap tidak boleh memotong air
     }
+    // Bila garis lurus melewati air, memutar lewat sudut tepi kolam (rute terpendek).
+    ;({ x: tx, z: tz } = titikLewat(p, { x, z }, rx, rz))
     const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), s = Math.min(d, dt * 3.6)
     if (d > 1e-4) {
       p.x += (dx / d) * s; p.z += (dz / d) * s
@@ -616,14 +658,15 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     if (ada !== terakhir) { terakhir = ada; dekat(ada) }
 
     status.isi(u.buka ? 'BUKA' : 'TUTUP', u.buka ? '#1f7a3f' : '#a32b22', '#ffffff')
-    palang.rotation.z = THREE.MathUtils.lerp(palang.rotation.z, u.buka ? Math.PI / 2 : 0, Math.min(1, dt * 4))
+    // Palang juga terangkat untuk orang yang sedang lewat keluar.
+    const lewat = [...aktif.values()].some((o) => Math.abs(o.m.g.position.z - rz - 8) < 1.3 && Math.abs(o.m.g.position.x) < 2)
+    palang.rotation.z = THREE.MathUtils.lerp(palang.rotation.z, u.buka || lewat ? Math.PI / 2 : 0, Math.min(1, dt * 4))
 
     const antre = (ke: Tamu['ke'][]) => u.tamu.filter((q) => ke.includes(q.ke))
     const diLoket = antre(['antre']), diTimbang = [...antre(['timbang']), ...antre(['antre_timbang'])]
     const ditimbang = diTimbang[0]?.ke === 'timbang' ? diTimbang[0] : undefined
     keranjang.visible = !!ditimbang
     angka.isi(ditimbang ? `${ons(ditimbang.ikan.slice(0, ditimbang.ditimbang).reduce((a, b) => a + b, 0)).toFixed(1)} kg` : '0.0 kg', '#10261a', '#7dff9b')
-    keranjang.position.y = 1.45 - Math.min(0.14, (ditimbang?.ditimbang ?? 0) * 0.012)
 
     const hadir = new Set(u.tamu.map((q) => q.id))
     for (const [id, o] of aktif) {
