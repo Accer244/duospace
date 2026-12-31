@@ -10,7 +10,10 @@ import type { Suara } from './suara'
 export type Tempat = 'toko' | 'loket' | 'timbang' | 'kantor'
 export type Kendali = { x: number; y: number; atas?: boolean }
 
-export const NAMA_LEVEL = ['Galatama Rintisan', 'Galatama Asri', 'Galatama Terang', 'Galatama Ramai', 'Galatama Sultan']
+export const NAMA_LEVEL = ['Pemula', 'Berkembang', 'Menengah', 'Profesional', 'Elite']
+/** Susunan kolam tiap level: [kolom, baris, setengah lebar blok, setengah panjang blok]. */
+const DENAH = [[1, 1, 8, 5.5], [2, 1, 10, 6], [3, 1, 12, 6.5], [3, 2, 13, 8], [4, 2, 15, 8.5]]
+const JALUR = 1.4 // lebar jalan di antara kolam
 
 const kotak = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d)
 const tabung = (a: number, b: number, h: number, n = 12) => new THREE.CylinderGeometry(a, b, h, n)
@@ -221,6 +224,8 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   let halang: Kotak[] = []
   let pos: Record<Tempat, THREE.Vector3>
   let rx = 9, rz = 6, level = 0
+  let kolam: Kotak[] = []
+  let pancuran: THREE.Mesh[] = []
   let gerbang: THREE.Group
   let palang: THREE.Object3D
   let status: ReturnType<typeof teksHidup>, angka: ReturnType<typeof teksHidup>
@@ -232,8 +237,13 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     dunia = new THREE.Group()
     scene.add(dunia)
     halang = []
-    rx = 8 + lv * 0.8 // setengah lebar kolam
-    rz = 5.5 + lv * 0.5 // setengah panjang kolam
+    const [kolom, baris] = DENAH[lv - 1]
+    rx = DENAH[lv - 1][2]
+    rz = DENAH[lv - 1][3]
+    const pw = (rx * 2 - (kolom - 1) * JALUR) / kolom, pd = (rz * 2 - (baris - 1) * JALUR) / baris
+    kolam = []
+    for (let j = 0; j < baris; j++) for (let i = 0; i < kolom; i++)
+      kolam.push({ x: -rx + pw / 2 + i * (pw + JALUR), z: -rz + pd / 2 + j * (pd + JALUR), hx: pw / 2, hz: pd / 2 })
     const r = acakTetap(99)
     const statis = new THREE.Group()
     dunia.add(statis)
@@ -308,6 +318,20 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     air.material.transparent = true
     dunia.add(air)
 
+    // Jalan pemisah antar kolam, bisa dilalui pemilik.
+    for (let i = 1; i < kolom; i++) {
+      const x = -rx + i * (pw + JALUR) - JALUR / 2
+      balok(x, -0.65, 0, JALUR, 1.3, rz * 2, batu2)
+      tepi(-rz, rz, (z, l) => balok(x, 0.04, z, JALUR, 0.08, l, batu))
+    }
+    for (let j = 1; j < baris; j++) {
+      const z = -rz + j * (pd + JALUR) - JALUR / 2
+      balok(0, -0.66, z, rx * 2, 1.3, JALUR, batu2)
+      tepi(-rx, rx, (x, l) => balok(x, 0.035, z, l, 0.08, JALUR, batu))
+    }
+    const percik = new THREE.MeshStandardMaterial({ color: '#eefaff', transparent: true, opacity: 0.75, roughness: 0.2 })
+    pancuran = kolam.map((k) => pasang(dunia, new THREE.ConeGeometry(0.22, 1.3, 8), percik, k.x, 0.3, k.z))
+
     const pot = (x: number, z: number) => {
       pasang(statis, tabung(0.34, 0.24, 0.55), w('#6b5544'), x, 0.28, z)
       for (let i = 0; i < 7; i++) pasang(statis, new THREE.ConeGeometry(0.14, 0.8, 5), daun[i % 3], x + Math.cos(i * 0.9) * 0.17, 0.82, z + Math.sin(i * 0.9) * 0.17).rotation.set(Math.sin(i * 0.9) * 0.5, 0, -Math.cos(i * 0.9) * 0.5)
@@ -329,7 +353,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       geo.computeVertexNormals()
       pasang(g, geo, mat, 0, y, z).rotation.x = miring
     }
-    const seng = w('#66788f', 0.45, 0.55), genteng = w('#b4492a', 0.75)
+    const seng = w(lv >= 2 ? '#3d4a63' : '#66788f', 0.45, 0.55), genteng = w(lv >= 3 ? '#2f374a' : '#b4492a', 0.75)
     seng.side = genteng.side = THREE.DoubleSide
 
     // Saung pemancing di sisi kiri dan belakang: atap seng, tiang kayu, meja, kursi, ember biru.
@@ -362,7 +386,26 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       rintang(x - Math.sin(putar) * 1, z - Math.cos(putar) * 1, miring ? 0.65 : panjang / 2, miring ? panjang / 2 : 0.65)
     }
     saung(-(rx + 2.9), -0.4, Math.PI / 2, rz * 2 - 0.6)
-    saung(-0.6, -(rz + 2.9), 0, rx * 2 - 0.6)
+    // Level 3+: aula utama bertingkat di tengah belakang, saung terbagi dua.
+    const aula = lv >= 3 ? [6, 8, 10][lv - 3] : 0
+    if (!aula) saung(-0.6, -(rz + 2.9), 0, rx * 2 - 0.6)
+    else {
+      const sisa = rx - aula / 2 - 0.8
+      for (const s of [-1, 1]) saung(s * (aula / 2 + 0.5 + sisa / 2), -(rz + 2.9), 0, sisa)
+      const az = -(rz + 3.1), krem2 = w('#d9c49a', 0.9), kaca = new THREE.MeshStandardMaterial({ color: '#ffe3a3', emissive: '#ffb94a', emissiveIntensity: 0.7 })
+      balok(0, 2, az, aula, 4, 2.4, krem2)
+      for (let x = -aula / 2 + 0.8; x <= aula / 2 - 0.7; x += 1.4) { balok(x, 1, az + 1.22, 0.9, 1.7, 0.05, kaca); balok(x, 3.35, az + 1.22, 0.7, 0.7, 0.05, kaca) }
+      balok(0, 2.15, az + 1.4, aula + 0.6, 0.16, 0.8, genteng)
+      const atap = new THREE.Group()
+      atap.position.set(0, 0, az)
+      statis.add(atap)
+      atapGelombang(atap, aula + 1, 1.9, genteng, 4.45, 0.75, 0.45)
+      atapGelombang(atap, aula + 1, 1.9, genteng, 4.45, -0.75, -0.45)
+      const papanAula = bidangTeks([['GALATAMA', '#ffffff', 80]], 3.8, 0.8, '#2a1a10')
+      papanAula.position.set(0, 2.72, az + 1.3)
+      dunia.add(papanAula)
+      rintang(0, az, aula / 2, 1.3)
+    }
 
     // Rumah GALATAMA di sisi kanan: kantor, loket, atap genteng.
     const hx = rx + 3.3, z0 = -rz - 0.5, z1 = rz - 0.4, pj = z1 - z0, zt = (z0 + z1) / 2
@@ -465,14 +508,27 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       pasang(statis, new THREE.SphereGeometry(0.15, 10, 8), nyala, x - Math.sign(x) * 0.6, 3.56, z)
       rintang(x, z, 0.15, 0.15)
     }
-    // Lv 4+: menara toren air. Lv 5: lampu hias melintang.
-    if (lv >= 4) {
+    // Menara pantau (lv 2 dan 5), umbul-umbul biru (lv 3+), mobil pengunjung (lv 5).
+    if (lv === 2 || lv >= 5) {
       const tx = rx + 3, tz = -rz - 3
-      for (const a of [-0.7, 0.7]) for (const b of [-0.7, 0.7]) balok(tx + a, 2, tz + b, 0.1, 4, 0.1, tiang)
-      balok(tx, 4, tz, 1.8, 0.1, 1.8, tiang)
-      pasang(statis, tabung(0.75, 0.75, 1.5, 20), biru, tx, 4.8, tz)
-      pasang(statis, tabung(0.3, 0.75, 0.3, 20), biru, tx, 5.7, tz)
+      for (const a of [-0.7, 0.7]) for (const c of [-0.7, 0.7]) balok(tx + a, 2, tz + c, 0.14, 4, 0.14, kayu)
+      balok(tx, 3, tz, 1.9, 0.14, 1.9, kayu)
+      balok(tx, 3.45, tz, 1.7, 0.1, 1.7, kayu)
+      pasang(statis, new THREE.ConeGeometry(1.55, 0.9, 4), genteng, tx, 4.45, tz).rotation.y = Math.PI / 4
       rintang(tx, tz, 0.9, 0.9)
+    }
+    if (lv >= 3) for (const s of [-1, 1]) {
+      const x = s * (luarX - 0.5), z = depan - 2.6
+      pasang(statis, tabung(0.05, 0.06, 4.4, 8), tiang, x, 2.2, z)
+      balok(x - s * 0.42, 3.3, z, 0.7, 1.9, 0.05, biru)
+      rintang(x, z, 0.15, 0.15)
+    }
+    if (lv >= 5) {
+      const x = rx + 1.9, z = rz + 6.6
+      balok(x, 0.55, z, 2.6, 0.55, 1.3, w('#3b4252', 0.3, 0.6))
+      balok(x - 0.15, 1.05, z, 1.4, 0.5, 1.22, w('#1c2533', 0.15, 0.5))
+      for (const a of [-0.8, 0.8]) for (const c of [-0.65, 0.65]) pasang(statis, tabung(0.28, 0.28, 0.18, 12), w('#15161a', 0.9), x + a, 0.28, z + c).rotation.x = Math.PI / 2
+      rintang(x, z, 1.3, 0.65)
     }
     if (lv >= 5) for (let i = 0; i <= 40; i++) {
       const t = i / 40, x = -luarX + t * luarX * 2
@@ -497,6 +553,14 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       pasang(gerbang, kotak(0.36, 1.5, 0.36), '#c4bfb4', s, 0.75, depan)
       rintang(s, depan, 0.2, 0.2)
     }
+    for (const s of [-1.9, 1.9]) pasang(gerbang, kotak(0.3, 2.1, 0.3), '#6b3f22', s, 2.5, depan)
+    pasang(gerbang, kotak(4.5, 0.2, 0.42), '#6b3f22', 0, 4.25, depan)
+    const lengkung = bidangTeks([['GALATAMA', '#ffffff', 82]], 3.5, 0.75, '#3a2414')
+    lengkung.position.set(0, 3.75, depan + 0.17)
+    const dalam = lengkung.clone()
+    dalam.position.z = depan - 0.17
+    dalam.rotation.y = Math.PI
+    gerbang.add(lengkung, dalam)
     palang = new THREE.Group()
     palang.position.set(-1.9, 1.1, depan)
     for (let i = 0; i < 8; i++) pasang(palang, kotak(0.48, 0.14, 0.12), i % 2 ? '#f4f1ea' : '#c0392b', 0.24 + i * 0.48, 0, 0)
@@ -647,7 +711,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       if (Math.floor(fase / Math.PI) !== tapak) suara.main('langkah')
     }
     // Tidak bisa masuk kolam atau menembus bangunan.
-    for (const h of [{ x: 0, z: 0, hx: rx + 0.3, hz: rz + 0.3 }, ...halang]) {
+    for (const h of [...kolam, ...halang]) {
       const dx = p.x - h.x, dz = p.z - h.z
       const masukX = h.hx + 0.28 - Math.abs(dx), masukZ = h.hz + 0.28 - Math.abs(dz)
       if (masukX <= 0 || masukZ <= 0) continue
@@ -725,7 +789,10 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       g.position.set(sx, 0, sz)
       g.rotation.y = Math.atan2(-sx, -sz)
       const air = diTepi(q.sudut, rx - 1.8, rz - 1.8)
-      o.pelampung.position.set(air.x, -0.26 + Math.sin(t * 2.4 + i) * 0.035, air.z)
+      // Pelampung harus jatuh di air kolam terdekat, bukan di jalan pemisah.
+      const k = kolam.reduce((a, b) => (Math.hypot(b.x - air.x, b.z - air.z) < Math.hypot(a.x - air.x, a.z - air.z) ? b : a))
+      const bx = THREE.MathUtils.clamp(air.x, k.x - k.hx + 0.3, k.x + k.hx - 0.3), bz = THREE.MathUtils.clamp(air.z, k.z - k.hz + 0.3, k.z + k.hz - 0.3)
+      o.pelampung.position.set(bx, -0.26 + Math.sin(t * 2.4 + i) * 0.035, bz)
       if (q.ikan.length > o.ekor) {
         o.angkat = t
         suara.main(q.ikan[q.ikan.length - 1] >= 2.7 ? 'babon' : 'strike', Math.max(0.2, keras))
@@ -744,12 +811,14 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     })
     dimuat = true
 
+    pancuran.forEach((m, i) => m.scale.set(1, 0.85 + Math.sin(t * 6 + i) * 0.15, 1))
     const isi = total(u.stok)
     ikan.forEach((f, i) => {
       f.visible = i < isi
       const a = t * (0.18 + (i % 5) * 0.05) * (i % 2 ? 1 : -1) + i * 2.4, k = 0.2 + (i % 7) * 0.1
-      f.position.set(Math.cos(a) * rx * k, -0.45, Math.sin(a) * rz * k)
-      f.rotation.y = Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz) + (i % 2 ? 0 : Math.PI)
+      const c = kolam[i % kolam.length]
+      f.position.set(c.x + Math.cos(a) * c.hx * k, -0.45, c.z + Math.sin(a) * c.hz * k)
+      f.rotation.y = Math.atan2(-Math.sin(a) * c.hx, Math.cos(a) * c.hz) + (i % 2 ? 0 : Math.PI)
       f.scale.setScalar(0.8 + (i % 3) * 0.25)
     })
     const q = lompatan ? (t - lompatan.t) / 0.9 : 2

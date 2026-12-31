@@ -8,7 +8,7 @@ import '@/components/galatama/galatama.css'
 
 const KUNCI = 'galatama:usaha'
 const JUDUL: Record<Tempat, string> = { toko: 'Toko Ikan', loket: 'Loket Tiket', timbang: 'Timbangan', kantor: 'Perluasan Kolam' }
-const BONUS = ['Bunga di taman', 'Lampu jalan di sudut', 'Menara toren air', 'Lampu hias di pintu masuk']
+const BONUS = ['2 kolam, menara pantau, atap gelap', '3 kolam, aula utama, umbul-umbul biru', '6 kolam dan aula lebih besar', '8 kolam, menara pantau, lampu hias, parkir mobil']
 
 function muat(): Usaha {
   try {
@@ -193,7 +193,7 @@ export function GalatamaPage() {
           )}
           {panel === 'kantor' && (
             <>
-              <p>Lv {u.level}: {NAMA_LEVEL[u.level - 1]}. {u.level < MAX ? `Berikutnya ${NAMA_LEVEL[u.level]}: kolam lebih besar, ${BONUS[u.level - 1].toLowerCase()}.` : 'Sudah level tertinggi.'}</p>
+              <p>Lv {u.level}: {NAMA_LEVEL[u.level - 1]}. {u.level < MAX ? `Berikutnya ${NAMA_LEVEL[u.level]}: ${BONUS[u.level - 1]}.` : 'Sudah level tertinggi.'}</p>
               {jalan && <p>Tutup galatama dan tunggu kosong sebelum memperluas.</p>}
               <button type="button" className="gl-btn gl-toko" disabled={jalan || u.level >= MAX || u.koin < hargaPerluas(u.level)} onClick={() => { setU(perluas(u)); setPanel(null) }}>
                 <span>Perluas kolam</span><b>{u.level >= MAX ? 'Maks' : `${hargaPerluas(u.level)} koin`}</b>
