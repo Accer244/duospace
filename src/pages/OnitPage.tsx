@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { W, H, findPair, link, newBoard, shuffle, type Point } from '@/components/onit/engine'
 import { listPhotos } from '@/components/loveblast/photos'
+import { readBest, saveBest } from '@/lib/bestScore'
 import '@/components/onit/onit.css'
 
 const ICONS = ['❤️', '⭐', '🌙', '🌸', '👑', '💎', '🍓', '🐱']
 const limit = (level: number) => Math.max(90, 190 - level * 10)
-const readBest = () => { try { return Number(localStorage.getItem('onit:best')) || 0 } catch { return 0 } }
 const start = (level = 1, score = 0, hearts = 3) => ({ board: newBoard(), level, score, hearts, time: limit(level), hint: 3, mix: 2 })
 
 // Permainan yang belum gagal disimpan di perangkat ini.
@@ -26,7 +26,7 @@ export function OnitPage() {
   const [path, setPath] = useState<Point[] | null>(null)
   // Lanjutan dibuka dalam keadaan dijeda supaya waktu tidak langsung berjalan.
   const [paused, setPaused] = useState(() => !!saved?.board.some(Boolean))
-  const [best, setBest] = useState(readBest)
+  const [best, setBest] = useState(() => readBest('onit:best'))
   const [wide, setWide] = useState(() => matchMedia('(orientation: landscape)').matches)
   const won = game.board.every((c) => !c)
   const over = game.hearts === 0
@@ -84,8 +84,7 @@ export function OnitPage() {
   }, [paused, won, over])
   useEffect(() => {
     if (game.score <= best) return
-    setBest(game.score)
-    try { localStorage.setItem('onit:best', String(game.score)) } catch { /* diblokir */ }
+    setBest(saveBest('onit:best', game.score))
   }, [game.score, best])
   // Garis penghubung tampil sebentar, lalu pasangannya dihapus.
   useEffect(() => {

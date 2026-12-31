@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { N, deal, fits, place, refill, spots, type Cell, type Piece } from '@/components/loveblast/engine'
 import { listPhotos, type Photo } from '@/components/loveblast/photos'
+import { readBest, saveBest } from '@/lib/bestScore'
 import '@/components/loveblast/love-blast.css'
 
 const read = (k: string) => { try { return localStorage.getItem(`love-blast:${k}`) } catch { return null } }
@@ -22,7 +23,7 @@ export function LoveBlastPage() {
   const [game, setGame] = useState(() => readSave() ?? fresh([]))
   const [pick, setPick] = useState(() => Math.max(0, game.hand.findIndex(Boolean)))
   const [at, setAt] = useState(-1)
-  const [best, setBest] = useState(() => Number(read('best')) || 0)
+  const [best, setBest] = useState(() => readBest('love-blast:best'))
   const [sound, setSound] = useState(() => read('sound') !== 'off')
   const [panel, setPanel] = useState<'' | 'settings'>('')
   const [paused, setPaused] = useState(false)
@@ -76,7 +77,7 @@ export function LoveBlastPage() {
     const total = score + res.gain
     setGame({ ...game, board: res.board, hand: rest, next: empty ? deal(ids) : next, score: total, combo: res.combo })
     setPick(rest.findIndex(Boolean))
-    if (total > best) { setBest(total); write('best', total) }
+    if (total > best) setBest(saveBest('love-blast:best', total))
     beep(res.lines ? 660 + res.combo * 110 : 330)
   }
 
