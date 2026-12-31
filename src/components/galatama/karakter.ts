@@ -12,7 +12,7 @@ const DAFTAR = [
   ['Kang Bolang', 'Mbak Siti', 'Om Tono', 'Cak Dul', 'Pak RT', 'Bu Warung', 'Mas Ojol', 'Bang Sopir'],
   ['Juragan Beras', 'Pak Kades', 'Ratu Umpan', 'Si Tangan Dingin', 'Kapten Joran'],
   ['Mbah Pancing', 'Sultan Lele', 'Pendekar Kail'],
-  ['Mitos 1', 'Mitos 2', 'Mitos 3'], // nama bawaan; diganti pemilik lewat menu Koleksi
+  ['Accer', 'Razllna'],
 ]
 // Tambahan sesudah 31 karakter pertama; ditaruh di belakang agar nomor lama tidak bergeser.
 const TAMBAHAN = [
@@ -21,9 +21,12 @@ const TAMBAHAN = [
   ['Juragan Sapi', 'Juragan Empang', 'Pak Lurah', 'Pak Camat', 'Raja Strike', 'Ratu Galatama', 'Si Mata Elang', 'Mister Umpan', 'Kapten Timbangan', 'Dokter Lele', 'Profesor Pelet', 'Jagoan Kampung', 'Bos Tambak', 'Si Anti Boncos', 'Nyonya Kolam', 'Panglima Senar', 'Detektif Ikan'],
   ['Mbah Jenggot', 'Nyai Umpan', 'Sultan Patin', 'Raja Gurame', 'Ratu Ikan Mas', 'Maestro Joran', 'Kakek Seribu Strike', 'Pendekar Pelampung', 'Datuk Kolam', 'Empu Kail', 'Si Pawang Lele', 'Jawara Babon'],
 ]
-export const KARAKTER = [DAFTAR, TAMBAHAN].flatMap((d) => d.flatMap((nama, rarity) => nama.map((n) => ({ nama: n, rarity }))))
+const susun = (d: string[][]) => d.flatMap((nama, rarity) => nama.map((n) => ({ nama: n, rarity })))
+// Nomor 30 dulu Mitos ketiga; sekarang Legenda agar nomor sesudahnya tidak bergeser.
+export const KARAKTER = [...susun(DAFTAR), { nama: 'Dewa Kolam', rarity: 3 }, ...susun(TAMBAHAN)]
 export const MITOS_AWAL = KARAKTER.findIndex((k) => k.rarity === 4)
-export const namaKarakter = (i: number, mitos: string[]) => (KARAKTER[i].rarity === 4 ? mitos[i - MITOS_AWAL]?.trim() : '') || KARAKTER[i].nama
+/** Pengali harga tiket: Mitos membayar tiga kali lipat. */
+export const kaliTiket = (i: number) => (KARAKTER[i]?.rarity === 4 ? 3 : 1)
 
 /** Undi rarity, lalu karakternya. Satu karakter tidak pernah hadir dua kali sekaligus, jadi tidak ada yang kembar. */
 export function undiKarakter(hadir: (number | undefined)[], acak: () => number, langka = 1) {

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, BookOpen, CalendarDays, Coins, Eye, Fish, Lock, Moon, Star, Sun, Sunrise, Sunset, Trophy, Store, UserPlus, Users, Volume2, VolumeX, X } from 'lucide-react'
 import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, bukaKunci, cariTempat, LOMBA, izinkanRT, jamTeks, waktu, hargaPerluas, hargaTiket, kapasitas, langkah, layaniLoket, mulaiTimbang, bayarTimbang, hitungNota, rekrut, berhentikan, bonus, TINGKAT, BOSAN, POS, NAMA_POS, type Pekerja, type Pos, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
 import { NAMA_LEVEL, buatDunia, type Kendali, type Tempat } from '@/components/galatama/dunia'
-import { KARAKTER, MITOS_AWAL, RARITY, namaKarakter } from '@/components/galatama/karakter'
+import { KARAKTER, RARITY } from '@/components/galatama/karakter'
 import { buatSuara, type Suara } from '@/components/galatama/suara'
 import { getSupabase } from '@/lib/supabase'
 import '@/components/galatama/galatama.css'
@@ -36,7 +36,6 @@ function muat(): Usaha {
           koleksi: u.koleksi && typeof u.koleksi === 'object' ? u.koleksi : {},
           karyawan: { loket: pulihkan(u.karyawan?.loket), toko: pulihkan(u.karyawan?.toko), timbang: pulihkan(u.karyawan?.timbang) },
           tebarJenis: IKAN[u.tebarJenis] ? u.tebarJenis : 0,
-          namaMitos: Array.isArray(u.namaMitos) ? u.namaMitos.map((n) => n ?? '') : [],
           stok: IKAN.map((_, i) => u.stok[i] ?? 0),
           terbuka: Number.isFinite(lama.terbuka) ? u.terbuka : Math.max(1, ...u.stok.map((n, i) => (n ? i + 1 : 1))),
           tamu: u.tamu.map((p) => ({ ...p, ...(Number.isFinite(p.sudut) ? {} : cariTempat([])), jenis: p.jenis ?? p.ikan.map(() => 0) })),
@@ -279,15 +278,12 @@ export function GalatamaPage() {
           </header>
           {RARITY.map((r, n) => (
             <div key={r.nama}>
-              <h3 style={{ color: r.warna }}>{r.nama} <small>peluang {r.peluang}% tiap pemancing datang, malam lebih sering selain Biasa</small></h3>
+              <h3 style={{ color: r.warna }}>{r.nama} <small>peluang {r.peluang}% tiap pemancing datang, malam lebih sering selain Biasa{n === 4 && ', bayar tiket 3×'}</small></h3>
               <div className="gl-koleksi">
                 {KARAKTER.map((k, i) => k.rarity === n && (
                   <div key={i} className={u.koleksi[i] ? 'gl-kartu' : 'gl-kartu gl-terkunci'} style={{ borderColor: r.warna }}>
-                    <i style={u.koleksi[i] ? { background: r.warna } : undefined}>{u.koleksi[i] ? namaKarakter(i, u.namaMitos).charAt(0) : <Lock />}</i>
-                    {n === 4 ? (
-                      <input aria-label={`Nama ${k.nama}`} maxLength={16} placeholder={k.nama} value={u.namaMitos[i - MITOS_AWAL] ?? ''}
-                        onChange={(e) => { const teks = e.target.value; setU((s) => ({ ...s, namaMitos: Object.assign([...s.namaMitos], { [i - MITOS_AWAL]: teks }), tamu: s.tamu.map((p) => (p.kar === i ? { ...p, nama: teks.trim() || k.nama } : p)) })) }} />
-                    ) : <b>{u.koleksi[i] ? k.nama : '???'}</b>}
+                    <i style={u.koleksi[i] ? { background: r.warna } : undefined}>{u.koleksi[i] ? k.nama.charAt(0) : <Lock />}</i>
+                    <b>{u.koleksi[i] ? k.nama : '???'}</b>
                     <small>{u.koleksi[i] ? `datang ${u.koleksi[i]}×` : 'belum datang'}</small>
                   </div>
                 ))}

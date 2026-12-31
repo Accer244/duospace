@@ -44,9 +44,7 @@
 .gl-kartu { display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .5rem .25rem; border: 2px solid; border-radius: .875rem; background: rgb(255 255 255 / .08); text-align: center; font-size: .75rem; }
 .gl-kartu i { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: #3a332c; color: #1b1206; font: 800 1.25rem system-ui, sans-serif; }
 .gl-kartu i svg { width: 1.1rem; height: 1.1rem; color: #fff; }
-.gl-kartu input { width: 100%; min-height: 2.75rem; border: 1px solid rgb(255 255 255 / .35); border-radius: .5rem; background: rgb(0 0 0 / .35); color: #fff; text-align: center; font-size: 1rem; user-select: text; -webkit-user-select: text; }
 .gl-terkunci { opacity: .75; }
-.gl-kartu:has(input) { grid-column: 1 / -1; }
 .gl-notif { display: flex; align-items: center; gap: .625rem; width: 100%; max-width: 28rem; padding: .375rem .5rem .375rem .75rem; border-color: #ffd66b; }
 .gl-notif p { flex: 1; margin: 0; font-size: .8125rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .gl-notif button { flex: none; font-size: .8125rem; }

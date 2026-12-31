@@ -8,7 +8,7 @@ import { bahan, gayaDuduk, gayaJalan, manusia, pasang } from './manusia'
 import { atraksi } from './atraksi'
 import { lingkungan, ujungTrotoar } from './lingkungan'
 import { mobilPromosi } from './mobil'
-import { KARAKTER, RARITY } from './karakter'
+import { KARAKTER, MITOS_AWAL, RARITY } from './karakter'
 import type { Suara } from './suara'
 import { lewatGerbang } from './rute'
 
@@ -649,6 +649,8 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   // Sosok NPC dibuat saat dibutuhkan dan dipakai ulang setelah tamunya pulang.
   /** Penampilan menurut nomor: 0-124 karakter koleksi, sesudahnya warga sekitar. */
   function orang(i: number) {
+    if (i === MITOS_AWAL) return accer()
+    if (i === MITOS_AWAL + 1) return razllna()
     // Nomor karakter (0-124) menentukan warna baju, penutup kepala, celana, kulit, dan motif.
     const m = manusia(BAJU[i % BAJU.length], CELANA[(i * 3 + Math.floor(i / 12)) % CELANA.length], TOPI[i % TOPI.length], ['#c98e66', '#e3b08a', '#96603f'][Math.floor(i / 5) % 3])
     m.g.scale.setScalar(0.92 + ((i * 7) % 10) / 60)
@@ -656,6 +658,21 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     const hias = BAJU[(i + 5) % BAJU.length]
     if (motif === 1) for (const y of [1.12, 1.32]) pasang(m.badan, tabung(0.26, 0.26, 0.07, 16), hias, 0, y, 0).scale.z = 0.74
     if (motif === 2) for (const s of [-1, 1]) pasang(m.badan, kotak(0.15, 0.55, 0.42), hias, s * 0.19, 1.22, 0)
+    return m
+  }
+  /** Mitos: Accer berjas gagah, Razllna berhijab pink. */
+  function accer() {
+    const m = manusia('#14213d', '#15151a', 'rambut', '#e3b08a')
+    pasang(m.badan, kotak(0.16, 0.42, 0.03), '#f7f5f2', 0, 1.3, 0.18) // kemeja
+    pasang(m.badan, kotak(0.05, 0.34, 0.02), '#c62828', 0, 1.28, 0.2) // dasi
+    for (const s of [-1, 1]) pasang(m.badan, kotak(0.2, 0.06, 0.24), '#e0b33c', s * 0.29, 1.52, 0) // tanda pangkat emas
+    pasang(m.badan, kotak(0.46, 0.75, 0.03), '#8f1d2c', 0, 1.12, -0.24) // jubah
+    m.g.scale.setScalar(1.1)
+    return m
+  }
+  function razllna() {
+    const m = manusia('#f48fb1', '#b8466f', 'hijab', '#e3b08a')
+    pasang(m.badan, tabung(0.24, 0.4, 0.55, 20), '#f48fb1', 0, 0.82, 0).scale.z = 0.8 // rok panjang
     return m
   }
   function buatSosok(i: number, rarity: number) {

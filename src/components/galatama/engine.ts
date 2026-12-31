@@ -1,4 +1,4 @@
-import { KARAKTER, RARITY, namaKarakter, undiKarakter } from './karakter'
+import { KARAKTER, RARITY, kaliTiket, undiKarakter } from './karakter'
 /** Aturan Juragan Galatama: pemain pemilik pemancingan. Semua uang hanya koin permainan. */
 /** `syarat` = koin sekali bayar untuk membuka jenis itu; `kali` = pengali harga beli per kg dari pemancing. */
 export const IKAN = [
@@ -38,14 +38,14 @@ export type Usaha = {
   koin: number; stok: number[]; terbuka: number; level: number; nama_baik: number; tiket: number; hargaKg: number
   hari: number; buka: boolean; detik: number; nomor: number; tamu: Tamu[]; nota: Nota[]
   omzetTiket: number; omzetIkan: number; dilayani: number; laporan: string
-  koleksi: Record<number, number>; namaMitos: string[] // koleksi: nomor karakter -> jumlah kunjungan
+  koleksi: Record<number, number> // koleksi: nomor karakter -> jumlah kunjungan
   karyawan: Record<Pos, Pekerja | null>
   tebarJenis: number // jenis ikan yang ditebar karyawan toko
 }
 export const AWAL: Usaha = {
   koin: 500, stok: IKAN.map(() => 0), terbuka: 1, level: 1, nama_baik: 50, tiket: 30, hargaKg: 22, hari: 1, buka: false, detik: 0, nomor: 0,
   tamu: [], nota: [], omzetTiket: 0, omzetIkan: 0, dilayani: 0, laporan: 'Tebar ikan dulu, lalu buka galatama.',
-  lombaHari: 2, lomba: null, koleksi: {}, namaMitos: [], karyawan: { loket: null, toko: null, timbang: null }, tebarJenis: 0, menit: 360, tagih: 3, rt: 0, rtKoin: 0, iuran: 0,
+  lombaHari: 2, lomba: null, koleksi: {}, karyawan: { loket: null, toko: null, timbang: null }, tebarJenis: 0, menit: 360, tagih: 3, rt: 0, rtKoin: 0, iuran: 0,
 }
 
 /** Karyawan: biaya rekrut sekali bayar, lalu gaji tiap ganti hari. `jeda` = detik antar pelayanan. */
@@ -212,12 +212,13 @@ export function layaniLoket(u: Usaha, acak = Math.random): Usaha {
   while (paket >= 0 && hargaTiket(u.tiket, paket) > p.dompet) paket--
   if (paket < 0) return tolak(pilih(['Wah, kemahalan.', 'Lain kali saja.', 'Dompet tipis, Bos.'], acak))
   if (paket && acak() < 0.35) paket-- // tidak semua mau ambil paket terlama
-  const harga = Math.round(hargaTiket(u.tiket, paket) * (u.lomba ? LOMBA.tiket : 1))
+  const kali = kaliTiket(p.kar ?? 0)
+  const harga = Math.round(hargaTiket(u.tiket, paket) * (u.lomba ? LOMBA.tiket : 1)) * kali
   return {
     ...u, koin: u.koin + harga, omzetTiket: u.omzetTiket + harga,
     lomba: u.lomba && { ...u.lomba, tiket: u.lomba.tiket + harga },
     tamu: ganti(u, p, { lomba: !!u.lomba, paket, hargaKg: u.hargaKg, ke: 'ke_kursi', t: 7, ucap: pilih([`Paket ${PAKET[paket].nama}, ya.`, `Ambil ${PAKET[paket].nama}, Bos.`, 'Semoga dapat babon!'], acak) }),
-    laporan: `${p.nama} beli tiket ${PAKET[paket].nama} ${harga} koin.`,
+    laporan: `${p.nama} beli tiket ${PAKET[paket].nama} ${harga} koin${kali > 1 ? ` (x${kali})` : ''}.`,
   }
 }
 
@@ -265,7 +266,7 @@ export function langkah(u: Usaha, acak = Math.random, jaga: { timbang?: boolean 
   let lomba = u.lomba && { ...u.lomba }
   if (u.buka && acak() < Math.min(0.75, minat(u) * RAMAI[kini] * (lomba ? LOMBA.ramai : 1))) {
     const kar = undiKarakter(tamu.map((p) => p.kar), acak, kini === 'Malam' ? LANGKA_MALAM : 1), r = RARITY[KARAKTER[kar].rarity]
-    let nama = namaKarakter(kar, u.namaMitos)
+    let nama: string = KARAKTER[kar].nama
     if (!koleksi[kar]) laporan = `Koleksi baru: ${nama} (${r.nama})!`
     else if (KARAKTER[kar].rarity >= 3) laporan = `${r.nama} datang: ${nama}!`
     koleksi = { ...koleksi, [kar]: (koleksi[kar] ?? 0) + 1 }
