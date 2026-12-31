@@ -39,11 +39,77 @@ export type Usaha = {
   hari: number; buka: boolean; detik: number; nomor: number; tamu: Tamu[]; nota: Nota[]
   omzetTiket: number; omzetIkan: number; dilayani: number; laporan: string
   koleksi: Record<number, number>; namaMitos: string[] // koleksi: nomor karakter -> jumlah kunjungan
+  karyawan: Record<Pos, Pekerja | null>
+  tebarJenis: number // jenis ikan yang ditebar karyawan toko
 }
 export const AWAL: Usaha = {
   koin: 500, stok: IKAN.map(() => 0), terbuka: 1, level: 1, nama_baik: 50, tiket: 30, hargaKg: 22, hari: 1, buka: false, detik: 0, nomor: 0,
   tamu: [], nota: [], omzetTiket: 0, omzetIkan: 0, dilayani: 0, laporan: 'Tebar ikan dulu, lalu buka galatama.',
-  lombaHari: 2, lomba: null, koleksi: {}, namaMitos: [], menit: 360, tagih: 3, rt: 0, rtKoin: 0, iuran: 0,
+  lombaHari: 2, lomba: null, koleksi: {}, namaMitos: [], karyawan: { loket: null, toko: null, timbang: null }, tebarJenis: 0, menit: 360, tagih: 3, rt: 0, rtKoin: 0, iuran: 0,
+}
+
+/** Karyawan: biaya rekrut sekali bayar, lalu gaji tiap ganti hari. `jeda` = detik antar pelayanan. */
+export type Pos = 'loket' | 'toko' | 'timbang'
+export const POS = ['loket', 'toko', 'timbang'] as const
+export const NAMA_POS: Record<Pos, string> = { loket: 'Loket Tiket', toko: 'Toko Ikan', timbang: 'Timbangan' }
+export const TINGKAT = [
+  { nama: 'Paling lambat', rekrut: 400, gaji: 60, jeda: 10 },
+  { nama: 'Lambat', rekrut: 700, gaji: 100, jeda: 7 },
+  { nama: 'Sedang', rekrut: 1200, gaji: 170, jeda: 5 },
+  { nama: 'Cepat', rekrut: 2000, gaji: 280, jeda: 3 },
+  { nama: 'Sangat cepat', rekrut: 3500, gaji: 450, jeda: 2 },
+] as const
+export type Pekerja = { tingkat: number; semangat: number } // semangat 0-100; habis = keluar
+export const BOSAN = { min: 20, acak: 16, ingat: 35 } as const // semangat turun 20-35 tiap hari
+
+export function rekrut(u: Usaha, pos: Pos, tingkat: number): Usaha {
+  const t = TINGKAT[tingkat]
+  return !t || u.karyawan[pos] || u.koin < t.rekrut ? u
+    : { ...u, koin: u.koin - t.rekrut, karyawan: { ...u.karyawan, [pos]: { tingkat, semangat: 100 } }, laporan: `Karyawan ${NAMA_POS[pos]} (${t.nama.toLowerCase()}) mulai bekerja.` }
+}
+export const berhentikan = (u: Usaha, pos: Pos): Usaha => ({ ...u, karyawan: { ...u.karyawan, [pos]: null }, laporan: `Karyawan ${NAMA_POS[pos]} diberhentikan.` })
+
+/** Bonus sebesar satu kali gaji mengembalikan semangat. */
+export function bonus(u: Usaha, pos: Pos): Usaha {
+  const k = u.karyawan[pos]
+  if (!k || k.semangat >= 100 || u.koin < TINGKAT[k.tingkat].gaji) return u
+  return { ...u, koin: u.koin - TINGKAT[k.tingkat].gaji, karyawan: { ...u.karyawan, [pos]: { ...k, semangat: 100 } }, laporan: `Karyawan ${NAMA_POS[pos]} semangat lagi.` }
+}
+
+/** Saat hari berganti: gaji dibayar, semangat turun. Gaji kurang atau terlalu bosan = keluar. */
+function gantiHari(u: Usaha, acak: () => number): Usaha {
+  let { koin, laporan } = u
+  const karyawan = { ...u.karyawan }
+  for (const pos of POS) {
+    const k = karyawan[pos]
+    if (!k) continue
+    const { gaji } = TINGKAT[k.tingkat]
+    if (koin < gaji) { karyawan[pos] = null; laporan = `Gaji kurang, karyawan ${NAMA_POS[pos]} keluar.`; continue }
+    koin -= gaji
+    const semangat = k.semangat - BOSAN.min - Math.floor(acak() * BOSAN.acak)
+    karyawan[pos] = semangat > 0 ? { ...k, semangat } : null
+    if (semangat <= 0) laporan = `Karyawan ${NAMA_POS[pos]} bosan dan memilih keluar.`
+    else if (semangat <= BOSAN.ingat) laporan = `Karyawan ${NAMA_POS[pos]} mulai bosan. Beri bonus.`
+    else laporan = 'Gaji karyawan dibayar.'
+  }
+  return { ...u, koin, karyawan, laporan }
+}
+
+/** Karyawan toko menebar saat isi kolam di bawah separuh, tanpa memakai uang cadangan gaji. */
+function isiKolam(u: Usaha): Usaha {
+  if (total(u.stok) >= kapasitas(u.level) / 2) return u
+  const cadangan = POS.reduce((a, pos) => a + (u.karyawan[pos] ? TINGKAT[u.karyawan[pos].tingkat].gaji : 0), 0)
+  const i = u.tebarJenis < u.terbuka ? u.tebarJenis : 0
+  return u.koin - IKAN[i].modal * BELI < cadangan ? u : tebar(u, i)
+}
+
+/** Kerja karyawan dalam satu detik, secepat tingkatnya. */
+function kerja(u: Usaha, acak: () => number): Usaha {
+  const { loket, toko, timbang } = u.karyawan
+  let v = loket && u.detik % TINGKAT[loket.tingkat].jeda === 0 ? layaniLoket(u, acak) : u
+  if (timbang && u.detik % TINGKAT[timbang.tingkat].jeda === 0) v = mulaiTimbang(bayarTimbang(v, acak))
+  if (toko && u.detik % TINGKAT[toko.tingkat].jeda === 0) v = isiKolam(v)
+  return v
 }
 
 export const MENIT_PER_DETIK = 4 // sehari penuh = 6 menit nyata
@@ -214,7 +280,7 @@ export function langkah(u: Usaha, acak = Math.random, jaga: { timbang?: boolean 
       p.sabar = SABAR.loket
       laporan = `${p.nama} menunggu di loket.`
     } else if (p.ke === 'antre' || p.ke === 'antre_timbang' || p.ke === 'timbang') {
-      if (p.ke === 'timbang' && jaga.timbang) {
+      if (p.ke === 'timbang' && (jaga.timbang || u.karyawan.timbang)) {
         // Ikan masuk keranjang beberapa ekor sekaligus bila hasilnya banyak.
         p.ditimbang = Math.min(p.ikan.length, p.ditimbang + Math.ceil(p.ikan.length / 3))
         continue
@@ -257,7 +323,10 @@ export function langkah(u: Usaha, acak = Math.random, jaga: { timbang?: boolean 
     laporan = `Tutup buku hari ${hari}: ${dilayani} pemancing, tiket ${omzetTiket} + ikan ${omzetIkan} koin.`
     omzetTiket = omzetIkan = dilayani = 0
   }
-  const baru = aturLomba({ ...u, lomba, koin, stok, nama_baik, tamu, nota, omzetTiket, omzetIkan, dilayani, nomor, laporan, koleksi, hari, menit, detik: u.detik + 1 })
+  let baru = aturLomba({ ...u, lomba, koin, stok, nama_baik, tamu, nota, omzetTiket, omzetIkan, dilayani, nomor, laporan, koleksi, hari, menit, detik: u.detik + 1 })
+  // Saat lomba baru selesai karyawan jeda sedetik agar pengumuman juara tidak tertimpa.
+  if (!u.lomba || baru.lomba) baru = kerja(baru, acak)
+  if (hari > u.hari) baru = gantiHari(baru, acak)
   if (u.rt > 1) return { ...baru, rt: u.rt - 1 }
   if (u.rt === 1) return bayarRT(baru, 50)
   if (hari >= u.tagih && menit >= JAM_RT)

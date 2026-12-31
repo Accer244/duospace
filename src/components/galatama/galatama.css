@@ -17,6 +17,10 @@
 .gl-acc { background: #1f7a3f; min-height: 3rem; }
 .gl-lembar .gl-acc { width: 100%; margin-bottom: .75rem; }
 .gl-chip em { font-style: normal; }
+.gl-tab { display: flex; gap: .375rem; margin-bottom: .75rem; }
+.gl-tab .gl-btn { flex: 1; min-width: 0; padding: .25rem; background: #3a332c; font-size: .75rem; line-height: 1.2; }
+.gl-tab .gl-btn[aria-pressed='true'] { background: #9a4a1c; border-width: 2px; }
+.gl-atur select { display: block; width: 100%; min-height: 2.75rem; margin-top: .25rem; border: 1px solid #ffd66b; border-radius: .5rem; background: #3a332c; color: #fff; font-size: 1rem; }
 .gl-petunjuk { position: absolute; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 11rem); margin: 0; padding: .5rem .75rem; font-size: .8125rem; font-weight: 500; }
 .gl-lembar { position: absolute; left: .5rem; right: .5rem; bottom: calc(.5rem + env(safe-area-inset-bottom, 0px)); max-width: 26rem; margin-inline: auto; max-height: 70%; overflow: auto; padding: .875rem; }
 .gl-lembar header { display: flex; justify-content: space-between; align-items: center; margin-bottom: .5rem; }
@@ -61,4 +65,7 @@
   .gl-aksi { right: calc(.75rem + env(safe-area-inset-right, 0px)); bottom: calc(.75rem + env(safe-area-inset-bottom, 0px)); }
   .gl-aksi .gl-btn { font-size: .8125rem; min-height: 2.5rem; }
   .gl-lembar { max-height: 80%; padding: .625rem; }
+}
+@media (max-height: 500px) {
+  .gl-lembar { max-height: calc(100% - .75rem); }
 }

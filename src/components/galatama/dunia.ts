@@ -454,13 +454,22 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     nama.position.set(hx - 0.1, 2.42, z1 + 0.09)
     dunia.add(nama)
     rintang(hx - 0.2, zt, 1.35, pj / 2)
-    pot(hx + 1.35, z1 + 0.5); pot(hx - 1.55, z1 + 0.5)
-    pasang(statis, tabung(0.24, 0.2, 0.7, 8), w('#1f7a3f'), rx + 1.6, 0.35, z1 + 0.6)
+    pot(hx + 1.35, z1 + 0.5)
+
+    // Bilik loket: meja di sisi antrean, karyawan di belakangnya, pintu terbuka di sisi gerbang.
+    const bz = rz + 1.05
+    balok(rx + 2, 0.5, bz, 0.45, 1, 2.6, kayu)
+    balok(rx + 1.95, 1.04, bz, 0.65, 0.08, 2.7, batu2)
+    balok(rx + 3.75, 1.25, bz, 0.1, 2.5, 2.7, krem)
+    for (const dz of [-1.3, 1.3]) for (const x of [rx + 1.75, rx + 3.7]) balok(x, 1.3, bz + dz, 0.1, 2.6, 0.1, kayu)
+    balok(rx + 2.75, 2.65, bz, 2.4, 0.12, 3, genteng)
+    rintang(rx + 2, bz, 0.25, 1.3)
+    rintang(rx + 3.75, bz, 0.08, 1.3)
 
     // Stasiun di halaman depan: papan nama kecil dan meja.
     pos = {
       toko: new THREE.Vector3(-(rx + 2.6), 0, rz + 3),
-      loket: new THREE.Vector3(rx + 3, 0, rz + 0.9),
+      loket: new THREE.Vector3(rx + 2.8, 0, rz + 1.2),
       timbang: new THREE.Vector3(-4.6, 0, rz + 5),
       kantor: new THREE.Vector3(rx + 2.6, 0, rz + 5),
     }
@@ -481,7 +490,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     for (let i = 0; i < 3; i++) pasang(toko, tabung(0.36, 0.3, 0.55, 16), biru, -0.8 + i * 0.8, 0.28, 0.85)
     lapak('kantor', 'PERLUASAN')
     const loket = papanNama('LOKET TIKET', 2.2)
-    loket.position.set(rx + 3, 3.5, rz + 0.3)
+    loket.position.set(rx + 2.4, 3.2, rz + 1.2)
     dunia.add(loket)
 
     // Meja timbangan digital: keranjang dan angka.
@@ -602,6 +611,16 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     spanduk.s.position.set(0, 5.6, -(rz + 2.4))
     dunia.add(spanduk.s)
   }
+
+  // Karyawan berdiri di belakang meja, menghadap pemancing. Muncul hanya bila sudah direkrut.
+  const petugas = {
+    loket: manusia('#1f6f8b', '#22303f', 'peci'),
+    timbang: manusia('#1f6f8b', '#22303f', 'kupluk'),
+    toko: manusia('#1f6f8b', '#22303f', 'caping'),
+  }
+  petugas.loket.g.rotation.y = -Math.PI / 2
+  petugas.timbang.g.rotation.y = Math.PI
+  scene.add(petugas.loket.g, petugas.timbang.g, petugas.toko.g)
 
   const mobil = mobilPromosi()
   scene.add(mobil.g)
@@ -809,7 +828,8 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     gayaJalan(pemain, fase, laju > 0.08)
 
     let ada: Tempat | null = null
-    for (const k of Object.keys(pos) as Tempat[]) if (p.distanceTo(pos[k]) < 2.6) ada = k
+    let terdekat = 2.6
+    for (const k of Object.keys(pos) as Tempat[]) { const d = p.distanceTo(pos[k]); if (d < terdekat) { terdekat = d; ada = k } }
     if (ada !== terakhir) { terakhir = ada; dekat(ada) }
 
     spanduk.isi(u.lomba ? (u.lomba.nama ? `JUARA SEMENTARA ${u.lomba.kg.toFixed(1)} kg` : 'LOMBA IKAN TERBERAT') : '', '#b7791f', '#ffffff')
@@ -858,6 +878,12 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     const buLewat = bu.g.visible && !menunggu && Math.abs(bu.g.position.z - rz - 8) < 1.3
     palang.rotation.z = THREE.MathUtils.lerp(palang.rotation.z, u.buka || lewat || buLewat ? Math.PI / 2 : 0, Math.min(1, dt * 4))
 
+    petugas.loket.g.visible = !!u.karyawan.loket
+    petugas.loket.g.position.set(pos.loket.x, 0, pos.loket.z)
+    petugas.timbang.g.visible = !!u.karyawan.timbang
+    petugas.timbang.g.position.set(pos.timbang.x, 0, pos.timbang.z + 0.85)
+    petugas.toko.g.visible = !!u.karyawan.toko
+    petugas.toko.g.position.set(pos.toko.x, 0, pos.toko.z - 0.85)
     const antre = (ke: Tamu['ke'][]) => u.tamu.filter((q) => ke.includes(q.ke))
     const diLoket = antre(['antre']), diTimbang = [...antre(['timbang']), ...antre(['antre_timbang'])]
     const ditimbang = diTimbang[0]?.ke === 'timbang' ? diTimbang[0] : undefined
@@ -900,10 +926,10 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       let tx = sx, tz = sz
       if (q.ke === 'datang' || q.ke === 'antre') {
         const n = Math.max(0, q.ke === 'antre' ? diLoket.indexOf(q) : diLoket.length)
-        tx = rx + 1.3 - Math.floor(n / 6) * 0.8; tz = rz + 1.2 + (n % 6) * 0.8
+        tx = rx + 1.15 - Math.floor(n / 6) * 0.8; tz = rz + 1.2 + (n % 6) * 0.8
       } else if (q.ke === 'ke_timbang' || q.ke === 'antre_timbang' || q.ke === 'timbang') {
         const n = q.ke === 'ke_timbang' ? diTimbang.length : diTimbang.indexOf(q)
-        tx = -3 + Math.floor(n / 6) * 0.8; tz = rz + 2 + (n % 6) * 0.8
+        tx = pos.timbang.x + Math.floor(n / 5) * 0.8; tz = pos.timbang.z - 0.95 - (n % 5) * 0.8
       } else if (q.ke === 'pulang') ({ x: tx, z: tz } = jalurPulang(q.kar ?? 0))
       if (baru) {
         // Tamu baru muncul di gerbang; tamu dari simpanan langsung di tempatnya.

@@ -147,3 +147,38 @@ assert.equal(v.koin, 500)
 v = G.bayarTimbang(v)
 assert.deepEqual([v.koin, v.tamu[0].ke], [560, 'pulang'])
 console.log('acc pemilik ok')
+
+// Karyawan: lima tingkat, makin mahal makin cepat.
+assert.equal(G.TINGKAT.length, 5)
+for (let i = 1; i < 5; i++) assert.ok(G.TINGKAT[i].rekrut > G.TINGKAT[i - 1].rekrut && G.TINGKAT[i].gaji > G.TINGKAT[i - 1].gaji && G.TINGKAT[i].jeda < G.TINGKAT[i - 1].jeda)
+assert.equal(G.rekrut(G.AWAL, 'loket', 4), G.AWAL)
+const dasar = { ...G.AWAL, koin: 9000, stok: [500, 0, 0, 0, 0, 0], level: 15, nama_baik: 100, tagih: 999, lombaHari: 999, menit: 360 }
+const hasilKerja = [0, 4].map((tk) => {
+  let k = G.saklar(G.rekrut(G.rekrut(dasar, 'loket', tk), 'timbang', tk))
+  for (let i = 0; i < 300; i++) k = G.langkah(k, acak)
+  return k
+})
+assert.ok(hasilKerja[0].omzetTiket > 0 && hasilKerja[1].omzetTiket > hasilKerja[0].omzetTiket && hasilKerja[1].omzetIkan > 0)
+// Bosan: semangat turun tiap hari, akhirnya keluar; bonus memulihkan.
+const malam = (u) => G.langkah({ ...u, menit: 1436 }, () => 0.99)
+let b = G.rekrut({ ...G.AWAL, koin: 9000, tagih: 999 }, 'loket', 0)
+b = malam(b)
+assert.equal(b.karyawan.loket.semangat, 65)
+b = malam(b)
+assert.equal(b.karyawan.loket.semangat, 30)
+assert.match(b.laporan, /mulai bosan/)
+assert.equal(G.bonus(b, 'loket').karyawan.loket.semangat, 100)
+assert.equal(G.bonus(b, 'loket').koin, b.koin - 60)
+b = malam(b)
+assert.equal(b.karyawan.loket, null)
+assert.match(b.laporan, /memilih keluar/)
+const miskin = G.langkah({ ...G.AWAL, koin: 10, menit: 1436, karyawan: { loket: { tingkat: 0, semangat: 100 }, toko: null, timbang: null } }, acak)
+assert.deepEqual([miskin.koin, miskin.karyawan.loket], [10, null])
+console.log('karyawan ok')
+// Karyawan toko: menebar saat kolam di bawah separuh, menyisakan uang gaji.
+const toko = (lain) => G.langkah({ ...G.AWAL, koin: 1000, detik: 9, tagih: 999, karyawan: { loket: null, toko: { tingkat: 0, semangat: 100 }, timbang: null }, ...lain }, acak)
+assert.deepEqual([toko({}).stok[0], toko({}).koin], [5, 965])
+assert.equal(toko({ stok: [20, 0, 0, 0, 0, 0] }).stok[0], 20)
+assert.equal(toko({ koin: 90 }).stok[0], 0)
+assert.equal(toko({ terbuka: 2, tebarJenis: 1 }).stok[1], 5)
+console.log('karyawan toko ok')
