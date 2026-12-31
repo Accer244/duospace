@@ -7,12 +7,13 @@ import { ons, total, type Tamu, type Usaha } from './engine'
 import { bahan, gayaDuduk, gayaJalan, manusia, pasang } from './manusia'
 import { atraksi } from './atraksi'
 import { lingkungan, ujungTrotoar } from './lingkungan'
+import { mobilPromosi } from './mobil'
 import { KARAKTER, RARITY } from './karakter'
 import type { Suara } from './suara'
 import { lewatGerbang } from './rute'
 
 export type Tempat = 'toko' | 'loket' | 'timbang' | 'kantor'
-export type Kendali = { x: number; y: number; atas?: boolean }
+export type Kendali = { x: number; y: number; atas?: boolean; promo?: string[] }
 
 export const NAMA_LEVEL = ['Pemula', 'Berkembang', 'Menengah', 'Profesional', 'Elite', 'Unggulan', 'Favorit', 'Ternama', 'Juragan', 'Sultan', 'Nasional', 'Megah', 'Internasional', 'Legenda', 'Raja Galatama']
 /** Susunan kolam: [kolom, baris, setengah lebar, setengah panjang]. Maksimal 3 kolam supaya semuanya bisa dipancingi. */
@@ -594,6 +595,9 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     dunia.add(spanduk.s)
   }
 
+  const mobil = mobilPromosi()
+  scene.add(mobil.g)
+
   const pemain = manusia('#d9542b', '#27364f', 'kupluk')
   scene.add(pemain.g)
 
@@ -945,6 +949,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     pancuran.forEach((m, i) => m.scale.set(1, 0.85 + Math.sin(t * 6 + i) * 0.15, 1))
     hidup(t)
     warga(t, terangKini)
+    mobil.jalan(Math.min(delta, 0.25), kendali.promo ?? [], rz + 8 + 5.7, ujungTrotoar(rx + 4.6) + 8)
     const isi = total(u.stok)
     ikan.forEach((f, i) => {
       f.visible = i < isi
@@ -993,6 +998,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     pantau.disconnect()
     removeEventListener('keydown', turun); removeEventListener('keyup', naik); removeEventListener('blur', lepas)
     buang(scene)
+    mobil.buang()
     normal.dispose()
     gl.dispose()
     gl.forceContextLoss()

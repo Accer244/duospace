@@ -120,7 +120,7 @@ export function lingkungan(statis: THREE.Group, gerak: THREE.Group, w: W, nyala:
     gerak.add(g)
     const arah = i % 2 ? -1 : 1
     g.rotation.y = arah > 0 ? 0 : Math.PI
-    return { g, arah, laju: 6 + i * 1.3, mula: i * 21, z: depan + (arah > 0 ? 8.7 : 5.9) }
+    return { g, arah, laju: 6 + i * 1.3, mula: i * 21, z: depan + (arah > 0 ? 9.2 : 7.9) } // lajur dekat trotoar dipakai mobil promosi
   })
 
   return (t: number, terang: number) => {

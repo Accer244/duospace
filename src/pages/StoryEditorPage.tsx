@@ -247,6 +247,8 @@ function StoryEditor({ workspaceId }: { workspaceId: string }) {
 
       <FavoriteManager workspaceId={workspaceId} />
       <LovePhotoManager workspaceId={workspaceId} />
+      <LovePhotoManager workspaceId={workspaceId} judul="Foto MOBIL PROMOSI (Galatama)" rpc="promo_photo_pick" maks={4} sql="061_foto_mobil_promosi.sql"
+        ket="Mobil melintas di jalan depan Galatama dan berganti foto tiap putaran." />
 
       <AccessManager />
       <PublicChatManager />

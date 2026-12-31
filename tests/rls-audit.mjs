@@ -1452,7 +1452,37 @@ check(`tidak ada DELETE tanpa WHERE di migrasi (ditolak pg-safeupdate Supabase):
   check('060 aman diulang', true)
 }
 
-const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('love_photos','public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder', 'prize_claim', 'monopoly_auction', 'game_menu')
+// Foto mobil promosi (061)
+{
+  const pick = async (who, id, on) => (await as(who, `select promo_photo_pick(${id ? `'${id}'` : 'null'}, ${on}) r`, who ? undefined : 'anon'))
+  const photos = async (who) => (await as(who, 'select promo_photos() r', who ? undefined : 'anon')).rows[0].r
+  const { workspace_id: ws } = (await db.query(`select workspace_id from workspace_members where user_id='${A}'`)).rows[0]
+  const jpg = (t) => `data:image/jpeg;base64,${t}`
+  const add = async (table, cols, vals) => (await db.query(`insert into ${table} (workspace_id, ${cols}) values ('${ws}', ${vals}) returning id`)).rows[0].id
+  await db.query(`delete from favorites where workspace_id = '${ws}'`)
+  const fav = []
+  for (let i = 0; i < 5; i++) fav.push(await add('favorites', 'thumb, image', `'${jpg('t')}', '${jpg('F' + i)}'`))
+  const bab = await add('story_chapters', 'chapter_date, title, image', `'2025-01-01', 'bab foto', '${jpg('BAB')}'`)
+  check('promo: tamu tidak bisa memilih', !!(await pick('', bab, true)).error)
+  await pick(A, bab, true)
+  for (const id of fav.slice(0, 3)) await pick(A, id, true)
+  check('promo: maksimal 4', (await pick(A, fav[3], true)).rows[0].r.error === 'full')
+  check('promo: tamu menerima 4 foto pilihan', (await photos('')).length === 4)
+  await as(A, 'select front_visibility(true, false)')
+  check('promo: cerita tersembunyi tidak dikirim ke tamu', (await photos('')).length === 3 && !(await photos('')).includes(jpg('BAB')))
+  check('promo: anggota tetap melihat', (await photos(A)).length === 4)
+  await as(A, 'select front_visibility(false, false)')
+  await pick(A, fav[0], false)
+  check('promo: hapus centang', (await photos('')).length === 3)
+  await db.query(`delete from story_chapters where id='${bab}'`)
+  check('promo: bab dihapus, pilihan ikut hilang', (await photos('')).length === 2)
+  await db.query(`delete from favorites where id in (${fav.map((i) => `'${i}'`)})`)
+  check('promo: kosong', (await photos('')).length === 0)
+  await db.exec(readFileSync('supabase/061_foto_mobil_promosi.sql', 'utf8'))
+  check('061 aman diulang', true)
+}
+
+const bad = await db.query(`select proname from pg_proc p where pronamespace='public'::regnamespace and proname not in ('love_photos', 'promo_photos','public_story','public_favorites','public_favorite_image', 'public_access', 'check_access_pin', 'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder', 'prize_claim', 'monopoly_auction', 'game_menu')
   and (has_function_privilege('anon', p.oid, 'execute') or (prosecdef and proconfig is null))`)
 check(`fungsi terbuka: ${bad.rows.map((r) => r.proname)}`, bad.rows.length === 0)
 

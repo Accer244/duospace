@@ -19,7 +19,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v jsonb := '[]'::jsonb;
   -- Fungsi yang SENGAJA terbuka untuk tamu (samakan dengan supabase/cek_keamanan.sql dan tests/rls-audit.mjs).
-  v_open text[] := array['love_photos', 'public_story', 'public_favorites', 'public_favorite_image', 'public_access', 'check_access_pin',
+  v_open text[] := array['love_photos', 'promo_photos', 'public_story', 'public_favorites', 'public_favorite_image', 'public_access', 'check_access_pin',
     'public_chat_list', 'public_chat_send', 'public_chat_report', 'public_chat_name_roll', 'public_chat_name_pick', 'public_chat_online', 'login_gate_status', 'login_gate_fail', 'public_terms', 'chess_room_create', 'chess_room_join', 'chess_room_state', 'chess_room_move', 'chess_room_resign', 'monopoly', 'tournament', 'tournament_lobby', 'tournament_leave', 'monopoly_react', 'ladder', 'prize_claim', 'monopoly_auction', 'game_menu'];
   v_names text;
   v_n int;

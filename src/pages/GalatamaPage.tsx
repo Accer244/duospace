@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, BookOpen, CalendarDays, Coins, Eye, Fish, Lock, Moon, Star, Sun, Sunrise, Sunset, Trophy, Store, Users, Volume2, VolumeX, X } from 'lucide-react'
 import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, bukaKunci, cariTempat, LOMBA, izinkanRT, jamTeks, waktu, hargaPerluas, hargaTiket, kapasitas, langkah, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
-import { NAMA_LEVEL, buatDunia, type Tempat } from '@/components/galatama/dunia'
+import { NAMA_LEVEL, buatDunia, type Kendali, type Tempat } from '@/components/galatama/dunia'
 import { KARAKTER, MITOS_AWAL, RARITY, namaKarakter } from '@/components/galatama/karakter'
 import { buatSuara, type Suara } from '@/components/galatama/suara'
+import { getSupabase } from '@/lib/supabase'
 import '@/components/galatama/galatama.css'
 
 const KUNCI = 'galatama:usaha'
@@ -45,7 +46,7 @@ export function GalatamaPage() {
   const [buku, setBuku] = useState(false)
   const wadah = useRef<HTMLDivElement>(null)
   const knop = useRef<HTMLElement>(null)
-  const kendali = useRef({ x: 0, y: 0, atas: false })
+  const kendali = useRef<Kendali>({ x: 0, y: 0, atas: false })
   const live = useRef(u)
   const [suara, setSuara] = useState<Suara>()
   const [bunyi, setBunyi] = useState(true)
@@ -117,6 +118,13 @@ export function GalatamaPage() {
     const id = setTimeout(() => setHasil(''), 10000)
     return () => clearTimeout(id)
   }, [hasil])
+  // Foto mobil promosi dipilih anggota di /cerita (supabase/061). Gagal dimuat = mobil tidak muncul.
+  useEffect(() => {
+    void (async () => {
+      const { data } = await getSupabase().rpc('promo_photos')
+      kendali.current.promo = (data ?? []) as string[]
+    })().catch(() => {})
+  }, [])
   const terkumpul = KARAKTER.filter((_, i) => u.koleksi[i]).length
 
   function geser(x: number, y: number) {

@@ -6,16 +6,19 @@ import { fetchStory } from '@/services/storyService'
 
 interface Item { id: string; src: string; label: string }
 
-export function LovePhotoManager({ workspaceId }: { workspaceId: string }) {
+interface Props { workspaceId: string; judul?: string; rpc?: 'love_photo_pick' | 'promo_photo_pick'; maks?: number; sql?: string; ket?: string }
+
+/** Pemilih foto dari Cerita dan Favorit; dipakai LOVE BLAST/Onit dan mobil promosi Galatama. */
+export function LovePhotoManager({ workspaceId, judul = 'Foto LOVE BLAST', rpc = 'love_photo_pick', maks = 8, sql = '060_foto_love_blast.sql', ket = 'Semua pemain mendapat foto yang sama.' }: Props) {
   const [items, setItems] = useState<Item[] | null>(null)
   const [picked, setPicked] = useState<string[]>([])
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
 
   async function pick(id: string | null, on: boolean | null) {
-    const { data, error } = await getSupabase().rpc('love_photo_pick', { p_id: id, p_on: on })
-    if (error) return setNote(error.code === 'PGRST202' ? 'Jalankan dulu supabase/060_foto_love_blast.sql' : 'Tidak bisa terhubung')
-    if (data.error) return setNote(data.error === 'full' ? 'Maksimal 8 foto. Hapus centang foto lain dulu.' : 'Foto tidak bisa dipilih')
+    const { data, error } = await getSupabase().rpc(rpc, { p_id: id, p_on: on })
+    if (error) return setNote(error.code === 'PGRST202' ? `Jalankan dulu supabase/${sql}` : 'Tidak bisa terhubung')
+    if (data.error) return setNote(data.error === 'full' ? `Maksimal ${maks} foto. Hapus centang foto lain dulu.` : 'Foto tidak bisa dipilih')
     setPicked(data.ids as string[])
     setNote(id ? 'Tersimpan' : '')
   }
@@ -36,8 +39,8 @@ export function LovePhotoManager({ workspaceId }: { workspaceId: string }) {
   return (
     <Card className="mt-6">
       <details onToggle={(e) => { if (e.currentTarget.open) void open() }}>
-        <summary className="min-h-11 cursor-pointer content-center font-medium">Foto LOVE BLAST</summary>
-        <p className="text-sm text-ink-soft">Centang maksimal 8 foto dari Cerita dan Favorit. Semua pemain mendapat foto yang sama. Foto dari bagian yang disembunyikan tidak tampil untuk tamu.</p>
+        <summary className="min-h-11 cursor-pointer content-center font-medium">{judul}</summary>
+        <p className="text-sm text-ink-soft">Centang maksimal {maks} foto dari Cerita dan Favorit. {ket} Foto dari bagian yang disembunyikan tidak tampil untuk tamu.</p>
         {items?.length === 0 && <p className="mt-3 text-sm">Belum ada foto di Cerita atau Favorit.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           {items?.map((item) => (
