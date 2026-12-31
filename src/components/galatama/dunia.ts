@@ -4,7 +4,7 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js'
 import { Water } from 'three/examples/jsm/objects/Water.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ons, total, type Tamu, type Usaha } from './engine'
-import { bahan, gayaJalan, manusia, pasang } from './manusia'
+import { bahan, gayaJalan, haluskan, manusia, pasang } from './manusia'
 import { atraksi } from './atraksi'
 import { lingkungan, ujungTrotoar } from './lingkungan'
 import { alatPancing } from './pancing'
@@ -690,10 +690,10 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     scene.add(m.g, balon.s)
     const wadah = new THREE.Group()
     // Ember dijinjing di tangan kanan: pegangannya menempel di telapak.
-    wadah.position.set(0.04, -0.66, 0)
+    wadah.position.set(0.04, -0.38, 0)
     pasang(wadah, new THREE.TorusGeometry(0.15, 0.012, 6, 16, Math.PI), '#c7ccd1', 0, -0.15, 0)
     pasang(wadah, tabung(0.16, 0.12, 0.24), '#2f6f46', 0, -0.27, 0)
-    m.lengan[1].add(wadah)
+    m.siku[1].add(wadah)
     return { m, pancing, kursi, balon, label, wadah, kar: i, ekor: 0, angkat: -9, ucap: '', ucapT: -9, timbang: 0 }
   }
   type Sosok = ReturnType<typeof buatSosok>
@@ -703,10 +703,12 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   const hapus = (o: Sosok) => { for (const b of [o.m.g, o.pancing.pelampung, o.pancing.senar, o.balon.s]) { scene.remove(b); buang(b) } }
   const jalurPulang = (kar: number) => ({ x: ujungTrotoar(rx + 4.6), z: rz + 10.2 + (kar % 3) * 0.6 })
 
+  const laju = new WeakMap<THREE.Object3D, number>()
   /** Melangkah ke tujuan tanpa memotong kolam. Mengembalikan true bila masih berjalan. */
   function jalanKe(o: THREE.Object3D, x: number, z: number, dt: number) {
     const p = o.position
-    if (Math.hypot(x - p.x, z - p.z) < 0.08) return false
+    const sisa = Math.hypot(x - p.x, z - p.z)
+    if (sisa < 0.08) { laju.delete(o); return false }
     // Keluar-masuk area hanya lewat gerbang di tengah pagar depan.
     const pagar = rz + 8
     const diLuar = p.z > pagar + 0.05
@@ -720,7 +722,12 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     else if (keJalan && !(lurus && p.z >= -rz && p.z <= pintu + 0.1)) ({ x: tx, z: tz } = titikLewat(p, { x, z: pintu }, rx, rz))
     else if (keJalan) { tx = x; tz = z }
     else ({ x: tx, z: tz } = titikLewat(p, { x, z }, rx, rz))
-    const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), s = Math.min(d, dt * (diLuar ? 5.5 : 3.6)) // di trotoar lebih cepat
+    const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz)
+    // Mulai pelan, lalu melambat lagi menjelang tujuan. Di trotoar lebih cepat.
+    const awal = laju.get(o) ?? 0
+    const v = Math.min(awal + ((diLuar ? 5.5 : 3.6) - awal) * Math.min(1, dt * 5), sisa * 4 + 0.7)
+    laju.set(o, v)
+    const s = Math.min(d, dt * v)
     if (d > 1e-4) {
       p.x += (dx / d) * s; p.z += (dz / d) * s
       o.rotation.y = Math.atan2(dx, dz)
@@ -1034,6 +1041,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     const kabut = scene.fog as THREE.Fog
     kabut.far = kendali.atas ? 420 : 110 + rx * 2
     kabut.near = kendali.atas ? 220 : 40 + rx
+    for (const m of [pemain, bu, ...Object.values(petugas), ...[...aktif.values(), ...pergi].map((o) => o.m)]) haluskan(m, Math.min(delta, 0.1))
     gl.render(scene, cam)
   })
 

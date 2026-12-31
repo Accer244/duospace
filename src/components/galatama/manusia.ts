@@ -10,7 +10,7 @@ export function pasang(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: T
   return m
 }
 
-export type Manusia = { g: THREE.Group; badan: THREE.Group; paha: THREE.Group[]; betis: THREE.Group[]; lengan: THREE.Group[] }
+export type Manusia = { g: THREE.Group; badan: THREE.Group; paha: THREE.Group[]; betis: THREE.Group[]; lengan: THREE.Group[]; siku: THREE.Group[] }
 
 // Bentuk dibuat sekali lalu dipakai bersama semua orang.
 const simpanan = new Map<string, THREE.BufferGeometry>()
@@ -84,7 +84,7 @@ export function manusia(baju: string, celana: string, topi: 'caping' | 'kupluk' 
     if (topi === 'kupluk') kecil(badan, sekali('lidah', () => new THREE.CylinderGeometry(0.125, 0.125, 0.026, 28, 1, false, -Math.PI / 2, Math.PI)), tutup, 0, 1.935, 0.14, 1.1, 1, 1.1).rotation.x = 0.16
   }
 
-  const paha: THREE.Group[] = [], betis: THREE.Group[] = [], lengan: THREE.Group[] = []
+  const paha: THREE.Group[] = [], betis: THREE.Group[] = [], lengan: THREE.Group[] = [], siku: THREE.Group[] = []
   for (const s of [-1, 1]) {
     const p = new THREE.Group(), b = new THREE.Group(), l = new THREE.Group()
     p.position.set(s * 0.11, 0.9, 0)
@@ -99,29 +99,44 @@ export function manusia(baju: string, celana: string, topi: 'caping' | 'kupluk' 
     l.position.set(s * 0.29, 1.46, 0)
     l.rotation.order = 'ZXY'
     pasang(l, lekuk('atas', [[0, -0.34], [0.05, -0.31], [0.058, -0.2], [0.075, -0.06], [0.07, 0.02], [0.04, 0.06], [0, 0.065]], 14), kain)
-    pasang(l, lekuk('bawah', [[0, -0.57], [0.032, -0.555], [0.038, -0.49], [0.055, -0.36], [0.047, -0.27], [0, -0.25]], 14), kulit)
+    const e = new THREE.Group() // siku
+    e.position.y = -0.28
+    l.add(e)
+    pasang(e, lekuk('bawah', [[0, -0.57], [0.032, -0.555], [0.038, -0.49], [0.055, -0.36], [0.047, -0.27], [0, -0.25]], 14), kulit).position.y = 0.28
+    pasang(e, bola(0.05), kain)
     // Telapak pipih dengan ibu jari.
-    kecil(l, pil(0.036, 0.045), kulit, 0, -0.6, 0.004, 0.65, 1, 1.1)
-    kecil(l, pil(0.014, 0.035), kulit, -s * 0.012, -0.58, 0.042).rotation.x = -0.5
+    kecil(e, pil(0.036, 0.045), kulit, 0, -0.32, 0.004, 0.65, 1, 1.1)
+    kecil(e, pil(0.014, 0.035), kulit, -s * 0.012, -0.3, 0.042).rotation.x = -0.5
     badan.add(l)
     g.add(p)
-    paha.push(p); betis.push(b); lengan.push(l)
+    paha.push(p); betis.push(b); lengan.push(l); siku.push(e)
   }
-  return { g, badan, paha, betis, lengan }
+  return { g, badan, paha, betis, lengan, siku }
 }
 
-export function gayaJalan(m: Manusia, fase: number, jalan: boolean) {
-  const a = jalan ? Math.sin(fase) * 0.65 : 0
-  m.badan.position.y = jalan ? Math.abs(Math.cos(fase)) * 0.05 : 0
+// Fase langkah mengikuti jarak tempuh supaya kaki tidak terlihat meluncur.
+const langkah = new WeakMap<Manusia, { x: number; z: number; fase: number }>()
+
+export function gayaJalan(m: Manusia, benih: number, jalan: boolean) {
+  const p = m.g.position
+  let s = langkah.get(m)
+  if (!s) langkah.set(m, (s = { x: p.x, z: p.z, fase: benih % 6.28 }))
+  s.fase += Math.min(0.5, Math.hypot(p.x - s.x, p.z - s.z)) * 2.3
+  s.x = p.x; s.z = p.z
+  const a = jalan ? Math.sin(s.fase) * 0.55 : 0
+  const diam = performance.now() / 1000 + m.g.id // napas dan goyang saat berdiri
+  const napas = jalan ? 0 : Math.sin(diam * 1.8)
+  m.badan.position.y = jalan ? Math.abs(Math.cos(s.fase)) * 0.055 : napas * 0.008
   m.badan.position.z = 0
-  m.badan.rotation.set(0, 0, 0) // bersihkan sisa gerak memancing
-  for (const l of m.lengan) l.rotation.z = 0
-  m.paha.forEach((p, i) => {
-    const s = i ? -1 : 1
-    p.position.y = 0.9
-    p.rotation.x = a * s
-    m.betis[i].rotation.x = jalan ? Math.max(0, -Math.cos(fase) * s) * 0.9 : 0
-    m.lengan[i].rotation.x = -a * s * 0.8
+  m.badan.rotation.set(jalan ? 0.07 : 0, jalan ? a * 0.16 : Math.sin(diam * 0.5) * 0.08, jalan ? Math.cos(s.fase) * 0.025 : Math.sin(diam * 0.7) * 0.015)
+  m.paha.forEach((paha, i) => {
+    const arah = i ? -1 : 1
+    paha.position.y = 0.9
+    paha.rotation.x = a * arah
+    m.betis[i].rotation.x = jalan ? 0.08 + Math.max(0, -Math.cos(s.fase) * arah) : 0
+    m.lengan[i].rotation.x = -a * arah * 0.75 + napas * 0.02
+    m.lengan[i].rotation.z = (i ? 1 : -1) * 0.05
+    m.siku[i].rotation.x = jalan ? -0.3 + a * arah * 0.3 : -0.12
   })
 }
 
@@ -131,6 +146,21 @@ export function gayaDuduk(m: Manusia, angkat: number) {
     p.position.y = 0.55
     p.rotation.x = -1.45
     m.betis[i].rotation.x = 1.45
-    m.lengan[i].rotation.x = -0.85 - angkat * 1.2
+    m.lengan[i].rotation.x = -0.3 - angkat * 0.7
+    m.siku[i].rotation.x = -0.85 - angkat * 0.5
   })
+}
+
+const sebelumnya = new WeakMap<Manusia, number[]>()
+
+/** Dipanggil sesudah semua pose: perpindahan pose dan arah hadap dibuat bertahap, tidak melompat. */
+export function haluskan(m: Manusia, dt: number) {
+  const sendi: [THREE.Euler | THREE.Vector3, 'x' | 'y' | 'z'][] = [[m.badan.position, 'y'], [m.badan.position, 'z'], [m.badan.rotation, 'x'], [m.badan.rotation, 'y'], [m.badan.rotation, 'z']]
+  m.paha.forEach((p, i) => sendi.push([p.position, 'y'], [p.rotation, 'x'], [m.betis[i].rotation, 'x'], [m.lengan[i].rotation, 'x'], [m.lengan[i].rotation, 'z'], [m.siku[i].rotation, 'x']))
+  const lama = sebelumnya.get(m)
+  const k = 1 - Math.exp(-dt * 12)
+  const baru = sendi.map(([o, s], n) => (o[s] = lama ? lama[n] + (o[s] - lama[n]) * k : o[s]))
+  const hadap = m.g.rotation.y, dulu = lama?.[sendi.length] ?? hadap
+  m.g.rotation.y = dulu + Math.atan2(Math.sin(hadap - dulu), Math.cos(hadap - dulu)) * (1 - Math.exp(-dt * 9))
+  sebelumnya.set(m, [...baru, m.g.rotation.y])
 }

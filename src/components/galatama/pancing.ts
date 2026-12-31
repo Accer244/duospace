@@ -73,7 +73,8 @@ export function alatPancing(induk: THREE.Object3D, scene: THREE.Scene) {
       m.badan.rotation.y = Math.sin(t * 0.43 + benih * 2) * 0.09
       m.badan.position.z = -0.55 * Math.sin(condong) // pinggul tetap di kursi
       m.lengan.forEach((l, i) => {
-        l.rotation.x = -0.85 - tarik * 0.7 - ayun * 1.3 + napas * 0.03
+        l.rotation.x = -0.3 - tarik * 0.5 - ayun * 1.2 + napas * 0.03
+        m.siku[i].rotation.x = -0.85 - tarik * 0.45 + ayun * 0.5
         l.rotation.z = i ? -0.36 : 0.36 // kedua tangan bertemu di gagang joran
       })
       m.betis[1].rotation.x = 1.45 + Math.max(0, Math.sin(t * 0.7 + benih)) * 0.12
