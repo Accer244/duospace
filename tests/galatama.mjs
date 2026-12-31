@@ -90,3 +90,21 @@ for (let i = 0; i < 3000; i++) {
   assert.equal(new Set(y.tamu.map((p) => p.kar)).size, y.tamu.length)
 }
 console.log('125 karakter ok, muncul:', Object.keys(y.koleksi).length)
+
+// Rute gerbang: dari ujung trotoar masuk ke halaman dan keluar lagi tanpa menembus pagar.
+const { lewatGerbang } = await import('data:text/javascript,' + encodeURIComponent(ts.transpileModule(readFileSync('src/components/galatama/rute.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText))
+const PAGAR = 14
+function susuri(p, x, z) {
+  for (let i = 0; i < 2000 && Math.hypot(x - p.x, z - p.z) >= 0.08; i++) {
+    const t = lewatGerbang(p, x, z, PAGAR), d = Math.hypot(t.x - p.x, t.z - p.z), s = Math.min(d, 0.2)
+    if (d > 1e-4) p = { x: p.x + ((t.x - p.x) / d) * s, z: p.z + ((t.z - p.z) / d) * s }
+    // Di sekitar garis pagar (termasuk semak dan trotoarnya) hanya boleh berada di bukaan gerbang.
+    assert.ok(Math.abs(p.x) < 1.5 || p.z < PAGAR - 0.6 || p.z > PAGAR + 1.5, `tembus pagar di ${p.x.toFixed(2)}, ${p.z.toFixed(2)}`)
+  }
+  assert.ok(Math.hypot(x - p.x, z - p.z) < 0.08, 'tidak sampai tujuan')
+}
+for (const jalur of [2.2, 2.8, 3.4]) for (const [x, z] of [[9, 8], [-11, 9], [0, 9], [3, 12], [-7, 12.5]]) {
+  susuri({ x: -28, z: PAGAR + jalur }, x, z)
+  susuri({ x, z }, 28, PAGAR + jalur)
+}
+console.log('rute gerbang ok')

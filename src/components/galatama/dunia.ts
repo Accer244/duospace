@@ -9,6 +9,7 @@ import { atraksi } from './atraksi'
 import { lingkungan, ujungTrotoar } from './lingkungan'
 import { KARAKTER, RARITY } from './karakter'
 import type { Suara } from './suara'
+import { lewatGerbang } from './rute'
 
 export type Tempat = 'toko' | 'loket' | 'timbang' | 'kantor'
 export type Kendali = { x: number; y: number; atas?: boolean }
@@ -488,6 +489,8 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     angka.s.position.set(0, 1.9, 0)
     meja.add(angka.s)
 
+    // Pemilik juga tidak bisa menembus pagar depan.
+    for (const sisi of [-1, 1]) rintang(sisi * (2 + luarX) / 2, depan, (luarX - 2) / 2 + 0.2, 0.15)
     // Pagar depan dengan pilar batu, semak berbunga, dan pintu masuk di tengah.
     for (let x = -luarX; x <= luarX + 0.1; x += luarX / 6) {
       if (Math.abs(x) < 2) continue
@@ -658,16 +661,11 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   function jalanKe(o: THREE.Object3D, x: number, z: number, dt: number) {
     const p = o.position
     if (Math.hypot(x - p.x, z - p.z) < 0.08) return false
-    let tx = x, tz = z
     // Keluar-masuk area hanya lewat gerbang di tengah pagar depan.
     const pagar = rz + 8
-    const diLuar = p.z > pagar + 0.05, keLuar = z > pagar + 0.05
-    if (diLuar !== keLuar) {
-      const lurus = Math.abs(p.x) < 1.3
-      tx = lurus ? p.x : 0.6 * Math.sign(p.x)
-      tz = diLuar ? (lurus ? pagar - 1 : pagar + 0.8) : (lurus ? pagar + 1 : pagar - 0.8)
-      x = tx; z = tz // titik antara di gerbang, tetap tidak boleh memotong air
-    }
+    const diLuar = p.z > pagar + 0.05
+    ;({ x, z } = lewatGerbang(p, x, z, pagar)) // titik antara tetap tidak boleh memotong air
+    let tx = x, tz = z
     // Bila garis lurus melewati air, memutar lewat sudut tepi kolam (rute terpendek).
     const pintu = rz + 0.8
     const diJalan = Math.abs(p.x) < rx && Math.abs(p.z) < rz + 0.5, keJalan = Math.abs(x) < rx && Math.abs(z) < rz
