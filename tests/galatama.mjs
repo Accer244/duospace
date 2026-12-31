@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import ts from 'typescript'
-const js = ts.transpileModule(readFileSync('src/components/galatama/engine.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const js = ts.transpileModule(readFileSync('src/components/galatama/karakter.ts', 'utf8') + readFileSync('src/components/galatama/engine.ts', 'utf8').replace(/^import .*karakter'$/m, ''), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const G = await import('data:text/javascript,' + encodeURIComponent(js))
 let seed = 5
 const acak = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -41,3 +41,13 @@ assert.equal(u.nomor, akhir)
 assert.equal(u.tamu.length, 0)
 assert.equal(u.hari, 2)
 console.log('galatama ok', { maks, koin: u.koin, laporan: u.laporan })
+
+// Koleksi: yang datang tercatat; rarity istimewa tidak dobel; nama mitos dari pemilik.
+assert.ok(Object.keys(u.koleksi).length > 5)
+assert.equal(Object.values(u.koleksi).reduce((a, b) => a + b, 0), u.nomor)
+const mitos = G.KARAKTER.findIndex((k) => k.rarity === 4)
+assert.equal(G.namaKarakter(mitos, ['Si Raja']), 'Si Raja')
+assert.equal(G.namaKarakter(mitos, ['  ']), 'Mitos 1')
+assert.equal(G.KARAKTER[G.undiKarakter([], () => 0.999)].rarity, 4)
+assert.equal(G.KARAKTER[G.undiKarakter([mitos, mitos + 1, mitos + 2], () => 0.999)].rarity, 0)
+console.log('koleksi ok')

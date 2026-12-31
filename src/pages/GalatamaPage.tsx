@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, CalendarDays, Coins, Eye, Fish, Lock, Star, Store, Users, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, CalendarDays, Coins, Eye, Fish, Lock, Star, Store, Users, Volume2, VolumeX, X } from 'lucide-react'
 import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, bukaKunci, cariTempat, hargaPerluas, hargaTiket, kapasitas, langkah, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
 import { NAMA_LEVEL, buatDunia, type Tempat } from '@/components/galatama/dunia'
+import { KARAKTER, MITOS_AWAL, RARITY, namaKarakter } from '@/components/galatama/karakter'
 import { buatSuara, type Suara } from '@/components/galatama/suara'
 import '@/components/galatama/galatama.css'
 
@@ -21,6 +22,8 @@ function muat(): Usaha {
       ? {
           ...u,
           // Simpanan lama: lengkapi jenis ikan baru; jenis yang sudah ada stoknya dianggap terbuka.
+          koleksi: u.koleksi && typeof u.koleksi === 'object' ? u.koleksi : {},
+          namaMitos: Array.isArray(u.namaMitos) ? u.namaMitos.map((n) => n ?? '') : [],
           stok: IKAN.map((_, i) => u.stok[i] ?? 0),
           terbuka: Number.isFinite(lama.terbuka) ? u.terbuka : Math.max(1, ...u.stok.map((n, i) => (n ? i + 1 : 1))),
           tamu: u.tamu.map((p) => ({ ...p, ...(Number.isFinite(p.sudut) ? {} : cariTempat([])), jenis: p.jenis ?? p.ikan.map(() => 0) })),
@@ -35,6 +38,7 @@ export function GalatamaPage() {
   const [panel, setPanel] = useState<Tempat | null>(null)
   const [gagal, setGagal] = useState(false)
   const [atas, setAtas] = useState(false)
+  const [buku, setBuku] = useState(false)
   const wadah = useRef<HTMLDivElement>(null)
   const knop = useRef<HTMLElement>(null)
   const kendali = useRef({ x: 0, y: 0, atas: false })
@@ -76,7 +80,8 @@ export function GalatamaPage() {
     if (u.hari > a.hari) suara.main('lonceng')
   }, [u, suara])
   // Panel terbuka: hentikan stik yang mungkin masih tertahan.
-  useEffect(() => { if (panel) geser(0, 0) }, [panel])
+  useEffect(() => { if (panel || buku) geser(0, 0) }, [panel, buku])
+  const terkumpul = KARAKTER.filter((_, i) => u.koleksi[i]).length
 
   function geser(x: number, y: number) {
     kendali.current.x = x
@@ -117,6 +122,9 @@ export function GalatamaPage() {
           <button type="button" className={`gl-btn gl-saklar ${u.buka ? 'gl-buka' : 'gl-tutup'}`} aria-pressed={u.buka} onClick={() => setU(saklar(u))}>
             <Store />{u.buka ? 'BUKA' : 'TUTUP'}
           </button>
+          <button type="button" className="gl-panel gl-chip" aria-label={`Koleksi pemancing, ${terkumpul} dari ${KARAKTER.length}`} onClick={() => { setPanel(null); setBuku(true) }}>
+            <BookOpen />{terkumpul}/{KARAKTER.length}
+          </button>
           <button type="button" className="gl-panel gl-chip" aria-pressed={atas} onClick={() => { kendali.current.atas = !atas; setAtas(!atas) }}>
             <Eye />{atas ? 'Jalan' : 'Lihat atas'}
           </button>
@@ -127,7 +135,7 @@ export function GalatamaPage() {
         <p className="gl-panel gl-laporan" role="status">Lv {u.level} {NAMA_LEVEL[u.level - 1]}. {u.laporan}</p>
       </div>
 
-      {!panel && (
+      {!panel && !buku && (
         <>
           <div className="gl-stik" aria-label="Stik jalan"
             onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); stik(e) }} onPointerMove={stik}
@@ -135,11 +143,37 @@ export function GalatamaPage() {
             <i ref={knop} />
           </div>
           {dekat ? (
-            <button type="button" className="gl-btn gl-aksi" onClick={() => setPanel(dekat)}>Buka {JUDUL[dekat]}</button>
+            <button type="button" className="gl-btn gl-aksi" onClick={() => { setBuku(false); setPanel(dekat) }}>Buka {JUDUL[dekat]}</button>
           ) : !atas && (
             <p className="gl-panel gl-petunjuk">Tebar ikan di Toko, lalu tekan TUTUP untuk membuka. Berdiri di Loket atau Timbangan agar antrean lebih cepat. Geser layar untuk memutar kamera. Komputer: WASD.</p>
           )}
         </>
+      )}
+
+      {buku && (
+        <section className="gl-panel gl-lembar" aria-label="Koleksi">
+          <header>
+            <h2>Koleksi {terkumpul}/{KARAKTER.length}</h2>
+            <button type="button" className="gl-btn" aria-label="Tutup" onClick={() => setBuku(false)}><X /></button>
+          </header>
+          {RARITY.map((r, n) => (
+            <div key={r.nama}>
+              <h3 style={{ color: r.warna }}>{r.nama} <small>peluang {r.peluang}% tiap pemancing datang</small></h3>
+              <div className="gl-koleksi">
+                {KARAKTER.map((k, i) => k.rarity === n && (
+                  <div key={i} className={u.koleksi[i] ? 'gl-kartu' : 'gl-kartu gl-terkunci'} style={{ borderColor: r.warna }}>
+                    <i style={u.koleksi[i] ? { background: r.warna } : undefined}>{u.koleksi[i] ? namaKarakter(i, u.namaMitos).charAt(0) : <Lock />}</i>
+                    {n === 4 ? (
+                      <input aria-label={`Nama ${k.nama}`} maxLength={16} placeholder={k.nama} value={u.namaMitos[i - MITOS_AWAL] ?? ''}
+                        onChange={(e) => { const teks = e.target.value; setU((s) => ({ ...s, namaMitos: Object.assign([...s.namaMitos], { [i - MITOS_AWAL]: teks }), tamu: s.tamu.map((p) => (p.kar === i ? { ...p, nama: teks.trim() || k.nama } : p)) })) }} />
+                    ) : <b>{u.koleksi[i] ? k.nama : '???'}</b>}
+                    <small>{u.koleksi[i] ? `datang ${u.koleksi[i]}×` : 'belum datang'}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
       )}
 
       {panel && (

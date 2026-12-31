@@ -1,3 +1,4 @@
+import { KARAKTER, RARITY, namaKarakter, undiKarakter } from './karakter'
 /** Aturan Juragan Galatama: pemain pemilik pemancingan. Semua uang hanya koin permainan. */
 /** `syarat` = koin sekali bayar untuk membuka jenis itu; `kali` = pengali harga beli per kg dari pemancing. */
 export const IKAN = [
@@ -17,12 +18,10 @@ export const PAKET = [
 export const MAX = 15
 export const BELI = 5 // jumlah ekor sekali tebar
 export const WADAH = 0.3 // berat keranjang kosong (kg)
-export const SAPAAN = ['Bang', 'Mas', 'Pak', 'Kang', 'Om', 'Cak', 'Uda', 'Mbak', 'Bu', 'Neng']
-export const NAMA = ['Jago', 'Kumis', 'Asep', 'Joni', 'Dul', 'Rizal', 'Ayu', 'Sri', 'Bolang', 'Udin', 'Tono', 'Wawan', 'Ucup', 'Dedi', 'Rini', 'Yanto', 'Bambang', 'Siti']
 
 export type Keadaan = 'datang' | 'antre' | 'ke_kursi' | 'mancing' | 'ke_timbang' | 'antre_timbang' | 'timbang' | 'pulang'
 export type Tamu = {
-  id: number; nama: string; ke: Keadaan
+  id: number; nama: string; ke: Keadaan; kar?: number
   sudut: number; jarak: number // tempat duduk di tepi kolam, dipilih acak
   t: number // detik tersisa pada keadaan ini
   dompet: number; jago: number; paket: number; hargaKg: number
@@ -33,10 +32,12 @@ export type Usaha = {
   koin: number; stok: number[]; terbuka: number; level: number; nama_baik: number; tiket: number; hargaKg: number
   hari: number; buka: boolean; detik: number; nomor: number; tamu: Tamu[]; nota: Nota[]
   omzetTiket: number; omzetIkan: number; dilayani: number; laporan: string
+  koleksi: Record<number, number>; namaMitos: string[] // koleksi: nomor karakter -> jumlah kunjungan
 }
 export const AWAL: Usaha = {
   koin: 500, stok: IKAN.map(() => 0), terbuka: 1, level: 1, nama_baik: 50, tiket: 30, hargaKg: 22, hari: 1, buka: false, detik: 0, nomor: 0,
   tamu: [], nota: [], omzetTiket: 0, omzetIkan: 0, dilayani: 0, laporan: 'Tebar ikan dulu, lalu buka galatama.',
+  koleksi: {}, namaMitos: [],
 }
 
 export const total = (stok: number[]) => stok.reduce((a, b) => a + b, 0)
@@ -91,7 +92,7 @@ const pilih = <T,>(a: readonly T[], acak: () => number) => a[Math.min(a.length -
 /** Satu detik permainan. `bantu` = pemilik sedang berdiri di loket/timbangan sehingga antrean lebih cepat. */
 export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; timbang?: boolean } = {}): Usaha {
   if (!u.buka && !u.tamu.length) return u
-  let { koin, nama_baik, omzetTiket, omzetIkan, dilayani, nomor, laporan, nota } = u
+  let { koin, nama_baik, omzetTiket, omzetIkan, dilayani, nomor, laporan, nota, koleksi } = u
   const stok = [...u.stok]
   let tamu = u.tamu.map((p) => ({ ...p, t: Math.max(0, p.t - 1), ikan: [...p.ikan], jenis: [...p.jenis] }))
   const nilai = (d: number) => { nama_baik = Math.max(0, Math.min(100, nama_baik + d)) }
@@ -99,10 +100,14 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
 
   // Tidak ada batas jumlah: ramai tidaknya hanya ditentukan peluang datang.
   if (u.buka && acak() < minat(u)) {
-    let nama = `${pilih(SAPAAN, acak)} ${pilih(NAMA, acak)}`
+    const kar = undiKarakter(tamu.map((p) => p.kar), acak), r = RARITY[KARAKTER[kar].rarity]
+    let nama = namaKarakter(kar, u.namaMitos)
+    if (!koleksi[kar]) laporan = `Koleksi baru: ${nama} (${r.nama})!`
+    else if (KARAKTER[kar].rarity >= 3) laporan = `${r.nama} datang: ${nama}!`
+    koleksi = { ...koleksi, [kar]: (koleksi[kar] ?? 0) + 1 }
     if (tamu.some((p) => p.nama === nama)) nama += ` ${nomor + 1}`
-    tamu.push({ id: ++nomor, ...cariTempat(tamu, acak), nama, ke: 'datang', t: 7 + Math.floor(acak() * 4), // cukup lama untuk lewat gerbang sampai loket
-      dompet: 25 + Math.floor(acak() * 90), jago: 0.7 + acak() * 0.7, paket: 0, hargaKg: u.hargaKg, ikan: [], jenis: [], ditimbang: 0, ucap: '' })
+    tamu.push({ id: ++nomor, ...cariTempat(tamu, acak), nama, kar, ke: 'datang', t: 7 + Math.floor(acak() * 4), // cukup lama untuk lewat gerbang sampai loket
+      dompet: 25 + r.dompet + Math.floor(acak() * 90), jago: (0.7 + acak() * 0.7) * r.jago, paket: 0, hargaKg: u.hargaKg, ikan: [], jenis: [], ditimbang: 0, ucap: '' })
   }
 
   // Makin panjang antrean, makin banyak asisten yang ikut melayani.
@@ -177,5 +182,5 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
     laporan = `Tutup buku hari ${hari}: ${dilayani} pemancing, tiket ${omzetTiket} + ikan ${omzetIkan} koin.`
     hari++; omzetTiket = omzetIkan = dilayani = 0
   }
-  return { ...u, koin, stok, nama_baik, tamu, nota, omzetTiket, omzetIkan, dilayani, nomor, laporan, hari, detik: u.detik + 1 }
+  return { ...u, koin, stok, nama_baik, tamu, nota, omzetTiket, omzetIkan, dilayani, nomor, laporan, koleksi, hari, detik: u.detik + 1 }
 }

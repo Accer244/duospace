@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { ons, total, type Tamu, type Usaha } from './engine'
 import { bahan, gayaDuduk, gayaJalan, manusia, pasang } from './manusia'
 import { atraksi } from './atraksi'
+import { KARAKTER, RARITY } from './karakter'
 import type { Suara } from './suara'
 
 export type Tempat = 'toko' | 'loket' | 'timbang' | 'kantor'
@@ -583,8 +584,9 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   const BAJU = ['#3d6fb0', '#8a4f9e', '#2f8a5a', '#c9a227', '#b0413e', '#40808f']
   const tali = new THREE.LineBasicMaterial({ color: '#e8eef2', transparent: true, opacity: 0.7 })
   // Sosok NPC dibuat saat dibutuhkan dan dipakai ulang setelah tamunya pulang.
-  function buatSosok(i: number) {
-    const m = manusia(BAJU[(i * 5) % BAJU.length], ['#33302b', '#2c3b55', '#4a4038'][i % 3], i % 3 ? 'caping' : i % 2 ? 'rambut' : 'kupluk')
+  function buatSosok(i: number, rarity: number) {
+    const warna = RARITY[rarity].warna
+    const m = manusia(rarity ? warna : BAJU[(i * 5) % BAJU.length], ['#33302b', '#2c3b55', '#4a4038'][i % 3], i % 3 ? 'caping' : i % 2 ? 'rambut' : 'kupluk')
     m.g.scale.setScalar(0.92 + ((i * 7) % 10) / 60)
     const joran = new THREE.Group()
     joran.position.set(0.2, 0.85, 0.35)
@@ -595,6 +597,12 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     senar.frustumCulled = false
     const kursi = pasang(m.g, tabung(0.26, 0.22, 0.5), '#2b6cb0', 0, 0.25, 0)
     const balon = teksHidup(2.3)
+    // Langka ke atas: cincin warna rarity di kaki; Epik ke atas juga papan nama.
+    if (rarity) pasang(m.g, new THREE.TorusGeometry(0.55, 0.05, 6, 28), new THREE.MeshBasicMaterial({ color: warna }), 0, 0.07, 0).rotation.x = Math.PI / 2
+    const label = teksHidup(1.7)
+    label.s.position.set(0, 2.15, 0)
+    label.s.visible = false
+    m.g.add(label.s)
     scene.add(m.g, senar, balon.s)
     const wadah = new THREE.Group()
     // Ember dijinjing di tangan kanan: pegangannya menempel di telapak.
@@ -602,10 +610,10 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     pasang(wadah, new THREE.TorusGeometry(0.15, 0.012, 6, 16, Math.PI), '#c7ccd1', 0, -0.15, 0)
     pasang(wadah, tabung(0.16, 0.12, 0.24), '#2f6f46', 0, -0.27, 0)
     m.lengan[1].add(wadah)
-    return { m, joran, pelampung, senar, kursi, balon, wadah, ekor: 0, angkat: -9, ucap: '', ucapT: -9, timbang: 0 }
+    return { m, joran, pelampung, senar, kursi, balon, label, rarity, wadah, ekor: 0, angkat: -9, ucap: '', ucapT: -9, timbang: 0 }
   }
   type Sosok = ReturnType<typeof buatSosok>
-  const aktif = new Map<number, Sosok>(), cadangan: Sosok[] = []
+  const aktif = new Map<number, Sosok>(), cadangan: Sosok[][] = RARITY.map(() => [])
   let dibuat = 0
 
   /** Melangkah ke tujuan tanpa memotong kolam. Mengembalikan true bila masih berjalan. */
@@ -753,12 +761,14 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       o.m.g.visible = o.joran.visible = o.pelampung.visible = o.senar.visible = false
       o.balon.isi('')
       aktif.delete(id)
-      cadangan.push(o)
+      cadangan[o.rarity].push(o)
     }
     u.tamu.forEach((q) => {
       let o = aktif.get(q.id)
       const baru = !o
-      if (!o) { o = cadangan.pop() ?? buatSosok(dibuat++); aktif.set(q.id, o) }
+      const rarity = KARAKTER[q.kar ?? 0]?.rarity ?? 0
+      if (!o) { o = cadangan[rarity].pop() ?? buatSosok(dibuat++, rarity); aktif.set(q.id, o) }
+      o.label.isi(rarity >= 2 ? q.nama : '', RARITY[rarity].warna, '#1b1206')
       const i = q.id
       // Sebagian tamu duduk di jalan antar kolam, menghadap kolam kiri atau kanan.
       const sekat = DENAH[Math.min(level, DENAH.length) - 1][0] - 1
