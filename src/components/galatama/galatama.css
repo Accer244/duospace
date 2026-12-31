@@ -50,6 +50,13 @@
 .gl-notif button { flex: none; font-size: .8125rem; }
 .gl-ingat { border-color: #ffd66b; }
 
+/* UI disembunyikan: stik tetap bisa dipakai (samar), tombol aksi muncul saat dekat, notifikasi Bu RT tetap tampil. */
+.gl-tampil { position: absolute; z-index: 1; top: calc(.5rem + env(safe-area-inset-top, 0px)); right: calc(.5rem + env(safe-area-inset-right, 0px)); min-width: 2.75rem; min-height: 2.75rem; justify-content: center; color: #fff; opacity: .6; }
+.gl-polos .gl-baris, .gl-polos .gl-laporan, .gl-polos .gl-petunjuk:not([role='alert']) { display: none; }
+.gl-polos .gl-notif { margin-top: 3.25rem; }
+.gl-polos .gl-stik { opacity: .25; }
+.gl-polos .gl-stik:active { opacity: .6; }
+
 /* Layar HP: baris atas dan stik diperkecil agar area main tetap terlihat. */
 @media (max-width: 640px), (max-height: 500px) {
   .gl-atas { left: calc(.375rem + env(safe-area-inset-left, 0px)); right: calc(.375rem + env(safe-area-inset-right, 0px)); top: calc(.375rem + env(safe-area-inset-top, 0px)); gap: .25rem; }

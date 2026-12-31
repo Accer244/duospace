@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BookOpen, CalendarDays, Coins, Eye, Fish, Lock, Moon, Star, Sun, Sunrise, Sunset, Trophy, Store, UserPlus, Users, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, CalendarDays, Coins, Eye, Fish, Lock, Maximize2, Minimize2, Moon, Star, Sun, Sunrise, Sunset, Trophy, Store, UserPlus, Users, Volume2, VolumeX, X } from 'lucide-react'
 import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, bukaKunci, cariTempat, LOMBA, izinkanRT, jamTeks, waktu, hargaPerluas, hargaTiket, kapasitas, langkah, layaniLoket, mulaiTimbang, bayarTimbang, hitungNota, rekrut, berhentikan, bonus, TINGKAT, BOSAN, POS, NAMA_POS, type Pekerja, type Pos, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
 import { NAMA_LEVEL, buatDunia, type Kendali, type Tempat } from '@/components/galatama/dunia'
 import { KARAKTER, RARITY } from '@/components/galatama/karakter'
@@ -52,6 +52,13 @@ export function GalatamaPage() {
   const [gagal, setGagal] = useState(false)
   const [atas, setAtas] = useState(false)
   const [buku, setBuku] = useState(false)
+  const [polos, setPolos] = useState(false)
+  // Tombol H di keyboard: sembunyikan atau tampilkan UI.
+  useEffect(() => {
+    const tekan = (e: KeyboardEvent) => { if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) setPolos((v) => !v) }
+    addEventListener('keydown', tekan)
+    return () => removeEventListener('keydown', tekan)
+  }, [])
   const [rekrutan, setRekrutan] = useState<Pos | null>(null)
   const wadah = useRef<HTMLDivElement>(null)
   const knop = useRef<HTMLElement>(null)
@@ -210,9 +217,12 @@ export function GalatamaPage() {
   const kabar = hasil || kabarRT || (baruKabar && `${u.laporan} ${infoLomba}`)
 
   return (
-    <div className="gl-page" onClickCapture={(e) => { if ((e.target as Element).closest('button')) suara?.main('klik') }}>
+    <div className={polos ? 'gl-page gl-polos' : 'gl-page'} onClickCapture={(e) => { if ((e.target as Element).closest('button')) suara?.main('klik') }}>
       <div ref={wadah} className="gl-dunia" role="img" aria-label="Area pemancingan 3D" />
       {gagal && <p className="gl-panel gl-petunjuk" role="alert">Tampilan 3D tidak didukung perangkat ini.</p>}
+      {polos && (
+        <button type="button" className="gl-panel gl-chip gl-tampil" aria-label="Tampilkan UI" onClick={() => setPolos(false)}><Maximize2 /></button>
+      )}
       <div className="gl-atas">
         <div className="gl-baris">
           <Link to="/game" className="gl-panel gl-chip" aria-label="Kembali ke menu permainan"><ArrowLeft /></Link>
@@ -240,6 +250,9 @@ export function GalatamaPage() {
           </button>
           <button type="button" className="gl-panel gl-chip" aria-pressed={bunyi} aria-label={bunyi ? 'Matikan suara' : 'Nyalakan suara'} onClick={() => { suara?.atur(!bunyi); setBunyi(!bunyi) }}>
             {bunyi ? <Volume2 /> : <VolumeX />}
+          </button>
+          <button type="button" className="gl-panel gl-chip" aria-label="Sembunyikan UI" onClick={() => setPolos(true)}>
+            <Minimize2 /><em>Sembunyikan UI</em>
           </button>
         </div>
         {u.rt > 0 ? (

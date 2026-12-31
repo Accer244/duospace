@@ -759,7 +759,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   kanvas.onpointermove = (e) => {
     if (seret?.id !== e.pointerId) return
     yaw -= (e.clientX - seret.x) * 0.006
-    tinggi = THREE.MathUtils.clamp(tinggi + (e.clientY - seret.y) * 0.004, 0.15, 1.1)
+    tinggi = THREE.MathUtils.clamp(tinggi + (e.clientY - seret.y) * 0.004, -0.9, 1.1)
     seret.x = e.clientX; seret.y = e.clientY
   }
   kanvas.onpointerup = kanvas.onpointercancel = () => { seret = undefined }
@@ -1026,8 +1026,10 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       tuju.set(0, jauh * 0.85, jauh * 0.9 + geser)
     } else {
       const jarak = cam.aspect < 0.8 ? 9 : 7.5
-      lihat.set(p.x, 1.5, p.z)
-      tuju.set(p.x + Math.sin(yaw) * Math.cos(tinggi) * jarak, 1.5 + Math.sin(tinggi) * jarak, p.z + Math.cos(yaw) * Math.cos(tinggi) * jarak)
+      // Di bawah batas ini kamera tidak ikut turun (agar tidak tembus tanah), titik pandangnya yang naik: mendongak.
+      const orbit = Math.max(tinggi, 0.08), dongak = Math.max(0, 0.08 - tinggi)
+      lihat.set(p.x, 1.5 + Math.tan(dongak) * jarak, p.z)
+      tuju.set(p.x + Math.sin(yaw) * Math.cos(orbit) * jarak, 1.5 + Math.sin(orbit) * jarak, p.z + Math.cos(yaw) * Math.cos(orbit) * jarak)
     }
     cam.position.lerp(tuju, Math.min(1, dt * 8))
     cam.lookAt(lihat)
