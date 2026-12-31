@@ -221,6 +221,11 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   sun.shadow.bias = -0.0004
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 })
   scene.add(hemi, sun, sun.target)
+  // Lampu yang benar-benar menerangi sekitar saat mulai gelap: 3 di trotoar depan, 3 di sekitar kolam.
+  // Jumlahnya tetap dan hanya kekuatannya yang diubah, supaya shader tidak disusun ulang saat senja.
+  const lampu = Array.from({ length: 6 }, () => new THREE.PointLight('#ffc877', 0, 22, 1.4))
+  scene.add(...lampu)
+  let bohlam: THREE.MeshStandardMaterial | undefined
   const arahSurya = new THREE.Vector3()
 
   const normal = normalAir()
@@ -294,8 +299,11 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     const batu = w('#c4bfb4', 0.9), batu2 = w('#a9a397', 0.95), lumut = w('#4c6337', 1), biru = w('#1f55c4', 0.35), tiang = w('#4b4f55', 0.4, 0.7)
     const daun = [w('#3f7a2c', 1), w('#58963a', 1), w('#2f6428', 1)], bunga = w('#e0566a', 0.8)
     const nyala = new THREE.MeshStandardMaterial({ color: '#fff2c4', emissive: '#ffc65a', emissiveIntensity: 2 })
+    bohlam = nyala
 
     const luarX = rx + 4.6, belakang = -(rz + 4.6), depan = rz + 8
+    const titik = [[-15, depan + 4], [-3, depan + 4], [9, depan + 4], [-luarX + 1.4, depan - 2], [luarX - 1.4, depan - 2], [0, belakang + 1.5]]
+    lampu.forEach((l, i) => l.position.set(titik[i][0], 3.4, titik[i][1]))
     // Tanah, lantai paving berlubang kolam, dinding dan dasar kolam.
     const lubang = () => new THREE.Path().setFromPoints([[-rx, -rz], [-rx, rz], [rx, rz], [rx, -rz], [-rx, -rz]].map(([x, z]) => new THREE.Vector2(x, z)))
     const rumput = new THREE.Shape().absarc(0, 0, 250, 0, Math.PI * 2, false)
@@ -762,10 +770,14 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       air!.material.uniforms.sunColor.value.set('#3a4a70').lerp(new THREE.Color('#fff0d0'), terang)
       sun.position.copy(arahSurya).multiplyScalar(50)
       sun.color.set('#93aaff').lerp(new THREE.Color('#fff0d4'), terang).lerp(new THREE.Color('#ff9d52'), jingga)
-      sun.intensity = 0.8 + terang * 2.2
-      hemi.intensity = 0.6 + terang * 0.9
-      ;(scene.fog as THREE.Fog).color.set('#141d33').lerp(new THREE.Color('#bcd3df'), terang)
-      gl.toneMappingExposure = 0.62 + terang * 0.1
+      // Lampu mulai menyala sore hari (matahari rendah) dan penuh sebelum gelap total.
+      const nyalaLampu = THREE.MathUtils.clamp((1 - terang) * 1.8, 0, 1)
+      for (const l of lampu) l.intensity = nyalaLampu * 22
+      if (bohlam) bohlam.emissiveIntensity = 0.15 + nyalaLampu * 2.4
+      sun.intensity = 1.2 + terang * 1.8
+      hemi.intensity = 1.1 + terang * 0.4
+      ;(scene.fog as THREE.Fog).color.set('#2a3658').lerp(new THREE.Color('#bcd3df'), terang)
+      gl.toneMappingExposure = 0.72
     }
     air!.material.uniforms.time.value = t * 0.35
 
