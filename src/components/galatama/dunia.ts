@@ -2,13 +2,14 @@
 import * as THREE from 'three'
 import { Sky } from 'three/examples/jsm/objects/Sky.js'
 import { Water } from 'three/examples/jsm/objects/Water.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ons, total, type Tamu, type Usaha } from './engine'
 import { bahan, gayaDuduk, gayaJalan, manusia, pasang } from './manusia'
 
 export type Tempat = 'toko' | 'loket' | 'timbang' | 'kantor'
-export type Kendali = { x: number; y: number }
+export type Kendali = { x: number; y: number; atas?: boolean }
 
-export const NAMA_LEVEL = ['Empang Kampung', 'Kolam Dermaga', 'Pemancingan Taman', 'Galatama Ramai', 'Galatama Sultan']
+export const NAMA_LEVEL = ['Galatama Rintisan', 'Galatama Asri', 'Galatama Terang', 'Galatama Ramai', 'Galatama Sultan']
 
 const kotak = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d)
 const tabung = (a: number, b: number, h: number, n = 12) => new THREE.CylinderGeometry(a, b, h, n)
@@ -106,7 +107,49 @@ function buang(o: THREE.Object3D) {
   })
 }
 
-type Lingkar = { x: number; z: number; r: number }
+type Kotak = { x: number; z: number; hx: number; hz: number }
+
+/** Titik di tepi persegi (setengah lebar w, setengah dalam d) pada arah sudut a. */
+function diTepi(a: number, w: number, d: number) {
+  const c = Math.cos(a), s = Math.sin(a), k = 1 / Math.max(Math.abs(c), Math.abs(s))
+  return { x: c * k * w, z: s * k * d }
+}
+
+function bidangTeks(baris: [string, string, number][], lebar: number, tinggi: number, latar: string) {
+  const c = document.createElement('canvas')
+  c.width = 512; c.height = Math.round((512 * tinggi) / lebar)
+  const x = c.getContext('2d')!
+  x.fillStyle = latar
+  x.fillRect(0, 0, c.width, c.height)
+  x.textAlign = 'center'; x.textBaseline = 'middle'
+  baris.forEach(([teks, warna, ukuran], i) => {
+    x.fillStyle = warna
+    x.font = `800 ${ukuran}px system-ui, sans-serif`
+    x.fillText(teks, 256, (c.height * (i + 0.5)) / baris.length, 490)
+  })
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return new THREE.Mesh(new THREE.PlaneGeometry(lebar, tinggi), new THREE.MeshStandardMaterial({ map: t }))
+}
+
+/** Gabungkan benda diam yang bahannya sama supaya ringan digambar di HP. */
+function padatkan(grup: THREE.Group) {
+  grup.updateMatrixWorld(true)
+  const kumpul = new Map<THREE.Material, THREE.BufferGeometry[]>()
+  grup.traverse((o) => {
+    const m = o as THREE.Mesh
+    if (!m.isMesh) return
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+    const mat = m.material as THREE.Material
+    kumpul.set(mat, [...(kumpul.get(mat) ?? []), g.applyMatrix4(m.matrixWorld)])
+    m.geometry.dispose()
+  })
+  grup.clear()
+  for (const [mat, daftar] of kumpul) {
+    pasang(grup, mergeGeometries(daftar), mat)
+    daftar.forEach((g) => g.dispose())
+  }
+}
 
 export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, dekat: (t: Tempat | null) => void) {
   const gl = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
@@ -114,7 +157,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   gl.shadowMap.enabled = true
   gl.shadowMap.type = THREE.PCFSoftShadowMap
   gl.toneMapping = THREE.ACESFilmicToneMapping
-  gl.toneMappingExposure = 0.55
+  gl.toneMappingExposure = 0.72
   el.appendChild(gl.domElement)
 
   const scene = new THREE.Scene()
@@ -138,9 +181,9 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   const normal = normalAir()
   let dunia = new THREE.Group()
   let air: Water | undefined
-  let halang: Lingkar[] = []
+  let halang: Kotak[] = []
   let pos: Record<Tempat, THREE.Vector3>
-  let rx = 7, rz = 5, level = 0
+  let rx = 9, rz = 6, level = 0
   let gerbang: THREE.Group
   let palang: THREE.Object3D
   let status: ReturnType<typeof teksHidup>, angka: ReturnType<typeof teksHidup>
@@ -152,180 +195,276 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     dunia = new THREE.Group()
     scene.add(dunia)
     halang = []
-    rx = 6 + lv * 0.9
-    rz = 4.2 + lv * 0.6
+    rx = 8 + lv * 0.8 // setengah lebar kolam
+    rz = 5.5 + lv * 0.5 // setengah panjang kolam
     const r = acakTetap(99)
+    const statis = new THREE.Group()
+    dunia.add(statis)
+    const simpan = new Map<string, THREE.MeshStandardMaterial>()
+    const w = (warna: string, kasar = 0.8, logam = 0) => {
+      const k = warna + kasar + logam
+      if (!simpan.has(k)) simpan.set(k, bahan(warna, kasar, logam))
+      return simpan.get(k)!
+    }
+    const balok = (x: number, y: number, z: number, lx: number, ly: number, lz: number, mat: THREE.Material) => pasang(statis, kotak(lx, ly, lz), mat, x, y, z)
+    const rintang = (x: number, z: number, hx: number, hz: number) => halang.push({ x, z, hx, hz })
 
-    // Tanah berlubang untuk kolam, dasar lumpur, dan air yang memantulkan.
-    const tanah = new THREE.Shape().absarc(0, 0, 90, 0, Math.PI * 2, false)
-    tanah.holes.push(new THREE.Path().absellipse(0, 0, rx, rz, 0, Math.PI * 2, true, 0))
-    const rumput = tekstur('#55702f', ['#6f8f3a', '#40571f', '#8a9a4a', '#4d6b28'], 0.18)
-    pasang(dunia, new THREE.ShapeGeometry(tanah, 72), new THREE.MeshStandardMaterial({ map: rumput, roughness: 1 })).rotation.x = -Math.PI / 2
-    pasang(dunia, new THREE.CircleGeometry(1, 64).scale(rx, rz, 1), '#1f3326', 0, -1, 0).rotation.x = -Math.PI / 2
-    air = new Water(new THREE.CircleGeometry(1, 64).scale(rx, rz, 1), {
+    const peta = (dasar: string, bintik: string[], ulang: number, garis = false, kasar = 0.9) => new THREE.MeshStandardMaterial({ map: tekstur(dasar, bintik, ulang, garis), roughness: kasar })
+    const paving = peta('#9a938a', ['#b3aca0', '#7d766d', '#a69e93'], 0.35)
+    paving.map!.dispose()
+    paving.map = (() => {
+      const c = document.createElement('canvas')
+      c.width = c.height = 256
+      const x = c.getContext('2d')!, a = acakTetap(5)
+      x.fillStyle = '#6f685f'; x.fillRect(0, 0, 256, 256)
+      for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) {
+        x.fillStyle = ['#a79f93', '#958d82', '#b4ac9f', '#8d8679'][Math.floor(a() * 4)]
+        x.fillRect(i * 64 + (j % 2) * 32 + 2, j * 32 + 2, 60, 28)
+      }
+      const t = new THREE.CanvasTexture(c)
+      t.wrapS = t.wrapT = THREE.RepeatWrapping
+      t.repeat.set(0.4, 0.4)
+      t.colorSpace = THREE.SRGBColorSpace
+      t.anisotropy = 4
+      return t
+    })()
+    const kayu = peta('#8b5128', ['#a96a35', '#6b3b1b'], 1, true, 0.7)
+    const batu = w('#c4bfb4', 0.9), batu2 = w('#a9a397', 0.95), lumut = w('#4c6337', 1), biru = w('#1f55c4', 0.35), tiang = w('#4b4f55', 0.4, 0.7)
+    const daun = [w('#3f7a2c', 1), w('#58963a', 1), w('#2f6428', 1)], bunga = w('#e0566a', 0.8)
+    const nyala = new THREE.MeshStandardMaterial({ color: '#fff2c4', emissive: '#ffc65a', emissiveIntensity: 2 })
+
+    const luarX = rx + 4.6, belakang = -(rz + 4.6), depan = rz + 8
+    // Tanah, lantai paving berlubang kolam, dinding dan dasar kolam.
+    const lubang = () => new THREE.Path().setFromPoints([[-rx, -rz], [-rx, rz], [rx, rz], [rx, -rz], [-rx, -rz]].map(([x, z]) => new THREE.Vector2(x, z)))
+    const rumput = new THREE.Shape().absarc(0, 0, 90, 0, Math.PI * 2, false)
+    rumput.holes.push(lubang())
+    pasang(dunia, new THREE.ShapeGeometry(rumput, 48), peta('#55702f', ['#6f8f3a', '#40571f', '#4d6b28'], 0.18, false, 1), 0, -0.04, 0).rotation.x = -Math.PI / 2
+    // Sumbu y bentuk menjadi -z dunia setelah direbahkan.
+    const lantai = new THREE.Shape([[-luarX, -depan], [luarX, -depan], [luarX, -belakang], [-luarX, -belakang]].map(([x, y]) => new THREE.Vector2(x, y)))
+    lantai.holes.push(lubang())
+    pasang(dunia, new THREE.ShapeGeometry(lantai), paving).rotation.x = -Math.PI / 2
+    for (const s of [-1, 1]) {
+      balok(s * (rx + 0.1), -0.7, 0, 0.2, 1.3, rz * 2, lumut)
+      balok(0, -0.7, s * (rz + 0.1), rx * 2, 1.3, 0.2, lumut)
+    }
+    balok(0, -1.4, 0, rx * 2, 0.1, rz * 2, w('#15505a', 1))
+    // Bibir beton per blok dengan pasak pancing.
+    const tepi = (dari: number, sampai: number, buat: (p: number, l: number) => void) => {
+      const n = Math.round((sampai - dari) / 1.4), l = (sampai - dari) / n
+      for (let i = 0; i < n; i++) buat(dari + (i + 0.5) * l, l - 0.04)
+    }
+    for (const s of [-1, 1]) {
+      tepi(-rz - 0.5, rz + 0.5, (z, l) => { balok(s * (rx + 0.25), 0.02, z, 0.5, 0.22, l, batu); balok(s * (rx + 0.25), 0.2, z, 0.12, 0.14, 0.12, tiang) })
+      tepi(-rx, rx, (x, l) => { balok(x, 0.02, s * (rz + 0.25), l, 0.22, 0.5, batu); balok(x, 0.2, s * (rz + 0.25), 0.12, 0.14, 0.12, tiang) })
+    }
+
+    air = new Water(new THREE.PlaneGeometry(rx * 2, rz * 2), {
       textureWidth: 512, textureHeight: 512, waterNormals: normal, sunDirection: arahSurya.clone(),
-      sunColor: 0xfff0d0, waterColor: lv < 3 ? 0x3a5436 : 0x15564e, distortionScale: 1.2, fog: true, alpha: 0.72,
+      sunColor: 0xfff0d0, waterColor: 0x0b7f9c, distortionScale: 0.9, fog: true, alpha: 0.78,
     })
-    air.material.uniforms.size.value = 3
+    air.material.uniforms.size.value = 4
+    // Pantulan diredam supaya air tetap biru kehijauan.
+    air.material.fragmentShader = air.material.fragmentShader.replace('vec3 outgoingLight = albedo;', 'vec3 outgoingLight = mix( albedo, waterColor * 1.5, 0.5 );')
     air.rotation.x = -Math.PI / 2
-    air.position.y = -0.18
+    air.position.y = -0.3
     air.material.transparent = true
     dunia.add(air)
 
-    // Tepi kolam: batu (Lv 1-2), lalu beton.
-    const n = 90
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2, x = Math.cos(a) * rx, z = Math.sin(a) * rz
-      if (lv < 3) pasang(dunia, new THREE.DodecahedronGeometry(0.22 + r() * 0.14), bahan(r() > 0.5 ? '#7a7468' : '#5f5a50', 1), x, -0.02, z).rotation.set(r() * 3, r() * 3, r() * 3)
-      else {
-        const b = pasang(dunia, kotak(0.3, 0.36, (Math.PI * (rx + rz)) / n + 0.08), '#b9b4a8', x, -0.05, z)
-        b.rotation.y = Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz)
-      }
+    const pot = (x: number, z: number) => {
+      pasang(statis, tabung(0.34, 0.24, 0.55), w('#6b5544'), x, 0.28, z)
+      for (let i = 0; i < 7; i++) pasang(statis, new THREE.ConeGeometry(0.14, 0.8, 5), daun[i % 3], x + Math.cos(i * 0.9) * 0.17, 0.82, z + Math.sin(i * 0.9) * 0.17).rotation.set(Math.sin(i * 0.9) * 0.5, 0, -Math.cos(i * 0.9) * 0.5)
+      rintang(x, z, 0.3, 0.3)
     }
+    const semak = (x: number, z: number) => {
+      pasang(statis, new THREE.IcosahedronGeometry(0.3 + r() * 0.12, 0), daun[Math.floor(r() * 3)], x, 0.18, z)
+      if (lv >= 2) pasang(statis, new THREE.IcosahedronGeometry(0.07, 0), bunga, x + r() * 0.3 - 0.15, 0.48, z + r() * 0.3 - 0.15)
+    }
+    const lampuGantung = (x: number, y: number, z: number) => {
+      pasang(statis, tabung(0.012, 0.012, 0.35, 5), tiang, x, y + 0.25, z)
+      pasang(statis, new THREE.SphereGeometry(0.11, 10, 8), nyala, x, y, z)
+    }
+    /** Atap seng/genteng bergelombang, miring ke arah +z lokal. */
+    const atapGelombang = (g: THREE.Object3D, panjang: number, lebar: number, mat: THREE.Material, y: number, z: number, miring: number) => {
+      const geo = new THREE.PlaneGeometry(panjang, lebar, Math.round(panjang * 9), 1).rotateX(-Math.PI / 2)
+      const p = geo.getAttribute('position') as THREE.BufferAttribute
+      for (let i = 0; i < p.count; i++) p.setY(i, Math.sin(p.getX(i) * 17) * 0.045)
+      geo.computeVertexNormals()
+      pasang(g, geo, mat, 0, y, z).rotation.x = miring
+    }
+    const seng = w('#66788f', 0.45, 0.55), genteng = w('#b4492a', 0.75)
+    seng.side = genteng.side = THREE.DoubleSide
 
-    // Jalan setapak dari gerbang.
-    const jalan = lv < 3 ? tekstur('#8a6b45', ['#a3835a', '#6b5033'], 2) : tekstur('#9b968c', ['#b8b3a8', '#7c776e'], 2)
-    pasang(dunia, new THREE.PlaneGeometry(3, 18), new THREE.MeshStandardMaterial({ map: jalan, roughness: 0.95 }), 0, 0.012, rz + 9.5).rotation.x = -Math.PI / 2
-
-    const kayu = new THREE.MeshStandardMaterial({ map: tekstur('#8b5a30', ['#a9713f', '#5e3a1c'], 1, true), roughness: 0.75 })
-    function pondok(x: number, z: number, atap: string, nama: string) {
+    // Saung pemancing di sisi kiri dan belakang: atap seng, tiang kayu, meja, kursi, ember biru.
+    function saung(x: number, z: number, putar: number, panjang: number) {
       const g = new THREE.Group()
       g.position.set(x, 0, z)
-      g.lookAt(0, 0, z * 0.5)
-      pasang(g, kotak(3.4, 0.2, 2.6), kayu, 0, 0.1, 0)
-      pasang(g, kotak(3, 2.2, 0.15), kayu, 0, 1.3, -1)
-      for (const sx of [-1.5, 1.5]) for (const sz of [-1, 1]) pasang(g, tabung(0.09, 0.09, 2.6), kayu, sx, 1.4, sz)
-      for (const s of [-1, 1]) pasang(g, kotak(3.9, 0.12, 1.75), atap, 0, 2.95, s * 0.75).rotation.x = s * 0.42
-      pasang(g, kotak(2.6, 0.9, 0.5), kayu, 0, 0.65, 0.9)
-      const p = papanNama(nama, 3)
-      p.position.set(0, 3.9, 0)
-      g.add(p)
-      dunia.add(g)
-      halang.push({ x, z, r: 1.9 })
+      g.rotation.y = putar // +z lokal menghadap kolam
+      statis.add(g)
+      const n = Math.max(2, Math.round(panjang / 3))
+      for (let i = 0; i <= n; i++) {
+        const px = -panjang / 2 + (i * panjang) / n
+        for (const [pz, t] of [[-1.1, 3], [1.1, 2.55]]) pasang(g, kotak(0.16, t, 0.16), kayu, px, t / 2, pz)
+        pasang(g, kotak(0.12, 0.14, 2.5), kayu, px, 2.72, 0).rotation.x = 0.2
+      }
+      pasang(g, kotak(panjang, 0.14, 0.14), kayu, 0, 2.52, 1.1)
+      atapGelombang(g, panjang + 0.8, 3.1, seng, 2.92, 0, 0.2)
+      for (let i = 0; i < n; i++) {
+        const px = -panjang / 2 + ((i + 0.5) * panjang) / n
+        pasang(g, kotak(1.5, 0.1, 0.6), kayu, px, 0.74, -0.75)
+        for (const s of [-0.65, 0.65]) pasang(g, kotak(0.08, 0.72, 0.5), kayu, px + s, 0.36, -0.75)
+        pasang(g, tabung(0.24, 0.19, 0.5), biru, px + 1.05, 0.25, -0.5)
+        pasang(g, tabung(0.19, 0.23, 0.42, 4), biru, px - 0.4, 0.21, -0.15)
+        const q = new THREE.Vector3(px, 2.25, 0.9).applyAxisAngle(new THREE.Vector3(0, 1, 0), putar)
+        lampuGantung(x + q.x, q.y, z + q.z)
+      }
+      // Pagar belakang saung dan tanaman.
+      for (let px = -panjang / 2; px <= panjang / 2; px += 1.2) pasang(g, kotak(0.12, 0.9, 0.12), kayu, px, 0.45, -1.55)
+      for (const y of [0.5, 0.85]) pasang(g, kotak(panjang, 0.09, 0.07), kayu, 0, y, -1.55)
+      const miring = Math.abs(Math.sin(putar)) > 0.5
+      rintang(x - Math.sin(putar) * 1, z - Math.cos(putar) * 1, miring ? 0.65 : panjang / 2, miring ? panjang / 2 : 0.65)
+    }
+    saung(-(rx + 2.9), -0.4, Math.PI / 2, rz * 2 - 0.6)
+    saung(-0.6, -(rz + 2.9), 0, rx * 2 - 0.6)
+
+    // Rumah GALATAMA di sisi kanan: kantor, loket, atap genteng.
+    const hx = rx + 3.3, z0 = -rz - 0.5, z1 = rz - 0.4, pj = z1 - z0, zt = (z0 + z1) / 2
+    const krem = w('#e3c27a', 0.95)
+    balok(hx, 1.35, zt, 2.2, 2.7, pj, krem)
+    for (let z = z0 + 1.6; z < z1 - 1; z += 3) {
+      balok(hx - 1.12, 1.05, z, 0.08, 2.05, 1, kayu)
+      lampuGantung(hx - 1.35, 2.2, z + 0.85)
+    }
+    for (let z = z0; z <= z1; z += pj / 4) balok(hx - 1.55, 1.35, z, 0.14, 2.7, 0.14, kayu)
+    const rumah = new THREE.Group()
+    rumah.position.set(hx - 0.2, 0, zt)
+    rumah.rotation.y = Math.PI / 2
+    statis.add(rumah)
+    atapGelombang(rumah, pj + 0.9, 2.1, genteng, 3.15, 0.85, 0.42)
+    atapGelombang(rumah, pj + 0.9, 2.1, genteng, 3.15, -0.85, -0.42)
+    balok(hx - 0.2, 3.62, zt, 0.22, 0.16, pj + 0.9, w('#8f3820'))
+    const segitiga = new THREE.Shape([new THREE.Vector2(-1.75, 0), new THREE.Vector2(1.75, 0), new THREE.Vector2(0, 0.85)])
+    pasang(statis, new THREE.ShapeGeometry(segitiga), krem, hx - 0.2, 2.7, z1 + 0.02)
+    balok(hx - 0.1, 1.45, z1 + 0.03, 1.7, 1.15, 0.06, w('#241a14', 0.4))
+    balok(hx - 0.1, 0.82, z1 + 0.2, 1.9, 0.1, 0.45, kayu)
+    const nama = bidangTeks([['GALATAMA', '#ffffff', 74]], 2.2, 0.5, '#2a1a10')
+    nama.position.set(hx - 0.1, 2.42, z1 + 0.09)
+    dunia.add(nama)
+    rintang(hx - 0.2, zt, 1.35, pj / 2)
+    pot(hx + 1.35, z1 + 0.5); pot(hx - 1.55, z1 + 0.5)
+    pasang(statis, tabung(0.24, 0.2, 0.7, 8), w('#1f7a3f'), rx + 1.6, 0.35, z1 + 0.6)
+
+    // Stasiun di halaman depan: papan nama kecil dan meja.
+    pos = {
+      toko: new THREE.Vector3(-(rx + 2.6), 0, rz + 3),
+      loket: new THREE.Vector3(rx + 3, 0, rz + 0.9),
+      timbang: new THREE.Vector3(-4.6, 0, rz + 5),
+      kantor: new THREE.Vector3(rx + 2.6, 0, rz + 5),
+    }
+    function lapak(k: Tempat, judul: string) {
+      const g = new THREE.Group()
+      g.position.set(pos[k].x, 0, pos[k].z)
+      statis.add(g)
+      pasang(g, kotak(1.9, 0.8, 0.8), kayu, 0, 0.4, 0)
+      for (const s of [-1, 1]) pasang(g, kotak(0.1, 2.3, 0.1), kayu, s * 0.95, 1.15, -0.4)
+      atapGelombang(g, 2.4, 1.5, seng, 2.35, -0.1, 0.18)
+      const p = papanNama(judul, 2.4)
+      p.position.set(pos[k].x, 3, pos[k].z)
+      dunia.add(p)
+      rintang(pos[k].x, pos[k].z, 1, 0.45)
       return g
     }
-    const atap = lv === 1 ? '#8c7a45' : lv < 4 ? '#8e3b2a' : '#1f5c63'
-    pos = {
-      toko: new THREE.Vector3(-(rx + 4.6), 0, 1),
-      loket: new THREE.Vector3(5, 0, rz + 4.2),
-      timbang: new THREE.Vector3(-5, 0, rz + 4.2),
-      kantor: new THREE.Vector3(rx + 4.6, 0, 1),
-    }
-    const toko = pondok(pos.toko.x, pos.toko.z, atap, 'TOKO IKAN')
-    for (let i = 0; i < 3; i++) {
-      pasang(toko, tabung(0.38, 0.32, 0.55, 16), '#2767a8', -0.9 + i * 0.9, 0.45, 1.7)
-      pasang(toko, new THREE.CircleGeometry(0.33, 16), bahan('#1c3a44', 0.1, 0.3), -0.9 + i * 0.9, 0.73, 1.7).rotation.x = -Math.PI / 2
-    }
-    pondok(pos.loket.x, pos.loket.z, atap, 'LOKET TIKET')
-    pondok(pos.kantor.x, pos.kantor.z, atap, 'PAPAN PERLUASAN')
+    const toko = lapak('toko', 'TOKO IKAN')
+    for (let i = 0; i < 3; i++) pasang(toko, tabung(0.36, 0.3, 0.55, 16), biru, -0.8 + i * 0.8, 0.28, 0.85)
+    lapak('kantor', 'PERLUASAN')
+    const loket = papanNama('LOKET TIKET', 2.2)
+    loket.position.set(rx + 3, 3.5, rz + 0.3)
+    dunia.add(loket)
 
-    // Meja timbangan gantung: keranjang, jarum, dan angka.
-    const tim = pondok(pos.timbang.x, pos.timbang.z, atap, 'TIMBANGAN')
-    pasang(tim, kotak(1.1, 0.16, 0.9), bahan('#c7ccd1', 0.25, 0.8), 0, 1.18, 1.25)
+    // Meja timbangan digital: keranjang dan angka.
+    const tim = lapak('timbang', 'TIMBANGAN')
+    const meja = new THREE.Group()
+    meja.position.copy(tim.position)
+    dunia.add(meja)
+    pasang(meja, kotak(0.9, 0.1, 0.7), bahan('#c7ccd1', 0.25, 0.8), 0, 0.86, 0)
     keranjang = new THREE.Group()
-    keranjang.position.set(0, 1.45, 1.25)
-    tim.add(keranjang)
-    pasang(keranjang, tabung(0.42, 0.3, 0.36, 14), '#2f6f46')
-    for (let i = 0; i < 6; i++) pasang(keranjang, new THREE.SphereGeometry(0.12, 10, 8), bahan('#3a3f38', 0.35), Math.cos(i) * 0.18, 0.16 + (i % 2) * 0.06, Math.sin(i) * 0.18).scale.z = 2
-    angka = teksHidup(1.7)
-    angka.s.position.set(0, 2.35, 1.25)
-    tim.add(angka.s)
+    meja.add(keranjang)
+    pasang(keranjang, tabung(0.36, 0.27, 0.32, 14), '#2f6f46')
+    for (let i = 0; i < 6; i++) pasang(keranjang, new THREE.SphereGeometry(0.1, 10, 8), bahan('#3a3f38', 0.35), Math.cos(i) * 0.16, 0.14 + (i % 2) * 0.05, Math.sin(i) * 0.16).scale.z = 2
+    angka = teksHidup(1.5)
+    angka.s.position.set(0, 1.9, 0)
+    meja.add(angka.s)
 
-    // Gerbang berisi nama sesuai level.
+    // Pagar depan dengan pilar batu, semak berbunga, dan pintu masuk di tengah.
+    for (let x = -luarX; x <= luarX + 0.1; x += luarX / 6) {
+      if (Math.abs(x) < 2) continue
+      balok(x, 0.55, depan, 0.42, 1.1, 0.42, batu)
+      balok(x, 1.16, depan, 0.52, 0.12, 0.52, batu2)
+    }
+    for (const s of [-1, 1]) {
+      const l = luarX - 2.2
+      for (const y of [0.55, 0.9]) balok(s * (2.2 + l / 2), y, depan, l, 0.1, 0.09, kayu)
+      for (let x = 2.6; x < luarX; x += 0.55) { semak(s * x, depan + 0.55); semak(s * x, belakang - 0.3) }
+      balok(s * (2.2 + l / 2), 0.1, depan + 0.95, l, 0.24, 0.2, batu)
+      for (let z = rz + 1; z < depan; z += 1.5) balok(s * luarX, 0.45, z, 0.16, 0.9, 0.16, kayu)
+      balok(s * luarX, 0.75, (rz + 1 + depan) / 2, 0.09, 0.12, depan - rz - 1, kayu)
+      pot(s * 2.7, depan - 0.6)
+    }
+    // Papan "Selamat Memancing".
+    const sx = -(rx * 0.62)
+    for (const s of [-1.75, 1.75]) balok(sx + s, 0.95, depan - 0.5, 0.16, 1.9, 0.16, kayu)
+    const sambut = bidangTeks([['GALATAMA', '#ffffff', 78], ['Selamat Memancing', '#ffe14d', 50]], 3.4, 1.2, '#3a2414')
+    sambut.position.set(sx, 1.2, depan - 0.4)
+    dunia.add(sambut)
+    rintang(sx, depan - 0.5, 1.8, 0.15)
+
+    // Lampu jalan di pintu masuk dan (lv 3+) di sudut.
+    const sudutLampu = [[-luarX + 0.8, depan - 1.2], [luarX - 0.8, depan - 1.2], ...(lv >= 3 ? [[-luarX + 0.6, belakang + 0.6], [luarX - 0.6, belakang + 0.6], [-rx - 0.9, rz + 1], [rx + 0.9, -rz - 1.4]] : [])]
+    for (const [x, z] of sudutLampu) {
+      pasang(statis, tabung(0.08, 0.13, 3.8), tiang, x, 1.9, z)
+      balok(x - Math.sign(x) * 0.3, 3.8, z, 0.7, 0.07, 0.07, tiang)
+      pasang(statis, new THREE.ConeGeometry(0.34, 0.28, 12), tiang, x - Math.sign(x) * 0.6, 3.72, z)
+      pasang(statis, new THREE.SphereGeometry(0.15, 10, 8), nyala, x - Math.sign(x) * 0.6, 3.56, z)
+      rintang(x, z, 0.15, 0.15)
+    }
+    // Lv 4+: menara toren air. Lv 5: lampu hias melintang.
+    if (lv >= 4) {
+      const tx = rx + 3, tz = -rz - 3
+      for (const a of [-0.7, 0.7]) for (const b of [-0.7, 0.7]) balok(tx + a, 2, tz + b, 0.1, 4, 0.1, tiang)
+      balok(tx, 4, tz, 1.8, 0.1, 1.8, tiang)
+      pasang(statis, tabung(0.75, 0.75, 1.5, 20), biru, tx, 4.8, tz)
+      pasang(statis, tabung(0.3, 0.75, 0.3, 20), biru, tx, 5.7, tz)
+      rintang(tx, tz, 0.9, 0.9)
+    }
+    if (lv >= 5) for (let i = 0; i <= 40; i++) {
+      const t = i / 40, x = -luarX + t * luarX * 2
+      pasang(statis, new THREE.SphereGeometry(0.09, 8, 6), nyala, x, 4 - Math.sin(t * Math.PI) * 0.8, depan - 1.2)
+    }
+
+    // Pohon di luar area.
+    const batang = w('#6b4a2c', 1)
+    for (let i = 0; i < 40; i++) {
+      const a = r() * Math.PI * 2, x = Math.cos(a) * (luarX + 3 + r() * 14), z = Math.sin(a) * (depan + 3 + r() * 14)
+      if (Math.abs(x) < 4 && z > 0) continue
+      const t = 2 + r() * 2
+      pasang(statis, tabung(0.14, 0.28, t, 7), batang, x, t / 2, z)
+      for (let j = 0; j < 4; j++) pasang(statis, new THREE.IcosahedronGeometry(0.9 + r() * 0.7, 1), daun[i % 3], x + r() * 1.4 - 0.7, t + r() * 1.2, z + r() * 1.4 - 0.7)
+    }
+    padatkan(statis)
+
+    // Gerbang masuk: palang turun saat tutup.
     gerbang = new THREE.Group()
     dunia.add(gerbang)
     for (const s of [-1.9, 1.9]) {
-      pasang(gerbang, tabung(0.16, 0.2, 3.4), lv < 3 ? kayu : bahan('#c9c2b2'), s, 1.7, rz + 15)
-      halang.push({ x: s, z: rz + 15, r: 0.3 })
+      pasang(gerbang, kotak(0.36, 1.5, 0.36), '#c4bfb4', s, 0.75, depan)
+      rintang(s, depan, 0.2, 0.2)
     }
-    pasang(gerbang, kotak(4.4, 0.35, 0.3), kayu, 0, 3.4, rz + 15)
-    const judul = papanNama(NAMA_LEVEL[lv - 1].toUpperCase(), 4.6, lv < 5 ? '#3b2414' : '#5a1220')
-    judul.position.set(0, 4.2, rz + 15)
-    gerbang.add(judul)
-    // Palang gerbang turun saat tutup.
     palang = new THREE.Group()
-    palang.position.set(-1.9, 1.1, rz + 15)
-    for (let i = 0; i < 8; i++) pasang(palang, kotak(0.48, 0.16, 0.12), i % 2 ? '#f4f1ea' : '#c0392b', 0.24 + i * 0.48, 0, 0)
+    palang.position.set(-1.9, 1.1, depan)
+    for (let i = 0; i < 8; i++) pasang(palang, kotak(0.48, 0.14, 0.12), i % 2 ? '#f4f1ea' : '#c0392b', 0.24 + i * 0.48, 0, 0)
     gerbang.add(palang)
-    status = teksHidup(2.6)
-    status.s.position.set(0, 2.7, rz + 15)
+    status = teksHidup(2.2)
+    status.s.position.set(0, 2.4, depan)
     gerbang.add(status.s)
-
-    // Pohon, di luar area main.
-    const batang = bahan('#6b4a2c', 1), daun = ['#3f6b2a', '#55823a', '#2f5a2c'].map((c) => bahan(c, 1))
-    for (let i = 0; i < 46; i++) {
-      const a = r() * Math.PI * 2, d = 19 + r() * 16, x = Math.cos(a) * d, z = Math.sin(a) * d
-      if (Math.abs(x) < 4 && z > 0) continue
-      const t = 2.2 + r() * 2
-      pasang(dunia, tabung(0.14, 0.28, t, 7), batang, x, t / 2, z)
-      for (let j = 0; j < 4; j++) pasang(dunia, new THREE.IcosahedronGeometry(0.9 + r() * 0.7, 1), daun[i % 3], x + r() * 1.4 - 0.7, t + r() * 1.2, z + r() * 1.4 - 0.7)
-    }
-    for (let i = 0; i < 260; i++) {
-      const a = r() * Math.PI * 2, k = 1.5 + r() * 1.4
-      const x = Math.cos(a) * rx * k, z = Math.sin(a) * rz * k
-      if (Math.abs(x) < 2 && z > 0) continue
-      pasang(dunia, new THREE.ConeGeometry(0.09, 0.18 + r() * 0.2, 4), daun[i % 3], x, 0.1, z).castShadow = false
-    }
-
-    // Lv 2+: dermaga, bangku, dan pagar.
-    if (lv >= 2) {
-      pasang(dunia, kotak(2.4, 0.14, 2.6), kayu, 0, 0.08, -rz + 0.9)
-      for (const x of [-1, 1]) pasang(dunia, tabung(0.1, 0.1, 1.2), kayu, x, -0.35, -rz + 2)
-      for (let x = -18; x <= 18; x += 1.5) {
-        pasang(dunia, kotak(0.14, 1, 0.14), kayu, x, 0.5, -17)
-        pasang(dunia, kotak(1.5, 0.1, 0.07), kayu, x + 0.75, 0.8, -17)
-      }
-      for (const s of [-1, 1]) {
-        const x = s * (rx * 0.55), z = -rz - 3
-        pasang(dunia, kotak(2, 0.12, 0.6), kayu, x, 0.5, z)
-        pasang(dunia, kotak(2, 0.5, 0.1), kayu, x, 0.9, z - 0.28)
-        halang.push({ x, z, r: 1.1 })
-      }
-    }
-    // Lv 3+: lampu taman dan gazebo.
-    if (lv >= 3) {
-      const nyala = new THREE.MeshStandardMaterial({ color: '#fff2c4', emissive: '#ffcf6b', emissiveIntensity: 1.6 })
-      for (let i = 0; i < 8; i++) {
-        const a = ((i + 0.5) / 8) * Math.PI * 2, x = Math.cos(a) * (rx + 2.6), z = Math.sin(a) * (rz + 2.6)
-        pasang(dunia, tabung(0.05, 0.08, 2.4), bahan('#2d2f33', 0.4, 0.7), x, 1.2, z)
-        pasang(dunia, new THREE.SphereGeometry(0.17, 12, 10), nyala, x, 2.5, z)
-        halang.push({ x, z, r: 0.2 })
-      }
-      const gx = -(rx + 3), gz = -(rz + 3)
-      pasang(dunia, tabung(2, 2.1, 0.25, 6), kayu, gx, 0.12, gz)
-      for (let i = 0; i < 6; i++) pasang(dunia, tabung(0.08, 0.08, 2.4), kayu, gx + Math.cos(i * 1.047) * 1.7, 1.4, gz + Math.sin(i * 1.047) * 1.7)
-      pasang(dunia, new THREE.ConeGeometry(2.6, 1.3, 6), atap, gx, 3.2, gz)
-      halang.push({ x: gx, z: gz, r: 2.1 })
-    }
-    // Lv 4+: warung makan berpayung dan umbul-umbul.
-    if (lv >= 4) {
-      const wx = rx + 3.5, wz = -(rz + 3)
-      for (let i = 0; i < 3; i++) {
-        const x = wx + (i - 1) * 2.3, z = wz - (i % 2) * 1.2
-        pasang(dunia, tabung(0.55, 0.55, 0.08), kayu, x, 0.8, z)
-        pasang(dunia, tabung(0.04, 0.04, 2.3), '#dddddd', x, 1.15, z)
-        pasang(dunia, new THREE.ConeGeometry(1.1, 0.5, 8), ['#b5342c', '#e0b23c', '#2c7a8c'][i], x, 2.4, z)
-        halang.push({ x, z, r: 0.7 })
-      }
-      for (let i = 0; i < 10; i++) {
-        const x = (i % 2 ? 1 : -1) * 2.2, z = rz + 2.5 + Math.floor(i / 2) * 1.8
-        pasang(dunia, tabung(0.03, 0.03, 2.8), '#e8e0d0', x, 1.4, z)
-        pasang(dunia, kotak(0.04, 1.2, 0.45), ['#c0392b', '#f1c40f', '#1e8449'][i % 3], x, 2.1, z + 0.24)
-      }
-    }
-    // Lv 5: air mancur di tengah dan lampu gantung.
-    if (lv >= 5) {
-      const emas = bahan('#d8b24a', 0.3, 0.8)
-      pasang(dunia, tabung(0.9, 1.1, 0.6, 20), '#cfc8b8', 0, 0, 0)
-      pasang(dunia, tabung(0.12, 0.25, 1.4), emas, 0, 0.9, 0)
-      pasang(dunia, new THREE.SphereGeometry(0.28, 20, 16), emas, 0, 1.75, 0)
-      for (let i = 0; i < 60; i++) {
-        const t = i / 59, x = -rx - 2.6 + t * (rx * 2 + 5.2)
-        const warna = ['#ff5d5d', '#ffd65d', '#6dd3ff', '#8cff8a'][i % 4]
-        pasang(dunia, new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshStandardMaterial({ color: warna, emissive: warna, emissiveIntensity: 1.4 }), x, 4 - Math.sin(t * Math.PI) * 1, -rz - 1.5)
-      }
-      for (const s of [-1, 1]) pasang(dunia, tabung(0.1, 0.1, 4.2), emas, s * (rx + 2.6), 2.1, -rz - 1.5)
-    }
   }
 
   const pemain = manusia('#d9542b', '#27364f', 'kupluk')
@@ -334,8 +473,10 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   // NPC: berjalan dari gerbang ke kursi, memancing, lalu pulang.
   const BAJU = ['#3d6fb0', '#8a4f9e', '#2f8a5a', '#c9a227', '#b0413e', '#40808f']
   const tali = new THREE.LineBasicMaterial({ color: '#e8eef2', transparent: true, opacity: 0.7 })
-  const tamu = Array.from({ length: 12 }, (_, i) => {
-    const m = manusia(BAJU[i % 6], i % 2 ? '#33302b' : '#2c3b55', i % 3 ? 'caping' : 'rambut')
+  // Sosok NPC dibuat saat dibutuhkan dan dipakai ulang setelah tamunya pulang.
+  function buatSosok(i: number) {
+    const m = manusia(BAJU[(i * 5) % BAJU.length], ['#33302b', '#2c3b55', '#4a4038'][i % 3], i % 3 ? 'caping' : i % 2 ? 'rambut' : 'kupluk')
+    m.g.scale.setScalar(0.92 + ((i * 7) % 10) / 60)
     const joran = new THREE.Group()
     joran.position.set(0.2, 0.85, 0.35)
     pasang(joran, tabung(0.012, 0.035, 2.4, 6), bahan('#1c1c1c', 0.3, 0.5), 0, 1.2, 0)
@@ -343,33 +484,32 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     const pelampung = pasang(scene, new THREE.SphereGeometry(0.1, 10, 8), '#e8402c')
     const senar = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), tali)
     senar.frustumCulled = false
-    const kursi = pasang(scene, tabung(0.26, 0.22, 0.5), '#2b6cb0')
-    scene.add(m.g, senar)
-    // Kursi tersebar, urutannya diloncat; sisi gerbang dikosongkan.
-    const sudut = Math.PI / 2 + 0.45 + (((i * 5) % 12) / 11) * (Math.PI * 2 - 0.9)
+    const kursi = pasang(m.g, tabung(0.26, 0.22, 0.5), '#2b6cb0', 0, 0.25, 0)
     const balon = teksHidup(2.3)
-    scene.add(balon.s)
+    scene.add(m.g, senar, balon.s)
     const wadah = new THREE.Group()
     wadah.position.set(0, 0.95, 0.38)
     pasang(wadah, tabung(0.2, 0.15, 0.22), '#2f6f46')
     m.g.add(wadah)
-    return { m, joran, pelampung, senar, kursi, sudut, balon, wadah, id: 0, ekor: 0, angkat: -9, ucap: '', ucapT: -9 }
-  })
+    return { m, joran, pelampung, senar, kursi, balon, wadah, ekor: 0, angkat: -9, ucap: '', ucapT: -9 }
+  }
+  type Sosok = ReturnType<typeof buatSosok>
+  const aktif = new Map<number, Sosok>(), cadangan: Sosok[] = []
+  let dibuat = 0
 
   /** Melangkah ke tujuan tanpa memotong kolam. Mengembalikan true bila masih berjalan. */
   function jalanKe(o: THREE.Object3D, x: number, z: number, dt: number) {
     const p = o.position
     if (Math.hypot(x - p.x, z - p.z) < 0.08) return false
-    const ax = rx + 1.7, az = rz + 1.7
+    const ax = rx + 1.6, az = rz + 1.6
     let tx = x, tz = z
     // Bila garis lurus melewati air, susuri tepi kolam dulu.
     let potong = false
-    for (let k = 1; k < 10 && !potong; k++) potong = Math.hypot((p.x + ((x - p.x) * k) / 10) / (rx + 0.7), (p.z + ((z - p.z) * k) / 10) / (rz + 0.7)) < 1
+    for (let k = 1; k < 10 && !potong; k++) potong = Math.abs(p.x + ((x - p.x) * k) / 10) < rx + 0.45 && Math.abs(p.z + ((z - p.z) * k) / 10) < rz + 0.45
     if (potong) {
       const a = Math.atan2(p.z / az, p.x / ax), b = Math.atan2(z / az, x / ax)
       const beda = Math.atan2(Math.sin(b - a), Math.cos(b - a))
-      const c = a + Math.sign(beda) * Math.min(Math.abs(beda), 0.3)
-      tx = Math.cos(c) * ax; tz = Math.sin(c) * az
+      ;({ x: tx, z: tz } = diTepi(a + Math.sign(beda) * Math.min(Math.abs(beda), 0.25), ax, az))
     }
     const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), s = Math.min(d, dt * 3.6)
     if (d > 1e-4) {
@@ -392,7 +532,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   let lompatan: { t: number; dari: THREE.Vector3; ke: THREE.Vector3 } | undefined
 
   bangun(baca().level)
-  pemain.g.position.set(0, 0, rz + 7)
+  pemain.g.position.set(0, 0, rz + 4)
   pemain.g.rotation.y = Math.PI
 
   // Kamera orang ketiga: geser layar untuk memutar.
@@ -454,24 +594,25 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     if (laju > 0.08) {
       const arah = Math.atan2(ix, iy) + yaw
       ix = Math.sin(arah); iy = Math.cos(arah)
-      p.x = THREE.MathUtils.clamp(p.x + ix * laju * 5 * dt, -19, 19)
-      p.z = THREE.MathUtils.clamp(p.z + iy * laju * 5 * dt, -16, rz + 12)
+      p.x = THREE.MathUtils.clamp(p.x + ix * laju * 5 * dt, -rx - 4.3, rx + 4.3)
+      p.z = THREE.MathUtils.clamp(p.z + iy * laju * 5 * dt, -rz - 4.3, rz + 11)
       let beda = arah - pemain.g.rotation.y
       beda = Math.atan2(Math.sin(beda), Math.cos(beda))
       pemain.g.rotation.y += beda * Math.min(1, dt * 12)
       fase += dt * 9 * laju
     }
     // Tidak bisa masuk kolam atau menembus bangunan.
-    const e = Math.hypot(p.x / (rx + 0.55), p.z / (rz + 0.55))
-    if (e < 1 && e > 0) { p.x /= e; p.z /= e }
-    for (const h of halang) {
-      const dx = p.x - h.x, dz = p.z - h.z, d = Math.hypot(dx, dz), min = h.r + 0.3
-      if (d < min && d > 0) { p.x = h.x + (dx / d) * min; p.z = h.z + (dz / d) * min }
+    for (const h of [{ x: 0, z: 0, hx: rx + 0.3, hz: rz + 0.3 }, ...halang]) {
+      const dx = p.x - h.x, dz = p.z - h.z
+      const masukX = h.hx + 0.28 - Math.abs(dx), masukZ = h.hz + 0.28 - Math.abs(dz)
+      if (masukX <= 0 || masukZ <= 0) continue
+      if (masukX < masukZ) p.x += (dx < 0 ? -1 : 1) * masukX
+      else p.z += (dz < 0 ? -1 : 1) * masukZ
     }
     gayaJalan(pemain, fase, laju > 0.08)
 
     let ada: Tempat | null = null
-    for (const k of Object.keys(pos) as Tempat[]) if (p.distanceTo(pos[k]) < 3.6) ada = k
+    for (const k of Object.keys(pos) as Tempat[]) if (p.distanceTo(pos[k]) < 2.6) ada = k
     if (ada !== terakhir) { terakhir = ada; dekat(ada) }
 
     status.isi(u.buka ? 'BUKA' : 'TUTUP', u.buka ? '#1f7a3f' : '#a32b22', '#ffffff')
@@ -484,28 +625,36 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     angka.isi(ditimbang ? `${ons(ditimbang.ikan.slice(0, ditimbang.ditimbang).reduce((a, b) => a + b, 0)).toFixed(1)} kg` : '0.0 kg', '#10261a', '#7dff9b')
     keranjang.position.y = 1.45 - Math.min(0.14, (ditimbang?.ditimbang ?? 0) * 0.012)
 
-    tamu.forEach((o, i) => {
-      const q = u.tamu.find((x) => x.slot === i)
-      const sx = Math.cos(o.sudut) * (rx + 1), sz = Math.sin(o.sudut) * (rz + 1)
-      o.kursi.position.set(sx, 0.25, sz)
-      o.kursi.visible = i < u.level * 2 + 2
-      o.m.g.visible = !!q
-      o.joran.visible = o.pelampung.visible = o.senar.visible = o.wadah.visible = false
-      if (!q) { o.id = 0; o.balon.isi(''); return }
+    const hadir = new Set(u.tamu.map((q) => q.id))
+    for (const [id, o] of aktif) {
+      if (hadir.has(id)) continue
+      o.m.g.visible = o.joran.visible = o.pelampung.visible = o.senar.visible = false
+      o.balon.isi('')
+      aktif.delete(id)
+      cadangan.push(o)
+    }
+    u.tamu.forEach((q) => {
+      let o = aktif.get(q.id)
+      const baru = !o
+      if (!o) { o = cadangan.pop() ?? buatSosok(dibuat++); aktif.set(q.id, o) }
+      const i = q.id
+      const { x: sx, z: sz } = diTepi(q.sudut, rx + q.jarak, rz + q.jarak)
+      o.m.g.visible = true
+      o.joran.visible = o.pelampung.visible = o.senar.visible = o.wadah.visible = o.kursi.visible = false
       const g = o.m.g
       let tx = sx, tz = sz
       if (q.ke === 'datang' || q.ke === 'antre') {
         const n = Math.max(0, q.ke === 'antre' ? diLoket.indexOf(q) : diLoket.length)
-        tx = 3; tz = rz + 5.4 + n * 0.85
+        tx = rx + 1.3 - Math.floor(n / 6) * 0.8; tz = rz + 1.2 + (n % 6) * 0.8
       } else if (q.ke === 'ke_timbang' || q.ke === 'antre_timbang' || q.ke === 'timbang') {
         const n = q.ke === 'ke_timbang' ? diTimbang.length : diTimbang.indexOf(q)
-        tx = -3; tz = rz + 5.4 + n * 0.85
-      } else if (q.ke === 'pulang') { tx = 0.6; tz = rz + 18 }
-      if (o.id !== q.id) {
+        tx = -3 + Math.floor(n / 6) * 0.8; tz = rz + 2 + (n % 6) * 0.8
+      } else if (q.ke === 'pulang') { tx = 0.6; tz = rz + 14 }
+      if (baru) {
         // Tamu baru muncul di gerbang; tamu dari simpanan langsung di tempatnya.
-        o.id = q.id; o.ekor = q.ikan.length; o.ucap = ''
+        o.ekor = q.ikan.length; o.ucap = ''
         if (!dimuat || q.ke !== 'datang') g.position.set(tx, 0, tz)
-        else g.position.set(-0.6, 0, rz + 18)
+        else g.position.set(((q.id * 37) % 24) / 10 - 1.2, 0, rz + 12 + (q.id % 3))
       }
       const jalan = jalanKe(g, tx, tz, Math.min(delta, 0.25))
       if (q.ucap && q.ucap !== o.ucap) o.ucapT = t
@@ -517,13 +666,15 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       if (jalan) { gayaJalan(o.m, t * 8 + i, true); return }
       if (q.ke !== 'mancing') {
         gayaJalan(o.m, 0, false)
-        g.rotation.y = q.ke === 'pulang' ? 0 : Math.atan2((tx < 0 ? -5 : 5) - tx, rz + 4.2 - tz)
+        const meja = tx < 0 ? pos.timbang : pos.loket
+        g.rotation.y = q.ke === 'pulang' ? 0 : Math.atan2(meja.x - tx, meja.z - tz)
         return
       }
-      o.joran.visible = o.pelampung.visible = o.senar.visible = true
+      o.joran.visible = o.pelampung.visible = o.senar.visible = o.kursi.visible = true
       g.position.set(sx, 0, sz)
       g.rotation.y = Math.atan2(-sx, -sz)
-      o.pelampung.position.set(Math.cos(o.sudut) * rx * 0.6, -0.14 + Math.sin(t * 2.4 + i) * 0.035, Math.sin(o.sudut) * rz * 0.6)
+      const air = diTepi(q.sudut, rx - 1.8, rz - 1.8)
+      o.pelampung.position.set(air.x, -0.26 + Math.sin(t * 2.4 + i) * 0.035, air.z)
       if (q.ikan.length > o.ekor) {
         o.angkat = t
         lompatan = { t, dari: o.pelampung.position.clone(), ke: new THREE.Vector3(sx, 1.2, sz) }
@@ -545,7 +696,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     ikan.forEach((f, i) => {
       f.visible = i < isi
       const a = t * (0.18 + (i % 5) * 0.05) * (i % 2 ? 1 : -1) + i * 2.4, k = 0.2 + (i % 7) * 0.1
-      f.position.set(Math.cos(a) * rx * k, -0.3, Math.sin(a) * rz * k)
+      f.position.set(Math.cos(a) * rx * k, -0.45, Math.sin(a) * rz * k)
       f.rotation.y = Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz) + (i % 2 ? 0 : Math.PI)
       f.scale.setScalar(0.8 + (i % 3) * 0.25)
     })
@@ -557,13 +708,22 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       lompat.scale.setScalar(1.5)
     }
 
-    const jarak = cam.aspect < 0.8 ? 9 : 7.5
-    lihat.set(p.x, 1.5, p.z)
-    tuju.set(p.x + Math.sin(yaw) * Math.cos(tinggi) * jarak, 1.5 + Math.sin(tinggi) * jarak, p.z + Math.cos(yaw) * Math.cos(tinggi) * jarak)
+    if (kendali.atas) {
+      // Pandangan dari atas seperti maket; layar sempit mundur lebih jauh.
+      const jauh = (rx + 6) * Math.max(1.15, 1.6 / cam.aspect)
+      lihat.set(0, 0, 3)
+      tuju.set(0, jauh * 0.85, jauh * 0.9 + 3)
+    } else {
+      const jarak = cam.aspect < 0.8 ? 9 : 7.5
+      lihat.set(p.x, 1.5, p.z)
+      tuju.set(p.x + Math.sin(yaw) * Math.cos(tinggi) * jarak, 1.5 + Math.sin(tinggi) * jarak, p.z + Math.cos(yaw) * Math.cos(tinggi) * jarak)
+    }
     cam.position.lerp(tuju, Math.min(1, dt * 8))
     cam.lookAt(lihat)
-    // Gerbang disembunyikan bila menghalangi kamera.
-    gerbang.visible = cam.position.z < rz + 14
+    status.s.visible = cam.position.distanceTo(status.s.position) > 7
+    const kabut = scene.fog as THREE.Fog
+    kabut.far = kendali.atas ? 260 : 110
+    kabut.near = kendali.atas ? 120 : 40
     gl.render(scene, cam)
   })
 

@@ -13,11 +13,13 @@ export const PAKET = [
 export const MAX = 5
 export const BELI = 5 // jumlah ekor sekali tebar
 export const WADAH = 0.3 // berat keranjang kosong (kg)
-export const NAMA = ['Bang Jago', 'Mas Kumis', 'Bu Lele', 'Pak RT', 'Kang Asep', 'Mbak Sri', 'Om Joni', 'Cak Dul', 'Uda Rizal', 'Neng Ayu', 'Pak Haji', 'Si Bolang']
+export const SAPAAN = ['Bang', 'Mas', 'Pak', 'Kang', 'Om', 'Cak', 'Uda', 'Mbak', 'Bu', 'Neng']
+export const NAMA = ['Jago', 'Kumis', 'Asep', 'Joni', 'Dul', 'Rizal', 'Ayu', 'Sri', 'Bolang', 'Udin', 'Tono', 'Wawan', 'Ucup', 'Dedi', 'Rini', 'Yanto', 'Bambang', 'Siti']
 
 export type Keadaan = 'datang' | 'antre' | 'ke_kursi' | 'mancing' | 'ke_timbang' | 'antre_timbang' | 'timbang' | 'pulang'
 export type Tamu = {
-  id: number; slot: number; nama: string; ke: Keadaan
+  id: number; nama: string; ke: Keadaan
+  sudut: number; jarak: number // tempat duduk di tepi kolam, dipilih acak
   t: number // detik tersisa pada keadaan ini
   dompet: number; jago: number; paket: number; hargaKg: number
   ikan: number[]; ditimbang: number; ucap: string
@@ -35,7 +37,6 @@ export const AWAL: Usaha = {
 
 export const total = (stok: number[]) => stok.reduce((a, b) => a + b, 0)
 export const kapasitas = (level: number) => level * 40
-export const kursi = (level: number) => level * 2 + 2
 export const hargaPerluas = (level: number) => level * level * 400
 export const hargaTiket = (tiket: number, paket: number) => Math.round(tiket * PAKET[paket].kali)
 const bulat = (n: number) => Math.round(n * 100) / 100
@@ -44,7 +45,7 @@ export const ons = (kg: number) => Math.round(kg * 10) / 10
 
 /** Peluang seorang NPC datang tiap detik: nama baik dan ikan babon menarik orang, harga mahal mengusir. */
 export const minat = (u: Usaha) =>
-  Math.max(0.03, Math.min(0.4, 0.14 + (u.nama_baik - 50) / 500 + Math.min(0.06, u.stok[2] / 150) - (u.tiket - 30) / 300 - (u.hargaKg - 22) / 200 + (u.level - 1) * 0.02))
+  Math.max(0.05, Math.min(0.45, 0.16 + (u.nama_baik - 50) / 500 + Math.min(0.06, u.stok[2] / 150) - (u.tiket - 30) / 300 - (u.hargaKg - 22) / 200 + (u.level - 1) * 0.02))
 
 export function tebar(u: Usaha, i: number): Usaha {
   const biaya = IKAN[i].modal * BELI
@@ -64,6 +65,17 @@ export function saklar(u: Usaha): Usaha {
   return { ...u, buka: false, tamu, laporan: 'Galatama TUTUP. Tidak ada tamu baru.' }
 }
 
+/** Tempat di sekeliling kolam (sisi gerbang dikosongkan): dari beberapa titik acak, ambil yang paling lega. */
+export function cariTempat(lain: { sudut: number }[], acak = Math.random) {
+  let sudut = 0, lega = -1
+  for (let i = 0; i < 8; i++) {
+    const a = Math.PI * 0.75 + 0.05 + acak() * (Math.PI * 1.5 - 0.1) // sisi depan untuk antrean
+    const d = Math.min(9, ...lain.map((p) => Math.abs(Math.atan2(Math.sin(a - p.sudut), Math.cos(a - p.sudut)))))
+    if (d > lega) { lega = d; sudut = a }
+  }
+  return { sudut, jarak: 0.7 + acak() * 0.9 }
+}
+
 const pilih = <T,>(a: readonly T[], acak: () => number) => a[Math.min(a.length - 1, Math.floor(acak() * a.length))]
 
 /** Satu detik permainan. `bantu` = pemilik sedang berdiri di loket/timbangan sehingga antrean lebih cepat. */
@@ -75,21 +87,21 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
   const nilai = (d: number) => { nama_baik = Math.max(0, Math.min(100, nama_baik + d)) }
   const ubah = (p: Tamu, ke: Keadaan, t: number, ucap = '') => Object.assign(p, { ke, t, ucap })
 
-  if (u.buka && tamu.length < kursi(u.level) && acak() < minat(u)) {
-    const slot = Array.from({ length: kursi(u.level) }, (_, i) => i).find((i) => !tamu.some((p) => p.slot === i))
-    const bebas = NAMA.filter((n) => !tamu.some((p) => p.nama === n))
-    if (slot !== undefined && bebas.length) {
-      tamu.push({ id: ++nomor, slot, nama: pilih(bebas, acak), ke: 'datang', t: 6, dompet: 25 + Math.floor(acak() * 90), jago: 0.7 + acak() * 0.7, paket: 0, hargaKg: u.hargaKg, ikan: [], ditimbang: 0, ucap: '' })
-    }
+  // Tidak ada batas jumlah: ramai tidaknya hanya ditentukan peluang datang.
+  if (u.buka && acak() < minat(u)) {
+    let nama = `${pilih(SAPAAN, acak)} ${pilih(NAMA, acak)}`
+    if (tamu.some((p) => p.nama === nama)) nama += ` ${nomor + 1}`
+    tamu.push({ id: ++nomor, ...cariTempat(tamu, acak), nama, ke: 'datang', t: 3 + Math.floor(acak() * 6), dompet: 25 + Math.floor(acak() * 90), jago: 0.7 + acak() * 0.7, paket: 0, hargaKg: u.hargaKg, ikan: [], ditimbang: 0, ucap: '' })
   }
 
-  // Loket dan timbangan melayani satu orang: yang datang paling dulu.
-  const kepalaLoket = tamu.find((p) => p.ke === 'antre')
-  const kepalaTimbang = tamu.find((p) => p.ke === 'timbang') ?? tamu.find((p) => p.ke === 'antre_timbang')
+  // Makin panjang antrean, makin banyak asisten yang ikut melayani.
+  const layani = (a: Tamu[]) => new Set(a.slice(0, 1 + Math.floor(a.length / 3)))
+  const diLoket = layani(tamu.filter((p) => p.ke === 'antre'))
+  const diTimbang = layani([...tamu.filter((p) => p.ke === 'timbang'), ...tamu.filter((p) => p.ke === 'antre_timbang')])
 
   for (const p of tamu) {
-    if (p.ke === 'datang' && !p.t) ubah(p, 'antre', bantu.loket ? 1 : 3)
-    else if (p === kepalaLoket) {
+    if (p.ke === 'datang' && !p.t) ubah(p, 'antre', bantu.loket ? 1 : 2)
+    else if (diLoket.has(p)) {
       if (bantu.loket) p.t = Math.min(p.t, 1)
       if (p.t) continue
       // Pilih paket terlama yang masih muat di dompet; NPC bisa batal.
@@ -123,15 +135,15 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
         else { ubah(p, 'pulang', 9, pilih(['Boncos...', 'Ikannya pintar.', 'Besok balas!'], acak)); nilai(-2); dilayani++ }
       }
     } else if (p.ke === 'ke_timbang' && !p.t) ubah(p, 'antre_timbang', 0)
-    else if (p === kepalaTimbang) {
-      if (p.ke === 'antre_timbang') { ubah(p, 'timbang', 2, 'Timbang, Bos.'); continue }
+    else if (diTimbang.has(p)) {
+      if (p.ke === 'antre_timbang') { ubah(p, 'timbang', 1, 'Timbang, Bos.'); continue }
       if (bantu.timbang) p.t = Math.min(p.t, 1)
       if (p.t) continue
       p.ucap = ''
       if (p.ditimbang < p.ikan.length) {
         // Ikan masuk keranjang beberapa ekor sekaligus bila hasilnya banyak.
-        p.ditimbang = Math.min(p.ikan.length, p.ditimbang + Math.ceil(p.ikan.length / 6))
-        p.t = bantu.timbang ? 1 : 2
+        p.ditimbang = Math.min(p.ikan.length, p.ditimbang + Math.ceil(p.ikan.length / 3))
+        p.t = 1
         continue
       }
       const neto = ons(p.ikan.reduce((a, b) => a + b, 0))

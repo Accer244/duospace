@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, CalendarDays, Coins, Fish, Star, Store, Users, X } from 'lucide-react'
-import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, hargaPerluas, hargaTiket, kapasitas, kursi, langkah, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
+import { ArrowLeft, CalendarDays, Coins, Eye, Fish, Star, Store, Users, X } from 'lucide-react'
+import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, cariTempat, hargaPerluas, hargaTiket, kapasitas, langkah, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
 import { NAMA_LEVEL, buatDunia, type Tempat } from '@/components/galatama/dunia'
 import '@/components/galatama/galatama.css'
 
 const KUNCI = 'galatama:usaha'
 const JUDUL: Record<Tempat, string> = { toko: 'Toko Ikan', loket: 'Loket Tiket', timbang: 'Timbangan', kantor: 'Perluasan Kolam' }
-const BONUS = ['Dermaga, bangku, dan pagar', 'Tepi beton, gazebo, dan lampu taman', 'Warung makan dan umbul-umbul', 'Air mancur emas dan lampu hias']
+const BONUS = ['Bunga di taman', 'Lampu jalan di sudut', 'Menara toren air', 'Lampu hias di pintu masuk']
 
 function muat(): Usaha {
   try {
     const lama = JSON.parse(localStorage.getItem(KUNCI) ?? '{}') as Partial<Usaha>
     const u = { ...AWAL, ...lama }
     const sah = [u.koin, u.level, u.tiket, u.hargaKg, u.nama_baik, u.hari, u.detik].every(Number.isFinite)
-    return sah && u.level >= 1 && u.level <= MAX && Array.isArray(u.stok) && Array.isArray(u.tamu) && Array.isArray(u.nota) ? u : AWAL
+    return sah && u.level >= 1 && u.level <= MAX && Array.isArray(u.stok) && Array.isArray(u.tamu) && Array.isArray(u.nota)
+      ? { ...u, tamu: u.tamu.map((p) => (Number.isFinite(p.sudut) ? p : { ...p, ...cariTempat([]) })) }
+      : AWAL
   } catch { return AWAL }
 }
 
@@ -23,9 +25,10 @@ export function GalatamaPage() {
   const [dekat, setDekat] = useState<Tempat | null>(null)
   const [panel, setPanel] = useState<Tempat | null>(null)
   const [gagal, setGagal] = useState(false)
+  const [atas, setAtas] = useState(false)
   const wadah = useRef<HTMLDivElement>(null)
   const knop = useRef<HTMLElement>(null)
-  const kendali = useRef({ x: 0, y: 0 })
+  const kendali = useRef({ x: 0, y: 0, atas: false })
   const live = useRef(u)
 
   useEffect(() => {
@@ -81,9 +84,12 @@ export function GalatamaPage() {
           <span className="gl-panel gl-chip" title="Ikan di kolam"><Fish />{ada}/{kapasitas(u.level)}</span>
           <span className="gl-panel gl-chip" title="Nama baik"><Star />{u.nama_baik}</span>
           <span className="gl-panel gl-chip" title="Hari"><CalendarDays />{u.hari}</span>
-          <span className="gl-panel gl-chip" title="Pemancing di dalam"><Users />{u.tamu.length}/{kursi(u.level)}</span>
+          <span className="gl-panel gl-chip" title="Pemancing di dalam"><Users />{u.tamu.length}</span>
           <button type="button" className={`gl-btn gl-saklar ${u.buka ? 'gl-buka' : 'gl-tutup'}`} aria-pressed={u.buka} onClick={() => setU(saklar(u))}>
             <Store />{u.buka ? 'BUKA' : 'TUTUP'}
+          </button>
+          <button type="button" className="gl-panel gl-chip" aria-pressed={atas} onClick={() => { kendali.current.atas = !atas; setAtas(!atas) }}>
+            <Eye />{atas ? 'Jalan' : 'Lihat atas'}
           </button>
         </div>
         <p className="gl-panel gl-laporan" role="status">Lv {u.level} {NAMA_LEVEL[u.level - 1]}. {u.laporan}</p>
@@ -98,7 +104,7 @@ export function GalatamaPage() {
           </div>
           {dekat ? (
             <button type="button" className="gl-btn gl-aksi" onClick={() => setPanel(dekat)}>Buka {JUDUL[dekat]}</button>
-          ) : (
+          ) : !atas && (
             <p className="gl-panel gl-petunjuk">Tebar ikan di Toko, lalu tekan TUTUP untuk membuka. Berdiri di Loket atau Timbangan agar antrean lebih cepat. Geser layar untuk memutar kamera. Komputer: WASD.</p>
           )}
         </>

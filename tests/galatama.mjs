@@ -7,21 +7,22 @@ let seed = 5
 const acak = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 
 // Tutup: tidak ada yang masuk.
-let u = G.tebar(G.tebar(G.AWAL, 0), 1)
+let u = G.tebar(G.tebar({ ...G.AWAL, nama_baik: 90 }, 0), 1)
 for (let i = 0; i < 200; i++) u = G.langkah(u, acak)
 assert.equal(u.tamu.length, 0)
 
 // Buka: datang, bayar tiket, mancing, timbang, bayar ikan.
 u = G.saklar(u)
 let maks = 0
-for (let i = 0; i < 600; i++) {
+for (let i = 0; i < 900; i++) {
   if (G.total(u.stok) < 10) u = G.tebar(u, 0)
   u = G.langkah(u, acak)
   maks = Math.max(maks, u.tamu.length)
-  assert.equal(new Set(u.tamu.map((p) => p.slot)).size, u.tamu.length)
   assert.ok(u.koin >= 0 && G.total(u.stok) >= 0)
 }
-assert.ok(maks > 0 && maks <= G.kursi(1))
+assert.ok(maks > 12, `tidak dibatasi: ${maks}`)
+// Antrean tidak menumpuk terus.
+for (const ke of ['antre', 'antre_timbang']) assert.ok(u.tamu.filter((p) => p.ke === ke).length < 10)
 assert.ok(u.omzetTiket > 0 && u.omzetIkan > 0, 'ada pemasukan')
 for (const n of u.nota) assert.equal(n.bayar, Math.round(n.neto * n.harga))
 
@@ -32,4 +33,4 @@ for (let i = 0; i < 300; i++) u = G.langkah(u, acak)
 assert.equal(u.nomor, akhir)
 assert.equal(u.tamu.length, 0)
 assert.equal(u.hari, 2)
-console.log('galatama ok', { koin: u.koin, laporan: u.laporan })
+console.log('galatama ok', { maks, koin: u.koin, laporan: u.laporan })
