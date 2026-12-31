@@ -1,8 +1,12 @@
 /** Aturan Juragan Galatama: pemain pemilik pemancingan. Semua uang hanya koin permainan. */
+/** `syarat` = koin sekali bayar untuk membuka jenis itu; `kali` = pengali harga beli per kg dari pemancing. */
 export const IKAN = [
-  { nama: 'Lele kecil', kg: 0.5, modal: 7, sulit: 1 },
-  { nama: 'Lele sedang', kg: 1.5, modal: 20, sulit: 0.7 },
-  { nama: 'Lele babon', kg: 4, modal: 52, sulit: 0.35 },
+  { nama: 'Lele kecil', kg: 0.5, modal: 7, sulit: 1, syarat: 0, kali: 1 },
+  { nama: 'Lele sedang', kg: 1.5, modal: 20, sulit: 0.7, syarat: 1000, kali: 1 },
+  { nama: 'Lele babon', kg: 4, modal: 52, sulit: 0.35, syarat: 2500, kali: 1 },
+  { nama: 'Ikan mas', kg: 2, modal: 36, sulit: 0.55, syarat: 5000, kali: 1.5 },
+  { nama: 'Patin', kg: 5, modal: 90, sulit: 0.35, syarat: 9000, kali: 1.5 },
+  { nama: 'Gurame', kg: 3, modal: 90, sulit: 0.3, syarat: 15000, kali: 2.5 },
 ] as const
 /** Paket tiket: lama mancing (detik) dan pengali harga tiket dasar. */
 export const PAKET = [
@@ -22,16 +26,16 @@ export type Tamu = {
   sudut: number; jarak: number // tempat duduk di tepi kolam, dipilih acak
   t: number // detik tersisa pada keadaan ini
   dompet: number; jago: number; paket: number; hargaKg: number
-  ikan: number[]; ditimbang: number; ucap: string
+  ikan: number[]; jenis: number[]; ditimbang: number; ucap: string // ikan[n] = berat, jenis[n] = indeks IKAN
 }
 export type Nota = { nama: string; ekor: number; bruto: number; neto: number; harga: number; bayar: number }
 export type Usaha = {
-  koin: number; stok: number[]; level: number; nama_baik: number; tiket: number; hargaKg: number
+  koin: number; stok: number[]; terbuka: number; level: number; nama_baik: number; tiket: number; hargaKg: number
   hari: number; buka: boolean; detik: number; nomor: number; tamu: Tamu[]; nota: Nota[]
   omzetTiket: number; omzetIkan: number; dilayani: number; laporan: string
 }
 export const AWAL: Usaha = {
-  koin: 500, stok: [0, 0, 0], level: 1, nama_baik: 50, tiket: 30, hargaKg: 22, hari: 1, buka: false, detik: 0, nomor: 0,
+  koin: 500, stok: IKAN.map(() => 0), terbuka: 1, level: 1, nama_baik: 50, tiket: 30, hargaKg: 22, hari: 1, buka: false, detik: 0, nomor: 0,
   tamu: [], nota: [], omzetTiket: 0, omzetIkan: 0, dilayani: 0, laporan: 'Tebar ikan dulu, lalu buka galatama.',
 }
 
@@ -45,12 +49,18 @@ export const ons = (kg: number) => Math.round(kg * 10) / 10
 
 /** Peluang seorang NPC datang tiap detik: nama baik dan ikan babon menarik orang, harga mahal mengusir. */
 export const minat = (u: Usaha) =>
-  Math.max(0.05, Math.min(0.45, 0.16 + (u.nama_baik - 50) / 500 + Math.min(0.06, u.stok[2] / 150) - (u.tiket - 30) / 300 - (u.hargaKg - 22) / 200 + (u.level - 1) * 0.02))
+  Math.max(0.05, Math.min(0.45, 0.16 + (u.nama_baik - 50) / 500 + Math.min(0.06, total(u.stok.slice(2)) / 150) - (u.tiket - 30) / 300 - (u.hargaKg - 22) / 200 + (u.level - 1) * 0.02))
 
 export function tebar(u: Usaha, i: number): Usaha {
   const biaya = IKAN[i].modal * BELI
-  if (u.koin < biaya || total(u.stok) + BELI > kapasitas(u.level)) return u
+  if (i >= u.terbuka || u.koin < biaya || total(u.stok) + BELI > kapasitas(u.level)) return u
   return { ...u, koin: u.koin - biaya, stok: u.stok.map((n, j) => (j === i ? n + BELI : n)) }
+}
+
+/** Membuka jenis ikan berikutnya, berurutan. */
+export function bukaKunci(u: Usaha): Usaha {
+  const f = IKAN[u.terbuka]
+  return !f || u.koin < f.syarat ? u : { ...u, koin: u.koin - f.syarat, terbuka: u.terbuka + 1, laporan: `${f.nama} sekarang tersedia di Toko Ikan.` }
 }
 
 export function perluas(u: Usaha): Usaha {
@@ -83,7 +93,7 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
   if (!u.buka && !u.tamu.length) return u
   let { koin, nama_baik, omzetTiket, omzetIkan, dilayani, nomor, laporan, nota } = u
   const stok = [...u.stok]
-  let tamu = u.tamu.map((p) => ({ ...p, t: Math.max(0, p.t - 1), ikan: [...p.ikan] }))
+  let tamu = u.tamu.map((p) => ({ ...p, t: Math.max(0, p.t - 1), ikan: [...p.ikan], jenis: [...p.jenis] }))
   const nilai = (d: number) => { nama_baik = Math.max(0, Math.min(100, nama_baik + d)) }
   const ubah = (p: Tamu, ke: Keadaan, t: number, ucap = '') => Object.assign(p, { ke, t, ucap })
 
@@ -92,7 +102,7 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
     let nama = `${pilih(SAPAAN, acak)} ${pilih(NAMA, acak)}`
     if (tamu.some((p) => p.nama === nama)) nama += ` ${nomor + 1}`
     tamu.push({ id: ++nomor, ...cariTempat(tamu, acak), nama, ke: 'datang', t: 7 + Math.floor(acak() * 4), // cukup lama untuk lewat gerbang sampai loket
-      dompet: 25 + Math.floor(acak() * 90), jago: 0.7 + acak() * 0.7, paket: 0, hargaKg: u.hargaKg, ikan: [], ditimbang: 0, ucap: '' })
+      dompet: 25 + Math.floor(acak() * 90), jago: 0.7 + acak() * 0.7, paket: 0, hargaKg: u.hargaKg, ikan: [], jenis: [], ditimbang: 0, ucap: '' })
   }
 
   // Makin panjang antrean, makin banyak asisten yang ikut melayani.
@@ -128,8 +138,9 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
         if (i >= 0 && acak() < IKAN[i].sulit) {
           stok[i]--
           p.ikan.push(bulat(IKAN[i].kg * (0.7 + acak() * 0.65)))
-          p.ucap = i === 2 ? 'BABON! Strike!' : pilih(['Strike!', 'Nah, makan!', 'Dapat!'], acak)
-        } else if (i === 2) p.ucap = 'Aduh, mocel!'
+          p.jenis.push(i)
+          p.ucap = i >= 2 ? `${IKAN[i].nama}! Strike!` : pilih(['Strike!', 'Nah, makan!', 'Dapat!'], acak)
+        } else if (i >= 2) p.ucap = 'Aduh, mocel!'
       }
       if (!p.t) {
         if (p.ikan.length) ubah(p, 'ke_timbang', 7, 'Waktunya nimbang.')
@@ -148,9 +159,12 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
         continue
       }
       const neto = ons(p.ikan.reduce((a, b) => a + b, 0))
-      const bayar = Math.round(neto * p.hargaKg)
+      // Harga per kg rata-rata sesuai jenis ikan di keranjang.
+      const berat = p.ikan.reduce((a, b) => a + b, 0)
+      const harga = Math.round((p.ikan.reduce((a, kg, n) => a + kg * IKAN[p.jenis[n] ?? 0].kali, 0) / berat) * p.hargaKg * 10) / 10
+      const bayar = Math.round(neto * harga)
       koin += bayar; omzetIkan += bayar; dilayani++
-      nota = [{ nama: p.nama, ekor: p.ikan.length, bruto: ons(neto + WADAH), neto, harga: p.hargaKg, bayar }, ...nota].slice(0, 5)
+      nota = [{ nama: p.nama, ekor: p.ikan.length, bruto: ons(neto + WADAH), neto, harga, bayar }, ...nota].slice(0, 5)
       laporan = `${p.nama} bayar ${neto.toFixed(1)} kg ikan: ${bayar} koin.`
       nilai(p.hargaKg > 28 ? 0 : 1)
       ubah(p, 'pulang', 14, pilih(['Mantap, Bos!', 'Besok datang lagi.', 'Lumayan buat makan.'], acak))

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, CalendarDays, Coins, Eye, Fish, Star, Store, Users, Volume2, VolumeX, X } from 'lucide-react'
-import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, cariTempat, hargaPerluas, hargaTiket, kapasitas, langkah, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
+import { ArrowLeft, CalendarDays, Coins, Eye, Fish, Lock, Star, Store, Users, Volume2, VolumeX, X } from 'lucide-react'
+import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, bukaKunci, cariTempat, hargaPerluas, hargaTiket, kapasitas, langkah, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
 import { NAMA_LEVEL, buatDunia, type Tempat } from '@/components/galatama/dunia'
 import { buatSuara, type Suara } from '@/components/galatama/suara'
 import '@/components/galatama/galatama.css'
@@ -16,7 +16,13 @@ function muat(): Usaha {
     const u = { ...AWAL, ...lama }
     const sah = [u.koin, u.level, u.tiket, u.hargaKg, u.nama_baik, u.hari, u.detik].every(Number.isFinite)
     return sah && u.level >= 1 && u.level <= MAX && Array.isArray(u.stok) && Array.isArray(u.tamu) && Array.isArray(u.nota)
-      ? { ...u, tamu: u.tamu.map((p) => (Number.isFinite(p.sudut) ? p : { ...p, ...cariTempat([]) })) }
+      ? {
+          ...u,
+          // Simpanan lama: lengkapi jenis ikan baru; jenis yang sudah ada stoknya dianggap terbuka.
+          stok: IKAN.map((_, i) => u.stok[i] ?? 0),
+          terbuka: Number.isFinite(lama.terbuka) ? u.terbuka : Math.max(1, ...u.stok.map((n, i) => (n ? i + 1 : 1))),
+          tamu: u.tamu.map((p) => ({ ...p, ...(Number.isFinite(p.sudut) ? {} : cariTempat([])), jenis: p.jenis ?? p.ikan.map(() => 0) })),
+        }
       : AWAL
   } catch { return AWAL }
 }
@@ -143,11 +149,15 @@ export function GalatamaPage() {
           {panel === 'toko' && (
             <>
               <p>Sekali tebar {BELI} ekor. Kolam berisi {ada} dari {kapasitas(u.level)}.</p>
-              {IKAN.map((f, i) => (
+              {IKAN.map((f, i) => (i < u.terbuka ? (
                 <button type="button" key={f.nama} className="gl-btn gl-toko" disabled={u.koin < f.modal * BELI || ada + BELI > kapasitas(u.level)} onClick={() => setU(tebar(u, i))}>
-                  <span>{f.nama} ({f.kg} kg)<small>di kolam: {u.stok[i]} ekor</small></span><b>{f.modal * BELI} koin</b>
+                  <span>{f.nama} ({f.kg} kg)<small>di kolam: {u.stok[i]} ekor{f.kali > 1 ? ` · dibayar ${f.kali}× per kg` : ''}</small></span><b>{f.modal * BELI} koin</b>
                 </button>
-              ))}
+              ) : (
+                <button type="button" key={f.nama} className="gl-btn gl-toko gl-kunci" disabled={i > u.terbuka || u.koin < f.syarat} onClick={() => setU(bukaKunci(u))}>
+                  <span><Lock /> {f.nama}<small>{i > u.terbuka ? `buka ${IKAN[i - 1].nama} dulu` : 'sekali bayar untuk membuka'}</small></span><b>{f.syarat} koin</b>
+                </button>
+              )))}
             </>
           )}
           {panel === 'loket' && (
@@ -171,7 +181,7 @@ export function GalatamaPage() {
                 <>
                   <p>{sedang.nama}: {sedang.ditimbang} dari {sedang.ikan.length} ekor masuk keranjang.</p>
                   <output className="gl-angka">{(ons(sedang.ikan.slice(0, sedang.ditimbang).reduce((a, b) => a + b, 0))).toFixed(1)} kg</output>
-                  <ul>{sedang.ikan.slice(0, sedang.ditimbang).map((kg, i) => <li key={i}><span>Lele #{i + 1}</span><span>{kg.toFixed(2)} kg</span></li>)}</ul>
+                  <ul>{sedang.ikan.slice(0, sedang.ditimbang).map((kg, i) => <li key={i}><span>{IKAN[sedang.jenis[i] ?? 0].nama} #{i + 1}</span><span>{kg.toFixed(2)} kg</span></li>)}</ul>
                 </>
               ) : <p>Timbangan kosong. Pemancing menimbang setelah waktunya habis.</p>}
               <h3>Nota terakhir</h3>

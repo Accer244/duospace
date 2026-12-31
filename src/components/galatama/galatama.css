@@ -31,3 +31,5 @@
 .gl-angka { display: block; padding: .5rem; border-radius: .5rem; background: #10261a; color: #7dff9b; text-align: center; font: 800 1.75rem ui-monospace, monospace; }
 .gl-lembar h3 { margin: .75rem 0 0; font-size: .875rem; }
 .gl-lembar small { display: block; opacity: .8; }
+.gl-kunci { background: #3a332c; }
+.gl-kunci svg { display: inline; width: .9rem; height: .9rem; vertical-align: -.1rem; }

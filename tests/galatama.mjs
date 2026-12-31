@@ -7,7 +7,14 @@ let seed = 5
 const acak = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 
 // Tutup: tidak ada yang masuk.
-let u = G.tebar(G.tebar({ ...G.AWAL, nama_baik: 90 }, 0), 1)
+// Awal: hanya lele kecil yang terbuka; sisanya harus dibuka berurutan dengan koin.
+assert.equal(G.tebar(G.AWAL, 1), G.AWAL)
+assert.equal(G.bukaKunci(G.AWAL), G.AWAL)
+const kaya = G.bukaKunci({ ...G.AWAL, koin: 1200 })
+assert.equal(kaya.terbuka, 2)
+assert.equal(kaya.koin, 200)
+let u = G.tebar(G.tebar({ ...G.AWAL, nama_baik: 90, koin: 2000, terbuka: 2 }, 0), 1)
+assert.equal(G.total(u.stok), 10)
 for (let i = 0; i < 200; i++) u = G.langkah(u, acak)
 assert.equal(u.tamu.length, 0)
 
