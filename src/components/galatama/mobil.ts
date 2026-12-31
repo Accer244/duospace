@@ -7,6 +7,7 @@ const MIN_PAPAN = 3.8 // foto tegak tetap punya papan cukup lebar untuk teks
 const JUDUL = 'Wanita Tercantik'
 const AKSEN = '#e8649a', PUTIH = '#f7f5f2', GELAP = '#26272d', PERAK = '#c9cdd3'
 const DASAR = 1.55, PITA = 0.8 // tinggi alas papan dan pita teks
+const JARI = 0.48 // jari-jari ban
 
 /** Pelat teks berwarna aksen dengan tulisan putih. */
 function teks(isi: string) {
@@ -53,6 +54,7 @@ function pikap(bahanTeks: THREE.Material, bahanFoto: THREE.Material) {
   const depan = kotak(kaca, 2.4, 1.85, 0, 0.04, 0.78, 1.5) // kaca depan miring
   depan.rotation.z = Math.atan2(0.55, 0.75)
 
+  const roda2: THREE.Group[] = [] // diputar saat mobil berjalan
   for (const s of [-1, 1]) {
     pasang(g, profil([[1.2, 1.5], [2.5, 1.5], [2.07, 2.08], [1.2, 2.08]], 0.12), kaca, 0, 0, s * 0.82)
     kotak(cat, 1.82, 1.8, s * 0.9, 0.07, 0.62, 0.03) // tiang pintu
@@ -64,11 +66,15 @@ function pikap(bahanTeks: THREE.Material, bahanFoto: THREE.Material) {
     logo.castShadow = false
     for (const x of [-2.0, 2.55]) {
       pasang(g, new THREE.TorusGeometry(0.55, 0.09, 8, 20, Math.PI), gelap, x, 0.5, s * 0.87) // spatbor
-      const roda = (r: number, t: number, m: THREE.Material, z: number) => { pasang(g, new THREE.CylinderGeometry(r, r, t, 24), m, x, 0.48, s * z).rotation.x = Math.PI / 2 }
-      roda(0.48, 0.3, ban, 0.82)
+      const putar = new THREE.Group()
+      putar.position.set(x, JARI, 0)
+      g.add(putar)
+      roda2.push(putar)
+      const roda = (r: number, t: number, m: THREE.Material, z: number) => { pasang(putar, new THREE.CylinderGeometry(r, r, t, 24), m, 0, 0, s * z).rotation.x = Math.PI / 2 }
+      roda(JARI, 0.3, ban, 0.82)
       roda(0.29, 0.04, perak, 0.98)
       roda(0.09, 0.04, gelap, 1.01)
-      for (let i = 0; i < 3; i++) kotak(gelap, x, 0.48, s * 1.002, 0.5, 0.05, 0.01).rotation.z = (i * Math.PI) / 3
+      for (let i = 0; i < 3; i++) pasang(putar, new THREE.BoxGeometry(0.5, 0.05, 0.01), gelap, 0, 0, s * 1.002).rotation.z = (i * Math.PI) / 3
     }
   }
 
@@ -100,7 +106,7 @@ function pikap(bahanTeks: THREE.Material, bahanFoto: THREE.Material) {
     }
   }
   bentuk(1)
-  return { g, bentuk }
+  return { g, bentuk, roda: roda2 }
 }
 
 export function mobilPromosi() {
@@ -125,6 +131,7 @@ export function mobilPromosi() {
       armada.forEach((a, i) => {
         a.jarak = (a.jarak ?? (i ? ujung : 0)) + dt * 2.6 // jarak tempuh sejak muncul di ujung
         if (a.jarak > ujung * 2) { a.jarak = 0; a.urutan += armada.length }
+        for (const r of a.roda) r.rotation.z -= (dt * 2.6) / JARI // menggelinding sesuai jarak tempuh
         a.g.position.set(a.arah * (a.jarak - ujung), 0, a.arah > 0 ? zDekat : zJauh)
         const url = foto[a.urutan % foto.length]
         if (url && !simpan.has(url)) {
