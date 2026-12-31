@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { ons, total, type Tamu, type Usaha } from './engine'
 import { bahan, gayaDuduk, gayaJalan, manusia, pasang } from './manusia'
 import { atraksi } from './atraksi'
+import { lingkungan, ujungTrotoar } from './lingkungan'
 import { KARAKTER, RARITY } from './karakter'
 import type { Suara } from './suara'
 
@@ -230,6 +231,8 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   let pancuran: THREE.Mesh[] = []
   let hidup: (t: number) => void = () => {}
   let gerbang: THREE.Group
+  let warga: (t: number, terang: number) => void = () => {}
+  let terangKini = 1
   let atasGerbang: THREE.Object3D[] = []
   let palang: THREE.Object3D
   let status: ReturnType<typeof teksHidup>, angka: ReturnType<typeof teksHidup>
@@ -295,7 +298,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     const rumput = new THREE.Shape().absarc(0, 0, 250, 0, Math.PI * 2, false)
     rumput.holes.push(lubang())
     pasang(dunia, new THREE.ShapeGeometry(rumput, 48), peta('#55702f', ['#6f8f3a', '#40571f', '#4d6b28'], 0.18, false, 1), 0, -0.04, 0).rotation.x = -Math.PI / 2
-    balok(0, -0.02, depan + 6, 3.4, 0.05, 12, w('#8f887c', 0.95)) // jalan menuju gerbang
+    balok(0, -0.025, depan + 0.6, 3.4, 0.05, 1.2, w('#8f887c', 0.95)) // jalan dari trotoar ke gerbang
     // Sumbu y bentuk menjadi -z dunia setelah direbahkan.
     const lantai = new THREE.Shape([[-luarX, -depan], [luarX, -depan], [luarX, -belakang], [-luarX, -belakang]].map(([x, y]) => new THREE.Vector2(x, y)))
     lantai.holes.push(lubang())
@@ -541,11 +544,16 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     dunia.add(gerak)
     hidup = atraksi(lv, statis, gerak, w, luarX, belakang)
 
+    warga = lingkungan(statis, gerak, w, nyala, orang, { lv, luarX, depan, belakang })
+
     // Pohon di luar area.
     const batang = w('#6b4a2c', 1)
     for (let i = 0; i < 90; i++) {
       const a = r() * Math.PI * 2, x = Math.cos(a) * (luarX + 3 + r() * 30), z = Math.sin(a) * (depan + 3 + r() * 30)
-      if (Math.abs(x) < 4 && z > 0) continue
+      // Jalan raya, trotoar, dan deretan rumah bebas pohon.
+      if (z > depan - 1 && z < depan + 19) continue
+      if (Math.abs(Math.abs(x) - luarX - (lv >= 4 ? 11.5 : 6.5)) < 3.5 && z > belakang - 2 && z < depan) continue
+      if (Math.abs(z - belakang + (lv >= 7 ? 19 : 6)) < 3.5 && Math.abs(x) < 27) continue
       // Tajuk tidak boleh masuk halaman, supaya tidak menutupi kamera.
       if (Math.abs(x) < luarX + (lv >= 4 ? 11 : 5) && z > belakang - (lv >= 7 ? 15 : 3) && z < depan + 7) continue
       const t = 2 + r() * 2
@@ -601,8 +609,8 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   const TOPI = ['caping', 'kupluk', 'rambut', 'sanggul', 'peci'] as const
   const tali = new THREE.LineBasicMaterial({ color: '#e8eef2', transparent: true, opacity: 0.7 })
   // Sosok NPC dibuat saat dibutuhkan dan dipakai ulang setelah tamunya pulang.
-  function buatSosok(i: number, rarity: number) {
-    const warna = RARITY[rarity].warna
+  /** Penampilan menurut nomor: 0-124 karakter koleksi, sesudahnya warga sekitar. */
+  function orang(i: number) {
     // Nomor karakter (0-124) menentukan warna baju, penutup kepala, celana, kulit, dan motif.
     const m = manusia(BAJU[i % BAJU.length], CELANA[(i * 3 + Math.floor(i / 12)) % CELANA.length], TOPI[i % TOPI.length], ['#c98e66', '#e3b08a', '#96603f'][Math.floor(i / 5) % 3])
     m.g.scale.setScalar(0.92 + ((i * 7) % 10) / 60)
@@ -610,6 +618,11 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     const hias = BAJU[(i + 5) % BAJU.length]
     if (motif === 1) for (const y of [1.12, 1.32]) pasang(m.badan, tabung(0.26, 0.26, 0.07, 16), hias, 0, y, 0).scale.z = 0.74
     if (motif === 2) for (const s of [-1, 1]) pasang(m.badan, kotak(0.15, 0.55, 0.42), hias, s * 0.19, 1.22, 0)
+    return m
+  }
+  function buatSosok(i: number, rarity: number) {
+    const warna = RARITY[rarity].warna
+    const m = orang(i)
     const joran = new THREE.Group()
     joran.position.set(0.2, 0.85, 0.35)
     pasang(joran, tabung(0.012, 0.035, 2.4, 6), bahan('#1c1c1c', 0.3, 0.5), 0, 1.2, 0)
@@ -632,10 +645,14 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     pasang(wadah, new THREE.TorusGeometry(0.15, 0.012, 6, 16, Math.PI), '#c7ccd1', 0, -0.15, 0)
     pasang(wadah, tabung(0.16, 0.12, 0.24), '#2f6f46', 0, -0.27, 0)
     m.lengan[1].add(wadah)
-    return { m, joran, pelampung, senar, kursi, balon, label, wadah, ekor: 0, angkat: -9, ucap: '', ucapT: -9, timbang: 0 }
+    return { m, joran, pelampung, senar, kursi, balon, label, wadah, kar: i, ekor: 0, angkat: -9, ucap: '', ucapT: -9, timbang: 0 }
   }
   type Sosok = ReturnType<typeof buatSosok>
   const aktif = new Map<number, Sosok>()
+  // Tamu yang sudah dilepas mesin tetapi masih berjalan menuju ujung trotoar.
+  const pergi: Sosok[] = []
+  const hapus = (o: Sosok) => { for (const b of [o.m.g, o.pelampung, o.senar, o.balon.s]) { scene.remove(b); buang(b) } }
+  const jalurPulang = (kar: number) => ({ x: ujungTrotoar(rx + 4.6), z: rz + 10.2 + (kar % 3) * 0.6 })
 
   /** Melangkah ke tujuan tanpa memotong kolam. Mengembalikan true bila masih berjalan. */
   function jalanKe(o: THREE.Object3D, x: number, z: number, dt: number) {
@@ -659,7 +676,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     else if (keJalan && !(lurus && p.z >= -rz && p.z <= pintu + 0.1)) ({ x: tx, z: tz } = titikLewat(p, { x, z: pintu }, rx, rz))
     else if (keJalan) { tx = x; tz = z }
     else ({ x: tx, z: tz } = titikLewat(p, { x, z }, rx, rz))
-    const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), s = Math.min(d, dt * 3.6)
+    const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), s = Math.min(d, dt * (diLuar ? 5.5 : 3.6)) // di trotoar lebih cepat
     if (d > 1e-4) {
       p.x += (dx / d) * s; p.z += (dz / d) * s
       o.rotation.y = Math.atan2(dx, dz)
@@ -728,6 +745,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       const lintas = (u.menit - 330) / 780
       const tinggiSurya = lintas > 0 && lintas < 1 ? Math.sin(lintas * Math.PI) * 58 : -8
       const terang = THREE.MathUtils.clamp((tinggiSurya + 2) / 20, 0, 1)
+      terangKini = terang
       const jingga = THREE.MathUtils.clamp(1 - tinggiSurya / 35, 0, 1) * terang
       const azimut = THREE.MathUtils.degToRad(80 - THREE.MathUtils.clamp(lintas, 0, 1) * 160)
       arahSurya.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - tinggiSurya), azimut)
@@ -790,7 +808,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
         // Diizinkan atau tidak, ia masuk, mengelilingi kolam, lalu pulang.
         menunggu = false
         const x = rx + 1.15, z = rz + 1.15
-        rute = [[0, rz + 3, 'Saya cek dulu, ya.'], [-x, z, 'Airnya bersih?'], [-x, -z, 'Saung aman.'], [x, -z, 'Hmm, ramai juga.'], [x, z, 'Oke, sudah dicek.'], [0, rz + 3, 'Permisi, saya pulang.'], [0, rz + 14, '']]
+        rute = [[0, rz + 3, 'Saya cek dulu, ya.'], [-x, z, 'Airnya bersih?'], [-x, -z, 'Saung aman.'], [x, -z, 'Hmm, ramai juga.'], [x, z, 'Oke, sudah dicek.'], [0, rz + 3, 'Permisi, saya pulang.'], [0, rz + 10.4, ''], [ujungTrotoar(rx + 4.6), rz + 10.4, '']]
           .map(([a, b, kata]) => ({ x: a as number, z: b as number, kata: kata as string, diam: 1.6 }))
         berhenti = 0
         kataBu = u.iuran === 20 ? 'Terima kasih, ya!' : 'Kelamaan! Jadi 50%.'
@@ -830,8 +848,17 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     const hadir = new Set(u.tamu.map((q) => q.id))
     for (const [id, o] of aktif) {
       if (hadir.has(id)) continue
-      for (const b of [o.m.g, o.pelampung, o.senar, o.balon.s]) { scene.remove(b); buang(b) }
       aktif.delete(id)
+      o.joran.visible = o.pelampung.visible = o.senar.visible = o.kursi.visible = o.label.s.visible = false
+      o.balon.isi('')
+      pergi.push(o)
+    }
+    for (let n = pergi.length - 1; n >= 0; n--) {
+      const o = pergi[n], tuj = jalurPulang(o.kar)
+      // Hilang setelah sampai di ujung, atau bila orang yang sama datang lagi.
+      const kembali = u.tamu.some((q) => q.kar === o.kar && !aktif.has(q.id))
+      if (kembali || !o.m.g.visible || !jalanKe(o.m.g, tuj.x, tuj.z, Math.min(delta, 0.25))) { hapus(o); pergi.splice(n, 1) }
+      else gayaJalan(o.m, t * 8 + n, true)
     }
     u.tamu.forEach((q) => {
       let o = aktif.get(q.id)
@@ -858,12 +885,12 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       } else if (q.ke === 'ke_timbang' || q.ke === 'antre_timbang' || q.ke === 'timbang') {
         const n = q.ke === 'ke_timbang' ? diTimbang.length : diTimbang.indexOf(q)
         tx = -3 + Math.floor(n / 6) * 0.8; tz = rz + 2 + (n % 6) * 0.8
-      } else if (q.ke === 'pulang') { tx = 0.6; tz = rz + 14 }
+      } else if (q.ke === 'pulang') ({ x: tx, z: tz } = jalurPulang(q.kar ?? 0))
       if (baru) {
         // Tamu baru muncul di gerbang; tamu dari simpanan langsung di tempatnya.
         o.ekor = q.ikan.length; o.ucap = ''
         if (!dimuat || q.ke !== 'datang') g.position.set(tx, 0, tz)
-        else g.position.set(((q.id * 37) % 24) / 10 - 1.2, 0, rz + 12 + (q.id % 3))
+        else g.position.set(-ujungTrotoar(rx + 4.6), 0, rz + 10.2 + (q.id % 3) * 0.6)
       }
       const jalan = jalanKe(g, tx, tz, Math.min(delta, 0.25))
       // Makin jauh dari pemilik, makin pelan.
@@ -878,10 +905,12 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       o.balon.s.position.set(g.position.x, 2.6, g.position.z)
       o.wadah.visible = q.ikan.length > 0 && q.ke !== 'mancing' && q.ke !== 'timbang' && q.ke !== 'pulang'
       if (jalan) { gayaJalan(o.m, t * 8 + i, true); return }
+      // Sudah sampai di ujung trotoar.
+      if (q.ke === 'pulang') { o.m.g.visible = false; o.balon.isi(''); return }
       if (q.ke !== 'mancing') {
         gayaJalan(o.m, 0, false)
         const meja = tx < 0 ? pos.timbang : pos.loket
-        g.rotation.y = q.ke === 'pulang' ? 0 : Math.atan2(meja.x - tx, meja.z - tz)
+        g.rotation.y = Math.atan2(meja.x - tx, meja.z - tz)
         return
       }
       o.joran.visible = o.pelampung.visible = o.senar.visible = o.kursi.visible = true
@@ -912,6 +941,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
 
     pancuran.forEach((m, i) => m.scale.set(1, 0.85 + Math.sin(t * 6 + i) * 0.15, 1))
     hidup(t)
+    warga(t, terangKini)
     const isi = total(u.stok)
     ikan.forEach((f, i) => {
       f.visible = i < isi
@@ -931,8 +961,8 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
 
     if (kendali.atas) {
       // Pandangan dari atas seperti maket; layar sempit mundur lebih jauh.
-      const jauh = (rx + (level >= 4 ? 13 : 6)) * Math.max(1.15, 1.6 / cam.aspect)
-      const geser = level >= 7 ? -2 : 3
+      const jauh = (rx + (level >= 4 ? 15 : 12)) * Math.max(1.15, 1.6 / cam.aspect)
+      const geser = level >= 7 ? 1 : 7 // digeser ke depan supaya trotoar dan jalan terlihat
       lihat.set(0, 0, geser)
       tuju.set(0, jauh * 0.85, jauh * 0.9 + geser)
     } else {
@@ -945,8 +975,8 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     // Tulisan Bu RT disembunyikan bila terlalu dekat kamera agar tidak menutupi layar.
     namaBu.s.visible = cam.position.distanceTo(bu.g.position) > 7
     if (!namaBu.s.visible) ucapBu.s.visible = false
-    // Kamera di luar pagar: bagian atas gerbang disembunyikan agar tidak menutupi pemilik.
-    const terhalang = !kendali.atas && cam.position.z > rz + 8
+    // Kamera atau pemilik di luar pagar: bagian atas gerbang disembunyikan agar tidak menutupi pemilik.
+    const terhalang = !kendali.atas && (cam.position.z > rz + 8 || p.z > rz + 8)
     for (const o of atasGerbang) o.visible = !terhalang
     status.s.visible = !terhalang && cam.position.distanceTo(status.s.position) > 7
     const kabut = scene.fog as THREE.Fog

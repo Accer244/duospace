@@ -43,3 +43,4 @@
 .gl-notif { display: flex; align-items: center; gap: .625rem; width: 100%; max-width: 28rem; padding: .375rem .5rem .375rem .75rem; border-color: #ffd66b; }
 .gl-notif p { flex: 1; margin: 0; font-size: .8125rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .gl-notif button { flex: none; font-size: .8125rem; }
+.gl-ingat { border-color: #ffd66b; }

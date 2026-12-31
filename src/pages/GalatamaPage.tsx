@@ -96,6 +96,9 @@ export function GalatamaPage() {
   // Bu RT datang: tutup lembar yang terbuka supaya stik jalan bisa dipakai.
   const adaRT = u.rt > 0
   useEffect(() => { if (adaRT) { setPanel(null); setBuku(false) } }, [adaRT])
+  // Pengingat sehari sebelum dan pada pagi hari Bu RT datang.
+  const ingat = u.rt ? '' : u.hari >= u.tagih ? 'Hari ini jam 08.00 Bu RT datang menagih iuran.' : u.tagih - u.hari === 1 ? 'Besok jam 08.00 Bu RT datang menagih iuran.' : ''
+  useEffect(() => { if (ingat) setKabarRT(ingat) }, [ingat])
   const terkumpul = KARAKTER.filter((_, i) => u.koleksi[i]).length
 
   function geser(x: number, y: number) {
@@ -155,7 +158,7 @@ export function GalatamaPage() {
             {dekatRT && <button type="button" className="gl-btn gl-buka" onClick={() => setU(izinkanRT)}>Izinkan masuk</button>}
           </div>
         ) : (
-          <p className="gl-panel gl-laporan" role="status">{kabarRT || <>Lv {u.level} {NAMA_LEVEL[u.level - 1]}. {u.laporan} Iuran berikutnya: hari {u.tagih}.</>}</p>
+          <p className={`gl-panel gl-laporan${ingat || kabarRT ? ' gl-ingat' : ''}`} role="status">{kabarRT || <>Lv {u.level} {NAMA_LEVEL[u.level - 1]}. {u.laporan} {ingat || `Iuran berikutnya: hari ${u.tagih}.`}</>}</p>
         )}
       </div>
 
