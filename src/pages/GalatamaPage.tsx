@@ -149,18 +149,15 @@ export function GalatamaPage() {
             {bunyi ? <Volume2 /> : <VolumeX />}
           </button>
         </div>
-        <p className="gl-panel gl-laporan" role="status">Lv {u.level} {NAMA_LEVEL[u.level - 1]}. {u.laporan} Iuran berikutnya: hari {u.tagih}.</p>
+        {u.rt > 0 ? (
+          <div className="gl-panel gl-notif" role="alertdialog" aria-label="Bu RT Dindin di gerbang">
+            <p><b>Bu RT di gerbang · {u.rt} detik</b><br />{dekatRT ? 'Izinkan' : 'Dekati dia'}: iuran {Math.round(u.rtKoin * 0.2)}. Telat: {Math.round(u.rtKoin * 0.5)} koin.</p>
+            {dekatRT && <button type="button" className="gl-btn gl-buka" onClick={() => setU(izinkanRT)}>Izinkan masuk</button>}
+          </div>
+        ) : (
+          <p className="gl-panel gl-laporan" role="status">{kabarRT || <>Lv {u.level} {NAMA_LEVEL[u.level - 1]}. {u.laporan} Iuran berikutnya: hari {u.tagih}.</>}</p>
+        )}
       </div>
-
-      {u.rt > 0 ? (
-        <section className="gl-panel gl-rt" role="alertdialog" aria-label="Bu RT Dindin di gerbang">
-          <h2>Bu RT Dindin di gerbang</h2>
-          <p>Izinkan masuk dalam <b>{u.rt} detik</b>. Iuran 20% = {Math.round(u.rtKoin * 0.2)} koin, kalau terlambat 50% = {Math.round(u.rtKoin * 0.5)} koin.</p>
-          {dekatRT
-            ? <button type="button" className="gl-btn gl-buka" onClick={() => setU(izinkanRT)}>Izinkan masuk</button>
-            : <p><b>Dekati Bu RT di gerbang untuk mengizinkannya.</b></p>}
-        </section>
-      ) : kabarRT && <p className="gl-panel gl-rt" role="status">{kabarRT}</p>}
 
       {!panel && !buku && (
         <>
@@ -171,7 +168,7 @@ export function GalatamaPage() {
           </div>
           {dekat ? (
             <button type="button" className="gl-btn gl-aksi" onClick={() => { setBuku(false); setPanel(dekat) }}>Buka {JUDUL[dekat]}</button>
-          ) : !atas && !u.rt && !kabarRT && (
+          ) : !atas && !u.rt && (
             <p className="gl-panel gl-petunjuk">Tebar ikan di Toko, lalu tekan TUTUP untuk membuka. Berdiri di Loket atau Timbangan agar antrean lebih cepat. Geser layar untuk memutar kamera. Komputer: WASD.</p>
           )}
         </>

@@ -40,7 +40,6 @@
 .gl-kartu input { width: 100%; min-height: 2.75rem; border: 1px solid rgb(255 255 255 / .35); border-radius: .5rem; background: rgb(0 0 0 / .35); color: #fff; text-align: center; font-size: 1rem; user-select: text; -webkit-user-select: text; }
 .gl-terkunci { opacity: .75; }
 .gl-kartu:has(input) { grid-column: 1 / -1; }
-.gl-rt { position: absolute; z-index: 2; left: .5rem; right: .5rem; bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px)); max-width: 22rem; margin: 0 auto; padding: .875rem; text-align: center; }
-.gl-rt h2 { margin: 0 0 .25rem; font-size: 1.0625rem; font-weight: 800; }
-.gl-rt p { margin: 0 0 .5rem; font-size: .8125rem; font-weight: 500; }
-.gl-rt button { width: 100%; }
+.gl-notif { display: flex; align-items: center; gap: .625rem; width: 100%; max-width: 28rem; padding: .375rem .5rem .375rem .75rem; border-color: #ffd66b; }
+.gl-notif p { flex: 1; margin: 0; font-size: .8125rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.gl-notif button { flex: none; font-size: .8125rem; }
