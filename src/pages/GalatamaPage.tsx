@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, CalendarDays, Coins, Eye, Fish, Star, Store, Users, X } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Coins, Eye, Fish, Star, Store, Users, Volume2, VolumeX, X } from 'lucide-react'
 import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, cariTempat, hargaPerluas, hargaTiket, kapasitas, langkah, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
 import { NAMA_LEVEL, buatDunia, type Tempat } from '@/components/galatama/dunia'
+import { buatSuara, type Suara } from '@/components/galatama/suara'
 import '@/components/galatama/galatama.css'
 
 const KUNCI = 'galatama:usaha'
@@ -30,6 +31,9 @@ export function GalatamaPage() {
   const knop = useRef<HTMLElement>(null)
   const kendali = useRef({ x: 0, y: 0, atas: false })
   const live = useRef(u)
+  const [suara, setSuara] = useState<Suara>()
+  const [bunyi, setBunyi] = useState(true)
+  const lalu = useRef(u)
 
   useEffect(() => {
     live.current = u
@@ -43,9 +47,26 @@ export function GalatamaPage() {
     return () => clearInterval(id)
   }, [jalan])
   useEffect(() => {
-    try { return buatDunia(wadah.current!, () => live.current, kendali.current, (t) => { posisi.current = t; setDekat(t); setPanel(null) }) }
+    const s = buatSuara()
+    setSuara(s)
+    setBunyi(s.nyala())
+    let tutup: (() => void) | undefined
+    try { tutup = buatDunia(wadah.current!, () => live.current, kendali.current, (t) => { posisi.current = t; setDekat(t); setPanel(null) }, s) }
     catch { setGagal(true) }
+    return () => { tutup?.(); s.buang() }
   }, [])
+  // Bunyi untuk kejadian usaha: tiket, nota, saklar, tebar, naik level, tutup buku.
+  useEffect(() => {
+    const a = lalu.current
+    lalu.current = u
+    if (!suara || a === u) return
+    if (u.omzetTiket > a.omzetTiket) suara.main('koin', 0.7)
+    if (u.nota[0] && u.nota[0] !== a.nota[0]) suara.main('kasir', 0.8)
+    if (u.buka !== a.buka) suara.main(u.buka ? 'buka' : 'tutup')
+    if (total(u.stok) > total(a.stok)) suara.main('cebur', 0.8)
+    if (u.level > a.level) suara.main('naik')
+    if (u.hari > a.hari) suara.main('lonceng')
+  }, [u, suara])
   // Panel terbuka: hentikan stik yang mungkin masih tertahan.
   useEffect(() => { if (panel) geser(0, 0) }, [panel])
 
@@ -74,7 +95,7 @@ export function GalatamaPage() {
   const sedang = u.tamu.find((p) => p.ke === 'timbang')
 
   return (
-    <div className="gl-page">
+    <div className="gl-page" onClickCapture={(e) => { if ((e.target as Element).closest('button')) suara?.main('klik') }}>
       <div ref={wadah} className="gl-dunia" role="img" aria-label="Area pemancingan 3D" />
       {gagal && <p className="gl-panel gl-petunjuk" role="alert">Tampilan 3D tidak didukung perangkat ini.</p>}
       <div className="gl-atas">
@@ -90,6 +111,9 @@ export function GalatamaPage() {
           </button>
           <button type="button" className="gl-panel gl-chip" aria-pressed={atas} onClick={() => { kendali.current.atas = !atas; setAtas(!atas) }}>
             <Eye />{atas ? 'Jalan' : 'Lihat atas'}
+          </button>
+          <button type="button" className="gl-panel gl-chip" aria-pressed={bunyi} aria-label={bunyi ? 'Matikan suara' : 'Nyalakan suara'} onClick={() => { suara?.atur(!bunyi); setBunyi(!bunyi) }}>
+            {bunyi ? <Volume2 /> : <VolumeX />}
           </button>
         </div>
         <p className="gl-panel gl-laporan" role="status">Lv {u.level} {NAMA_LEVEL[u.level - 1]}. {u.laporan}</p>

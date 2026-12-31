@@ -5,6 +5,7 @@ import { Water } from 'three/examples/jsm/objects/Water.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ons, total, type Tamu, type Usaha } from './engine'
 import { bahan, gayaDuduk, gayaJalan, manusia, pasang } from './manusia'
+import type { Suara } from './suara'
 
 export type Tempat = 'toko' | 'loket' | 'timbang' | 'kantor'
 export type Kendali = { x: number; y: number; atas?: boolean }
@@ -187,7 +188,7 @@ function padatkan(grup: THREE.Group) {
   }
 }
 
-export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, dekat: (t: Tempat | null) => void) {
+export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, dekat: (t: Tempat | null) => void, suara: Suara) {
   const gl = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
   gl.setPixelRatio(Math.min(devicePixelRatio, 1.75))
   gl.shadowMap.enabled = true
@@ -531,7 +532,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     pasang(wadah, new THREE.TorusGeometry(0.15, 0.012, 6, 16, Math.PI), '#c7ccd1', 0, -0.15, 0)
     pasang(wadah, tabung(0.16, 0.12, 0.24), '#2f6f46', 0, -0.27, 0)
     m.lengan[1].add(wadah)
-    return { m, joran, pelampung, senar, kursi, balon, wadah, ekor: 0, angkat: -9, ucap: '', ucapT: -9 }
+    return { m, joran, pelampung, senar, kursi, balon, wadah, ekor: 0, angkat: -9, ucap: '', ucapT: -9, timbang: 0 }
   }
   type Sosok = ReturnType<typeof buatSosok>
   const aktif = new Map<number, Sosok>(), cadangan: Sosok[] = []
@@ -641,7 +642,9 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       let beda = arah - pemain.g.rotation.y
       beda = Math.atan2(Math.sin(beda), Math.cos(beda))
       pemain.g.rotation.y += beda * Math.min(1, dt * 12)
+      const tapak = Math.floor(fase / Math.PI)
       fase += dt * 9 * laju
+      if (Math.floor(fase / Math.PI) !== tapak) suara.main('langkah')
     }
     // Tidak bisa masuk kolam atau menembus bangunan.
     for (const h of [{ x: 0, z: 0, hx: rx + 0.3, hz: rz + 0.3 }, ...halang]) {
@@ -700,6 +703,14 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
         else g.position.set(((q.id * 37) % 24) / 10 - 1.2, 0, rz + 12 + (q.id % 3))
       }
       const jalan = jalanKe(g, tx, tz, Math.min(delta, 0.25))
+      // Makin jauh dari pemilik, makin pelan.
+      const keras = Math.min(1, 5 / (1 + g.position.distanceTo(p)))
+      if (q.ucap && q.ucap !== o.ucap) {
+        if (q.ucap.includes('mocel')) suara.main('cebur', keras)
+        suara.ucap(q.ucap, keras, /^(Mbak|Bu|Neng)/.test(q.nama) ? 1.4 : 0.75 + (q.id % 4) * 0.1)
+      }
+      if (q.ke === 'timbang' && q.ditimbang > o.timbang) suara.main('bip', Math.max(0.35, keras))
+      o.timbang = q.ke === 'timbang' ? q.ditimbang : 0
       if (q.ucap && q.ucap !== o.ucap) o.ucapT = t
       o.ucap = q.ucap
       if (t - o.ucapT > 2.5) o.balon.isi('')
@@ -720,6 +731,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       o.pelampung.position.set(air.x, -0.26 + Math.sin(t * 2.4 + i) * 0.035, air.z)
       if (q.ikan.length > o.ekor) {
         o.angkat = t
+        suara.main(q.ikan[q.ikan.length - 1] >= 2.7 ? 'babon' : 'strike', Math.max(0.2, keras))
         lompatan = { t, dari: o.pelampung.position.clone(), ke: new THREE.Vector3(sx, 1.2, sz) }
       }
       o.ekor = q.ikan.length
