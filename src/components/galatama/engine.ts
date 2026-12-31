@@ -27,6 +27,7 @@ export type Tamu = {
   lomba?: boolean // tiketnya dibeli saat lomba, jadi ikannya ikut dinilai
   dompet: number; jago: number; paket: number; hargaKg: number
   ikan: number[]; jenis: number[]; ditimbang: number; ucap: string // ikan[n] = berat, jenis[n] = indeks IKAN
+  sabar?: number // sisa detik mau menunggu dilayani di loket atau timbangan
 }
 export type Nota = { nama: string; ekor: number; bruto: number; neto: number; harga: number; bayar: number }
 export type Usaha = {
@@ -128,11 +129,66 @@ export function cariTempat(lain: { sudut: number }[], acak = Math.random) {
 
 const pilih = <T,>(a: readonly T[], acak: () => number) => a[Math.min(a.length - 1, Math.floor(acak() * a.length))]
 
-/** Satu detik permainan. `bantu` = pemilik sedang berdiri di loket/timbangan sehingga antrean lebih cepat. */
-export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; timbang?: boolean } = {}): Usaha {
+/** Lama pemancing mau menunggu dilayani (detik) sebelum pulang. */
+export const SABAR = { loket: 90, timbang: 150 } as const
+
+const ganti = (u: Usaha, p: Tamu, ubah: Partial<Tamu>) => u.tamu.map((q) => (q.id === p.id ? { ...q, ...ubah } : q))
+const batas = (n: number) => Math.max(0, Math.min(100, n))
+
+/** Pemilik (kelak juga karyawan) menerima pemancing terdepan di loket. */
+export function layaniLoket(u: Usaha, acak = Math.random): Usaha {
+  const p = u.tamu.find((q) => q.ke === 'antre')
+  if (!p) return u
+  const tolak = (ucap: string): Usaha => ({ ...u, nama_baik: batas(u.nama_baik - 1), tamu: ganti(u, p, { ke: 'pulang', t: 14, ucap }), laporan: `${p.nama} batal beli tiket.` })
+  if (!total(u.stok)) return tolak('Kolamnya kosong, Gan!')
+  // Pilih paket terlama yang masih muat di dompet; NPC bisa batal.
+  let paket = PAKET.length - 1
+  while (paket >= 0 && hargaTiket(u.tiket, paket) > p.dompet) paket--
+  if (paket < 0) return tolak(pilih(['Wah, kemahalan.', 'Lain kali saja.', 'Dompet tipis, Bos.'], acak))
+  if (paket && acak() < 0.35) paket-- // tidak semua mau ambil paket terlama
+  const harga = Math.round(hargaTiket(u.tiket, paket) * (u.lomba ? LOMBA.tiket : 1))
+  return {
+    ...u, koin: u.koin + harga, omzetTiket: u.omzetTiket + harga,
+    lomba: u.lomba && { ...u.lomba, tiket: u.lomba.tiket + harga },
+    tamu: ganti(u, p, { lomba: !!u.lomba, paket, hargaKg: u.hargaKg, ke: 'ke_kursi', t: 7, ucap: pilih([`Paket ${PAKET[paket].nama}, ya.`, `Ambil ${PAKET[paket].nama}, Bos.`, 'Semoga dapat babon!'], acak) }),
+    laporan: `${p.nama} beli tiket ${PAKET[paket].nama} ${harga} koin.`,
+  }
+}
+
+/** Menaikkan ikan pemancing terdepan ke timbangan; satu orang sekali timbang. */
+export function mulaiTimbang(u: Usaha): Usaha {
+  const p = u.tamu.find((q) => q.ke === 'antre_timbang')
+  return !p || u.tamu.some((q) => q.ke === 'timbang') ? u : { ...u, tamu: ganti(u, p, { ke: 'timbang', t: 0, ucap: 'Timbang, Bos.' }) }
+}
+
+/** Isi nota pemancing yang sedang ditimbang. */
+export function hitungNota(p: Tamu): Nota {
+  const berat = p.ikan.reduce((a, b) => a + b, 0), neto = ons(berat)
+  // Harga per kg rata-rata sesuai jenis ikan di keranjang.
+  const harga = Math.round((p.ikan.reduce((a, kg, n) => a + kg * IKAN[p.jenis[n] ?? 0].kali, 0) / berat) * p.hargaKg * 10) / 10
+  return { nama: p.nama, ekor: p.ikan.length, bruto: ons(neto + WADAH), neto, harga, bayar: Math.round(neto * harga) }
+}
+
+/** Menerima pembayaran setelah semua ikan masuk keranjang. */
+export function bayarTimbang(u: Usaha, acak = Math.random): Usaha {
+  const p = u.tamu.find((q) => q.ke === 'timbang')
+  if (!p || p.ditimbang < p.ikan.length) return u
+  const n = hitungNota(p)
+  return {
+    ...u, koin: u.koin + n.bayar, omzetIkan: u.omzetIkan + n.bayar, dilayani: u.dilayani + 1,
+    nama_baik: batas(u.nama_baik + (p.hargaKg > 28 ? 0 : 1)),
+    nota: [n, ...u.nota].slice(0, 5),
+    tamu: ganti(u, p, { ke: 'pulang', t: 14, ucap: pilih(['Mantap, Bos!', 'Besok datang lagi.', 'Lumayan buat makan.'], acak) }),
+    laporan: `${p.nama} bayar ${n.neto.toFixed(1)} kg ikan: ${n.bayar} koin.`,
+  }
+}
+
+/** Satu detik permainan. Loket dan timbangan tidak pernah otomatis; `jaga.timbang` = ada yang menjaga timbangan. */
+export function langkah(u: Usaha, acak = Math.random, jaga: { timbang?: boolean } = {}): Usaha {
   const menit = (u.menit + MENIT_PER_DETIK) % 1440
   const hari = u.hari + (menit < u.menit ? 1 : 0)
-  let { koin, nama_baik, omzetTiket, omzetIkan, dilayani, nomor, laporan, nota, koleksi } = u
+  let { nama_baik, omzetTiket, omzetIkan, dilayani, nomor, laporan, koleksi } = u
+  const { koin, nota } = u
   const stok = [...u.stok]
   let tamu = u.tamu.map((p) => ({ ...p, t: Math.max(0, p.t - 1), ikan: [...p.ikan], jenis: [...p.jenis] }))
   const nilai = (d: number) => { nama_baik = Math.max(0, Math.min(100, nama_baik + d)) }
@@ -152,30 +208,22 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
       dompet: 25 + r.dompet + Math.floor(acak() * 90), jago: (0.7 + acak() * 0.7) * r.jago, paket: 0, hargaKg: u.hargaKg, ikan: [], jenis: [], ditimbang: 0, ucap: '' })
   }
 
-  // Makin panjang antrean, makin banyak asisten yang ikut melayani.
-  const layani = (a: Tamu[]) => new Set(a.slice(0, 1 + Math.floor(a.length / 3)))
-  const diLoket = layani(tamu.filter((p) => p.ke === 'antre'))
-  const diTimbang = layani([...tamu.filter((p) => p.ke === 'timbang'), ...tamu.filter((p) => p.ke === 'antre_timbang')])
-
   for (const p of tamu) {
-    if (p.ke === 'datang' && !p.t) ubah(p, 'antre', bantu.loket ? 1 : 2)
-    else if (diLoket.has(p)) {
-      if (bantu.loket) p.t = Math.min(p.t, 1)
-      if (p.t) continue
-      // Pilih paket terlama yang masih muat di dompet; NPC bisa batal.
-      let paket = PAKET.length - 1
-      while (paket >= 0 && hargaTiket(u.tiket, paket) > p.dompet) paket--
-      if (!total(stok)) { ubah(p, 'pulang', 14, 'Kolamnya kosong, Gan!'); nilai(-1) }
-      else if (paket < 0) { ubah(p, 'pulang', 14, pilih(['Wah, kemahalan.', 'Lain kali saja.', 'Dompet tipis, Bos.'], acak)); nilai(-1) }
-      else {
-        if (paket && acak() < 0.35) paket-- // tidak semua mau ambil paket terlama
-        const harga = Math.round(hargaTiket(u.tiket, paket) * (lomba ? LOMBA.tiket : 1))
-        koin += harga; omzetTiket += harga
-        p.lomba = !!lomba
-        if (lomba) lomba.tiket += harga
-        p.paket = paket; p.hargaKg = u.hargaKg
-        ubah(p, 'ke_kursi', 7, pilih([`Paket ${PAKET[paket].nama}, ya.`, `Ambil ${PAKET[paket].nama}, Bos.`, 'Semoga dapat babon!'], acak))
-        laporan = `${p.nama} beli tiket ${PAKET[paket].nama} ${harga} koin.`
+    if (p.ke === 'datang' && !p.t) {
+      ubah(p, 'antre', 0)
+      p.sabar = SABAR.loket
+      laporan = `${p.nama} menunggu di loket.`
+    } else if (p.ke === 'antre' || p.ke === 'antre_timbang' || p.ke === 'timbang') {
+      if (p.ke === 'timbang' && jaga.timbang) {
+        // Ikan masuk keranjang beberapa ekor sekaligus bila hasilnya banyak.
+        p.ditimbang = Math.min(p.ikan.length, p.ditimbang + Math.ceil(p.ikan.length / 3))
+        continue
+      }
+      p.sabar = (p.sabar ?? (p.ke === 'antre' ? SABAR.loket : SABAR.timbang)) - 1
+      if (p.sabar <= 0) {
+        nilai(p.ke === 'antre' ? -1 : -2)
+        laporan = `${p.nama} pulang karena tidak ada yang melayani.`
+        ubah(p, 'pulang', 14, 'Nggak ada yang jaga...')
       }
     } else if (p.ke === 'ke_kursi' && !p.t) ubah(p, 'mancing', PAKET[p.paket].detik)
     else if (p.ke === 'mancing') {
@@ -197,28 +245,10 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
         if (p.ikan.length) ubah(p, 'ke_timbang', 7, 'Waktunya nimbang.')
         else { ubah(p, 'pulang', 14, pilih(['Boncos...', 'Ikannya pintar.', 'Besok balas!'], acak)); nilai(-2); dilayani++ }
       }
-    } else if (p.ke === 'ke_timbang' && !p.t) ubah(p, 'antre_timbang', 0)
-    else if (diTimbang.has(p)) {
-      if (p.ke === 'antre_timbang') { ubah(p, 'timbang', 1, 'Timbang, Bos.'); continue }
-      if (bantu.timbang) p.t = Math.min(p.t, 1)
-      if (p.t) continue
-      p.ucap = ''
-      if (p.ditimbang < p.ikan.length) {
-        // Ikan masuk keranjang beberapa ekor sekaligus bila hasilnya banyak.
-        p.ditimbang = Math.min(p.ikan.length, p.ditimbang + Math.ceil(p.ikan.length / 3))
-        p.t = 1
-        continue
-      }
-      const neto = ons(p.ikan.reduce((a, b) => a + b, 0))
-      // Harga per kg rata-rata sesuai jenis ikan di keranjang.
-      const berat = p.ikan.reduce((a, b) => a + b, 0)
-      const harga = Math.round((p.ikan.reduce((a, kg, n) => a + kg * IKAN[p.jenis[n] ?? 0].kali, 0) / berat) * p.hargaKg * 10) / 10
-      const bayar = Math.round(neto * harga)
-      koin += bayar; omzetIkan += bayar; dilayani++
-      nota = [{ nama: p.nama, ekor: p.ikan.length, bruto: ons(neto + WADAH), neto, harga, bayar }, ...nota].slice(0, 5)
-      laporan = `${p.nama} bayar ${neto.toFixed(1)} kg ikan: ${bayar} koin.`
-      nilai(p.hargaKg > 28 ? 0 : 1)
-      ubah(p, 'pulang', 14, pilih(['Mantap, Bos!', 'Besok datang lagi.', 'Lumayan buat makan.'], acak))
+    } else if (p.ke === 'ke_timbang' && !p.t) {
+      ubah(p, 'antre_timbang', 0)
+      p.sabar = SABAR.timbang
+      laporan = `${p.nama} menunggu di timbangan.`
     }
   }
   tamu = tamu.filter((p) => p.ke !== 'pulang' || p.t > 0)

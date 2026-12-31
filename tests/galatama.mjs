@@ -23,11 +23,11 @@ u = G.saklar(u)
 let maks = 0
 for (let i = 0; i < 900; i++) {
   if (G.total(u.stok) < 10) u = G.tebar(u, 0)
-  u = G.langkah(u, acak)
+  u = G.bayarTimbang(G.mulaiTimbang(G.layaniLoket(G.langkah(u, acak, { timbang: true }), acak)), acak)
   maks = Math.max(maks, u.tamu.length)
   assert.ok(u.koin >= 0 && G.total(u.stok) >= 0)
 }
-assert.ok(maks > 12, `tidak dibatasi: ${maks}`)
+assert.ok(maks > 3, `ramai: ${maks}`)
 // Antrean tidak menumpuk terus.
 for (const ke of ['antre', 'antre_timbang']) assert.ok(u.tamu.filter((p) => p.ke === ke).length < 10)
 assert.ok(u.omzetTiket > 0 && u.omzetIkan > 0, 'ada pemasukan')
@@ -125,9 +125,25 @@ let l = G.saklar({ ...G.AWAL, level: 5, nama_baik: 90, koin: 5000, hari: 2, meni
 l = G.langkah(l, acak)
 assert.ok(l.lomba)
 let pimpinan = l.lomba
-while (l.lomba) { pimpinan = l.lomba; l = G.langkah(l, acak) }
+while (l.lomba) { pimpinan = l.lomba; l = G.langkah(l, acak); if (l.lomba) l = G.layaniLoket(l, acak) }
 assert.ok(pimpinan.kg > 0 && pimpinan.tiket > 0)
 assert.equal(l.lombaHari, 5)
 assert.match(l.laporan, /Juara lomba/)
 assert.equal(G.langkah({ ...G.AWAL, hari: 2, menit: 600, tagih: 999 }, acak).lomba, null) // tutup: tidak ada lomba
 console.log('waktu dan lomba ok', { pg, sg, sr, ml }, pimpinan)
+
+// Tanpa penjaga: tidak ada uang masuk, pemancing menunggu lalu pulang.
+let t = G.saklar({ ...G.AWAL, level: 3, nama_baik: 90, stok: [100, 0, 0, 0, 0, 0], tagih: 999, lombaHari: 999 })
+for (let i = 0; i < 400; i++) t = G.langkah(t, acak)
+assert.deepEqual([t.koin, t.omzetTiket, t.omzetIkan, t.stok[0]], [500, 0, 0, 100])
+assert.ok(t.nomor > 0 && t.nama_baik < 90)
+// Timbang harus di-acc: mulai, ikan naik hanya bila dijaga, baru bisa dibayar.
+const pemancing = { id: 1, nama: 'A', ke: 'antre_timbang', t: 0, ikan: [1, 1, 1], jenis: [0, 0, 0], ditimbang: 0, hargaKg: 20, ucap: '', sudut: 0, jarak: 1, paket: 0 }
+let v = G.mulaiTimbang({ ...G.AWAL, tamu: [pemancing], tagih: 999 })
+assert.equal(G.bayarTimbang(v), v)
+assert.equal(G.langkah(v, acak).tamu[0].ditimbang, 0)
+for (let i = 0; i < 3; i++) v = G.langkah(v, acak, { timbang: true })
+assert.equal(v.koin, 500)
+v = G.bayarTimbang(v)
+assert.deepEqual([v.koin, v.tamu[0].ke], [560, 'pulang'])
+console.log('acc pemilik ok')
