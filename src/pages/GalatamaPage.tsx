@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, CalendarDays, Coins, Fish, Star, Users, X } from 'lucide-react'
-import { AWAL, BELI, IKAN, MAX, buka, hargaPerluas, kapasitas, langkah, peminat, perluas, tebar, total, type Usaha } from '@/components/galatama/engine'
+import { ArrowLeft, CalendarDays, Coins, Fish, Star, Store, Users, X } from 'lucide-react'
+import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, hargaPerluas, hargaTiket, kapasitas, kursi, langkah, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
 import { NAMA_LEVEL, buatDunia, type Tempat } from '@/components/galatama/dunia'
 import '@/components/galatama/galatama.css'
 
 const KUNCI = 'galatama:usaha'
-const JUDUL: Record<Tempat, string> = { toko: 'Toko Ikan', loket: 'Loket Tiket', kantor: 'Perluasan Kolam' }
+const JUDUL: Record<Tempat, string> = { toko: 'Toko Ikan', loket: 'Loket Tiket', timbang: 'Timbangan', kantor: 'Perluasan Kolam' }
 const BONUS = ['Dermaga, bangku, dan pagar', 'Tepi beton, gazebo, dan lampu taman', 'Warung makan dan umbul-umbul', 'Air mancur emas dan lampu hias']
 
 function muat(): Usaha {
   try {
-    const u = { ...AWAL, ...(JSON.parse(localStorage.getItem(KUNCI) ?? '{}') as Partial<Usaha>) }
-    const sah = [u.koin, u.level, u.tiket, u.hargaKg, u.sisa, u.nama_baik, u.hari].every(Number.isFinite)
-    return sah && u.level >= 1 && u.level <= MAX && Array.isArray(u.stok) && Array.isArray(u.pemancing) ? u : AWAL
+    const lama = JSON.parse(localStorage.getItem(KUNCI) ?? '{}') as Partial<Usaha>
+    const u = { ...AWAL, ...lama }
+    const sah = [u.koin, u.level, u.tiket, u.hargaKg, u.nama_baik, u.hari, u.detik].every(Number.isFinite)
+    return sah && u.level >= 1 && u.level <= MAX && Array.isArray(u.stok) && Array.isArray(u.tamu) && Array.isArray(u.nota) ? u : AWAL
   } catch { return AWAL }
 }
 
@@ -31,13 +32,15 @@ export function GalatamaPage() {
     live.current = u
     try { localStorage.setItem(KUNCI, JSON.stringify(u)) } catch { /* diblokir */ }
   }, [u])
+  const posisi = useRef<Tempat | null>(null)
+  const jalan = u.buka || u.tamu.length > 0
   useEffect(() => {
-    if (!u.sisa) return
-    const id = setTimeout(() => setU(langkah(u)), 1000)
-    return () => clearTimeout(id)
-  }, [u])
+    if (!jalan) return
+    const id = setInterval(() => setU((s) => langkah(s, Math.random, { loket: posisi.current === 'loket', timbang: posisi.current === 'timbang' })), 1000)
+    return () => clearInterval(id)
+  }, [jalan])
   useEffect(() => {
-    try { return buatDunia(wadah.current!, () => live.current, kendali.current, (t) => { setDekat(t); setPanel(null) }) }
+    try { return buatDunia(wadah.current!, () => live.current, kendali.current, (t) => { posisi.current = t; setDekat(t); setPanel(null) }) }
     catch { setGagal(true) }
   }, [])
   // Panel terbuka: hentikan stik yang mungkin masih tertahan.
@@ -57,13 +60,15 @@ export function GalatamaPage() {
   }
 
   const ada = total(u.stok)
-  const bangkrut = !u.sisa && !ada && u.koin < IKAN[0].modal * BELI
+  const bangkrut = !jalan && !ada && u.koin < IKAN[0].modal * BELI
   const atur = (label: string, k: 'tiket' | 'hargaKg', min: number, max: number) => (
     <label className="gl-atur">
       <span>{label}: <b>{u[k]} koin</b></span>
-      <input type="range" min={min} max={max} value={u[k]} disabled={!!u.sisa} onChange={(e) => setU({ ...u, [k]: Number(e.target.value) })} />
+      <input type="range" min={min} max={max} value={u[k]} onChange={(e) => setU({ ...u, [k]: Number(e.target.value) })} />
     </label>
   )
+
+  const sedang = u.tamu.find((p) => p.ke === 'timbang')
 
   return (
     <div className="gl-page">
@@ -76,9 +81,11 @@ export function GalatamaPage() {
           <span className="gl-panel gl-chip" title="Ikan di kolam"><Fish />{ada}/{kapasitas(u.level)}</span>
           <span className="gl-panel gl-chip" title="Nama baik"><Star />{u.nama_baik}</span>
           <span className="gl-panel gl-chip" title="Hari"><CalendarDays />{u.hari}</span>
-          {!!u.sisa && <span className="gl-panel gl-chip" title="Pemancing"><Users />{u.pemancing.length} · {u.sisa} dtk</span>}
+          <span className="gl-panel gl-chip" title="Pemancing di dalam"><Users />{u.tamu.length}/{kursi(u.level)}</span>
+          <button type="button" className={`gl-btn gl-saklar ${u.buka ? 'gl-buka' : 'gl-tutup'}`} aria-pressed={u.buka} onClick={() => setU(saklar(u))}>
+            <Store />{u.buka ? 'BUKA' : 'TUTUP'}
+          </button>
         </div>
-        {!!u.sisa && <div className="gl-waktu"><i style={{ width: `${u.sisa * 2.5}%` }} /></div>}
         <p className="gl-panel gl-laporan" role="status">Lv {u.level} {NAMA_LEVEL[u.level - 1]}. {u.laporan}</p>
       </div>
 
@@ -92,7 +99,7 @@ export function GalatamaPage() {
           {dekat ? (
             <button type="button" className="gl-btn gl-aksi" onClick={() => setPanel(dekat)}>Buka {JUDUL[dekat]}</button>
           ) : (
-            <p className="gl-panel gl-petunjuk">Jalan ke Toko Ikan untuk tebar ikan, lalu ke Loket untuk buka. Geser layar untuk memutar kamera. Komputer: WASD.</p>
+            <p className="gl-panel gl-petunjuk">Tebar ikan di Toko, lalu tekan TUTUP untuk membuka. Berdiri di Loket atau Timbangan agar antrean lebih cepat. Geser layar untuk memutar kamera. Komputer: WASD.</p>
           )}
         </>
       )}
@@ -107,7 +114,7 @@ export function GalatamaPage() {
             <>
               <p>Sekali tebar {BELI} ekor. Kolam berisi {ada} dari {kapasitas(u.level)}.</p>
               {IKAN.map((f, i) => (
-                <button type="button" key={f.nama} className="gl-btn gl-toko" disabled={!!u.sisa || u.koin < f.modal * BELI || ada + BELI > kapasitas(u.level)} onClick={() => setU(tebar(u, i))}>
+                <button type="button" key={f.nama} className="gl-btn gl-toko" disabled={u.koin < f.modal * BELI || ada + BELI > kapasitas(u.level)} onClick={() => setU(tebar(u, i))}>
                   <span>{f.nama} ({f.kg} kg)<small>di kolam: {u.stok[i]} ekor</small></span><b>{f.modal * BELI} koin</b>
                 </button>
               ))}
@@ -115,24 +122,40 @@ export function GalatamaPage() {
           )}
           {panel === 'loket' && (
             <>
-              {atur('Tiket masuk', 'tiket', 10, 80)}
-              {atur('Ikan per kg', 'hargaKg', 10, 40)}
-              {bangkrut ? (
-                <button type="button" className="gl-btn gl-toko" onClick={() => setU({ ...u, koin: 300 })}>Pinjam modal (jadi 300 koin)</button>
-              ) : (
-                <button type="button" className="gl-btn gl-toko" disabled={!!u.sisa || !ada} onClick={() => { setU(buka(u)); if (peminat(u)) setPanel(null) }}>
-                  {u.sisa ? 'Pemancing sedang mancing…' : ada ? `Buka pemancingan (±${peminat(u)} orang)` : 'Kolam kosong, beli ikan dulu'}
-                </button>
-              )}
+              {atur('Tiket dasar', 'tiket', 10, 80)}
               <ul>
-                {u.pemancing.map((p) => <li key={p.nama}><span>{p.nama}</span><span>{p.ekor} ekor · {p.kg.toFixed(1)} kg{u.sisa ? '' : ` · bayar ${Math.round(p.kg * u.hargaKg)}`}</span></li>)}
+                {PAKET.map((p, i) => <li key={p.nama}><span>Paket {p.nama} ({p.detik} dtk)</span><b>{hargaTiket(u.tiket, i)} koin</b></li>)}
               </ul>
+              {atur('Beli ikan per kg', 'hargaKg', 10, 40)}
+              <p>Harga baru berlaku untuk tiket berikutnya. Hari ini: tiket {u.omzetTiket}, ikan {u.omzetIkan} koin.</p>
+              {bangkrut && <button type="button" className="gl-btn gl-toko" onClick={() => setU({ ...u, koin: 300 })}>Pinjam modal (jadi 300 koin)</button>}
+              <button type="button" className="gl-btn gl-toko" onClick={() => setU(saklar(u))}>{u.buka ? 'Tutup galatama' : 'Buka galatama'}</button>
+              <ul>
+                {u.tamu.filter((p) => p.ke === 'mancing').map((p) => <li key={p.id}><span>{p.nama} · {PAKET[p.paket].nama}</span><span>{p.ikan.length} ekor · {p.t} dtk</span></li>)}
+              </ul>
+            </>
+          )}
+          {panel === 'timbang' && (
+            <>
+              {sedang ? (
+                <>
+                  <p>{sedang.nama}: {sedang.ditimbang} dari {sedang.ikan.length} ekor masuk keranjang.</p>
+                  <output className="gl-angka">{(ons(sedang.ikan.slice(0, sedang.ditimbang).reduce((a, b) => a + b, 0))).toFixed(1)} kg</output>
+                  <ul>{sedang.ikan.slice(0, sedang.ditimbang).map((kg, i) => <li key={i}><span>Lele #{i + 1}</span><span>{kg.toFixed(2)} kg</span></li>)}</ul>
+                </>
+              ) : <p>Timbangan kosong. Pemancing menimbang setelah waktunya habis.</p>}
+              <h3>Nota terakhir</h3>
+              <ul>
+                {u.nota.map((n, i) => <li key={i}><span>{n.nama} · {n.ekor} ekor<small>bruto {n.bruto.toFixed(1)} − keranjang {WADAH} = {n.neto.toFixed(1)} kg × {n.harga}</small></span><b>{n.bayar} koin</b></li>)}
+              </ul>
+              {!u.nota.length && <p>Belum ada nota.</p>}
             </>
           )}
           {panel === 'kantor' && (
             <>
               <p>Lv {u.level}: {NAMA_LEVEL[u.level - 1]}. {u.level < MAX ? `Berikutnya ${NAMA_LEVEL[u.level]}: kolam lebih besar, ${BONUS[u.level - 1].toLowerCase()}.` : 'Sudah level tertinggi.'}</p>
-              <button type="button" className="gl-btn gl-toko" disabled={!!u.sisa || u.level >= MAX || u.koin < hargaPerluas(u.level)} onClick={() => { setU(perluas(u)); setPanel(null) }}>
+              {jalan && <p>Tutup galatama dan tunggu kosong sebelum memperluas.</p>}
+              <button type="button" className="gl-btn gl-toko" disabled={jalan || u.level >= MAX || u.koin < hargaPerluas(u.level)} onClick={() => { setU(perluas(u)); setPanel(null) }}>
                 <span>Perluas kolam</span><b>{u.level >= MAX ? 'Maks' : `${hargaPerluas(u.level)} koin`}</b>
               </button>
             </>

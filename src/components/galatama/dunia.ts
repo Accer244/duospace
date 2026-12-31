@@ -2,10 +2,10 @@
 import * as THREE from 'three'
 import { Sky } from 'three/examples/jsm/objects/Sky.js'
 import { Water } from 'three/examples/jsm/objects/Water.js'
-import { DURASI, total, type Usaha } from './engine'
+import { ons, total, type Tamu, type Usaha } from './engine'
 import { bahan, gayaDuduk, gayaJalan, manusia, pasang } from './manusia'
 
-export type Tempat = 'toko' | 'loket' | 'kantor'
+export type Tempat = 'toko' | 'loket' | 'timbang' | 'kantor'
 export type Kendali = { x: number; y: number }
 
 export const NAMA_LEVEL = ['Empang Kampung', 'Kolam Dermaga', 'Pemancingan Taman', 'Galatama Ramai', 'Galatama Sultan']
@@ -79,6 +79,24 @@ function papanNama(teks: string, lebar: number, warna = '#3b2414', huruf = '#ffe
   return s
 }
 
+/** Sprite teks yang isinya bisa diganti: balon ucapan, angka timbangan, papan buka/tutup. */
+function teksHidup(lebar: number) {
+  let lama = ''
+  const s = papanNama(' ', lebar)
+  return {
+    s,
+    isi(teks: string, latar = '#fffaf0', huruf = '#2b1d10') {
+      s.visible = !!teks
+      if (!teks || teks + latar === lama) return
+      lama = teks + latar
+      const baru = papanNama(teks, lebar, latar, huruf)
+      s.material.map?.dispose()
+      s.material.map = baru.material.map
+      baru.material.dispose()
+    },
+  }
+}
+
 function buang(o: THREE.Object3D) {
   o.traverse((a) => {
     const m = a as THREE.Mesh
@@ -124,6 +142,9 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   let pos: Record<Tempat, THREE.Vector3>
   let rx = 7, rz = 5, level = 0
   let gerbang: THREE.Group
+  let palang: THREE.Object3D
+  let status: ReturnType<typeof teksHidup>, angka: ReturnType<typeof teksHidup>
+  let keranjang: THREE.Group
 
   function bangun(lv: number) {
     if (level) { scene.remove(dunia); buang(dunia); air?.material.dispose() }
@@ -187,6 +208,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     pos = {
       toko: new THREE.Vector3(-(rx + 4.6), 0, 1),
       loket: new THREE.Vector3(5, 0, rz + 4.2),
+      timbang: new THREE.Vector3(-5, 0, rz + 4.2),
       kantor: new THREE.Vector3(rx + 4.6, 0, 1),
     }
     const toko = pondok(pos.toko.x, pos.toko.z, atap, 'TOKO IKAN')
@@ -196,6 +218,18 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     }
     pondok(pos.loket.x, pos.loket.z, atap, 'LOKET TIKET')
     pondok(pos.kantor.x, pos.kantor.z, atap, 'PAPAN PERLUASAN')
+
+    // Meja timbangan gantung: keranjang, jarum, dan angka.
+    const tim = pondok(pos.timbang.x, pos.timbang.z, atap, 'TIMBANGAN')
+    pasang(tim, kotak(1.1, 0.16, 0.9), bahan('#c7ccd1', 0.25, 0.8), 0, 1.18, 1.25)
+    keranjang = new THREE.Group()
+    keranjang.position.set(0, 1.45, 1.25)
+    tim.add(keranjang)
+    pasang(keranjang, tabung(0.42, 0.3, 0.36, 14), '#2f6f46')
+    for (let i = 0; i < 6; i++) pasang(keranjang, new THREE.SphereGeometry(0.12, 10, 8), bahan('#3a3f38', 0.35), Math.cos(i) * 0.18, 0.16 + (i % 2) * 0.06, Math.sin(i) * 0.18).scale.z = 2
+    angka = teksHidup(1.7)
+    angka.s.position.set(0, 2.35, 1.25)
+    tim.add(angka.s)
 
     // Gerbang berisi nama sesuai level.
     gerbang = new THREE.Group()
@@ -208,6 +242,14 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     const judul = papanNama(NAMA_LEVEL[lv - 1].toUpperCase(), 4.6, lv < 5 ? '#3b2414' : '#5a1220')
     judul.position.set(0, 4.2, rz + 15)
     gerbang.add(judul)
+    // Palang gerbang turun saat tutup.
+    palang = new THREE.Group()
+    palang.position.set(-1.9, 1.1, rz + 15)
+    for (let i = 0; i < 8; i++) pasang(palang, kotak(0.48, 0.16, 0.12), i % 2 ? '#f4f1ea' : '#c0392b', 0.24 + i * 0.48, 0, 0)
+    gerbang.add(palang)
+    status = teksHidup(2.6)
+    status.s.position.set(0, 2.7, rz + 15)
+    gerbang.add(status.s)
 
     // Pohon, di luar area main.
     const batang = bahan('#6b4a2c', 1), daun = ['#3f6b2a', '#55823a', '#2f5a2c'].map((c) => bahan(c, 1))
@@ -305,8 +347,37 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     scene.add(m.g, senar)
     // Kursi tersebar, urutannya diloncat; sisi gerbang dikosongkan.
     const sudut = Math.PI / 2 + 0.45 + (((i * 5) % 12) / 11) * (Math.PI * 2 - 0.9)
-    return { m, joran, pelampung, senar, kursi, sudut, maju: 0, ekor: 0, angkat: -9 }
+    const balon = teksHidup(2.3)
+    scene.add(balon.s)
+    const wadah = new THREE.Group()
+    wadah.position.set(0, 0.95, 0.38)
+    pasang(wadah, tabung(0.2, 0.15, 0.22), '#2f6f46')
+    m.g.add(wadah)
+    return { m, joran, pelampung, senar, kursi, sudut, balon, wadah, id: 0, ekor: 0, angkat: -9, ucap: '', ucapT: -9 }
   })
+
+  /** Melangkah ke tujuan tanpa memotong kolam. Mengembalikan true bila masih berjalan. */
+  function jalanKe(o: THREE.Object3D, x: number, z: number, dt: number) {
+    const p = o.position
+    if (Math.hypot(x - p.x, z - p.z) < 0.08) return false
+    const ax = rx + 1.7, az = rz + 1.7
+    let tx = x, tz = z
+    // Bila garis lurus melewati air, susuri tepi kolam dulu.
+    let potong = false
+    for (let k = 1; k < 10 && !potong; k++) potong = Math.hypot((p.x + ((x - p.x) * k) / 10) / (rx + 0.7), (p.z + ((z - p.z) * k) / 10) / (rz + 0.7)) < 1
+    if (potong) {
+      const a = Math.atan2(p.z / az, p.x / ax), b = Math.atan2(z / az, x / ax)
+      const beda = Math.atan2(Math.sin(b - a), Math.cos(b - a))
+      const c = a + Math.sign(beda) * Math.min(Math.abs(beda), 0.3)
+      tx = Math.cos(c) * ax; tz = Math.sin(c) * az
+    }
+    const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), s = Math.min(d, dt * 3.6)
+    if (d > 1e-4) {
+      p.x += (dx / d) * s; p.z += (dz / d) * s
+      o.rotation.y = Math.atan2(dx, dz)
+    }
+    return true
+  }
 
   const ikan = Array.from({ length: 40 }, () => {
     const g = new THREE.Group()
@@ -356,15 +427,15 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
 
   const jam = new THREE.Clock()
   const tuju = new THREE.Vector3(), lihat = new THREE.Vector3()
-  let fase = 0, terakhir: Tempat | null = null, matahari = -1
+  let fase = 0, terakhir: Tempat | null = null, matahari = -1, dimuat = false
 
   gl.setAnimationLoop(() => {
-    const dt = Math.min(jam.getDelta(), 0.05), t = jam.elapsedTime
+    const delta = jam.getDelta(), dt = Math.min(delta, 0.05), t = jam.elapsedTime
     const u = baca()
     if (u.level !== level) { bangun(u.level); matahari = -1 }
 
-    // Pagi saat bersiap, bergeser ke sore selama sesi memancing.
-    const hari = u.sisa ? 1 - u.sisa / DURASI : 0
+    // Selama buka, hari berjalan dari pagi ke sore lalu kembali (5 menit sekali putar).
+    const hari = u.buka ? Math.round((1 - Math.abs(((u.detik % 300) / 150) - 1)) * 100) / 100 : 0
     if (Math.abs(hari - matahari) > 0.001) {
       matahari = hari
       arahSurya.setFromSphericalCoords(1, THREE.MathUtils.degToRad(48 + hari * 36), THREE.MathUtils.degToRad(35 - hari * 90))
@@ -403,52 +474,72 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     for (const k of Object.keys(pos) as Tempat[]) if (p.distanceTo(pos[k]) < 3.6) ada = k
     if (ada !== terakhir) { terakhir = ada; dekat(ada) }
 
-    const jumlah = u.sisa ? u.pemancing.length : 0
+    status.isi(u.buka ? 'BUKA' : 'TUTUP', u.buka ? '#1f7a3f' : '#a32b22', '#ffffff')
+    palang.rotation.z = THREE.MathUtils.lerp(palang.rotation.z, u.buka ? Math.PI / 2 : 0, Math.min(1, dt * 4))
+
+    const antre = (ke: Tamu['ke'][]) => u.tamu.filter((q) => ke.includes(q.ke))
+    const diLoket = antre(['antre']), diTimbang = [...antre(['timbang']), ...antre(['antre_timbang'])]
+    const ditimbang = diTimbang[0]?.ke === 'timbang' ? diTimbang[0] : undefined
+    keranjang.visible = !!ditimbang
+    angka.isi(ditimbang ? `${ons(ditimbang.ikan.slice(0, ditimbang.ditimbang).reduce((a, b) => a + b, 0)).toFixed(1)} kg` : '0.0 kg', '#10261a', '#7dff9b')
+    keranjang.position.y = 1.45 - Math.min(0.14, (ditimbang?.ditimbang ?? 0) * 0.012)
+
     tamu.forEach((o, i) => {
-      const hadir = i < jumlah
-      o.maju = THREE.MathUtils.clamp(o.maju + (hadir ? dt / 4 : -dt / 5), 0, 1)
-      const tampil = o.maju > 0
-      o.m.g.visible = o.kursi.visible = tampil
-      const duduk = hadir && o.maju === 1
-      o.joran.visible = o.pelampung.visible = o.senar.visible = duduk
+      const q = u.tamu.find((x) => x.slot === i)
       const sx = Math.cos(o.sudut) * (rx + 1), sz = Math.sin(o.sudut) * (rz + 1)
       o.kursi.position.set(sx, 0.25, sz)
-      if (!tampil) return
-      if (o.maju < 1) {
-        // Separuh pertama dari gerbang ke tepi, sisanya menyusuri kolam.
-        const awal = Math.PI / 2
-        const beda = o.sudut - awal > Math.PI ? o.sudut - awal - Math.PI * 2 : o.sudut - awal
-        if (o.maju < 0.4) tuju.set(0, 0, THREE.MathUtils.lerp(rz + 18, rz + 1.6, o.maju / 0.4))
-        else {
-          const k = (o.maju - 0.4) / 0.6, a = awal + beda * k
-          tuju.set(Math.cos(a) * (rx + 1.6 - 0.6 * k), 0, Math.sin(a) * (rz + 1.6 - 0.6 * k))
-        }
-        const dx = tuju.x - o.m.g.position.x, dz = tuju.z - o.m.g.position.z
-        if (dx * dx + dz * dz > 1e-6) o.m.g.rotation.y = Math.atan2(dx, dz)
-        o.m.g.position.copy(tuju)
-        gayaJalan(o.m, t * 9 + i, true)
+      o.kursi.visible = i < u.level * 2 + 2
+      o.m.g.visible = !!q
+      o.joran.visible = o.pelampung.visible = o.senar.visible = o.wadah.visible = false
+      if (!q) { o.id = 0; o.balon.isi(''); return }
+      const g = o.m.g
+      let tx = sx, tz = sz
+      if (q.ke === 'datang' || q.ke === 'antre') {
+        const n = Math.max(0, q.ke === 'antre' ? diLoket.indexOf(q) : diLoket.length)
+        tx = 3; tz = rz + 5.4 + n * 0.85
+      } else if (q.ke === 'ke_timbang' || q.ke === 'antre_timbang' || q.ke === 'timbang') {
+        const n = q.ke === 'ke_timbang' ? diTimbang.length : diTimbang.indexOf(q)
+        tx = -3; tz = rz + 5.4 + n * 0.85
+      } else if (q.ke === 'pulang') { tx = 0.6; tz = rz + 18 }
+      if (o.id !== q.id) {
+        // Tamu baru muncul di gerbang; tamu dari simpanan langsung di tempatnya.
+        o.id = q.id; o.ekor = q.ikan.length; o.ucap = ''
+        if (!dimuat || q.ke !== 'datang') g.position.set(tx, 0, tz)
+        else g.position.set(-0.6, 0, rz + 18)
+      }
+      const jalan = jalanKe(g, tx, tz, Math.min(delta, 0.25))
+      if (q.ucap && q.ucap !== o.ucap) o.ucapT = t
+      o.ucap = q.ucap
+      if (t - o.ucapT > 2.5) o.balon.isi('')
+      else if (q.ucap) o.balon.isi(q.ucap)
+      o.balon.s.position.set(g.position.x, 2.6, g.position.z)
+      o.wadah.visible = q.ikan.length > 0 && q.ke !== 'mancing' && q.ke !== 'timbang' && q.ke !== 'pulang'
+      if (jalan) { gayaJalan(o.m, t * 8 + i, true); return }
+      if (q.ke !== 'mancing') {
+        gayaJalan(o.m, 0, false)
+        g.rotation.y = q.ke === 'pulang' ? 0 : Math.atan2((tx < 0 ? -5 : 5) - tx, rz + 4.2 - tz)
         return
       }
-      o.m.g.position.set(sx, 0, sz)
-      o.m.g.rotation.y = Math.atan2(-sx, -sz)
-      const ekor = u.pemancing[i].ekor
+      o.joran.visible = o.pelampung.visible = o.senar.visible = true
+      g.position.set(sx, 0, sz)
+      g.rotation.y = Math.atan2(-sx, -sz)
       o.pelampung.position.set(Math.cos(o.sudut) * rx * 0.6, -0.14 + Math.sin(t * 2.4 + i) * 0.035, Math.sin(o.sudut) * rz * 0.6)
-      if (ekor > o.ekor) {
+      if (q.ikan.length > o.ekor) {
         o.angkat = t
         lompatan = { t, dari: o.pelampung.position.clone(), ke: new THREE.Vector3(sx, 1.2, sz) }
       }
-      o.ekor = ekor
+      o.ekor = q.ikan.length
       const angkat = Math.max(0, 1 - (t - o.angkat) / 1)
       gayaDuduk(o.m, angkat)
       o.joran.rotation.x = 1.05 - angkat * 0.8
-      o.m.g.updateMatrixWorld(true)
+      g.updateMatrixWorld(true)
       const garis = o.senar.geometry.getAttribute('position') as THREE.BufferAttribute
       const ujung = o.joran.localToWorld(new THREE.Vector3(0, 2.4, 0))
       garis.setXYZ(0, ujung.x, ujung.y, ujung.z)
       garis.setXYZ(1, o.pelampung.position.x, o.pelampung.position.y, o.pelampung.position.z)
       garis.needsUpdate = true
     })
-    if (!u.sisa) tamu.forEach((o) => { o.ekor = 0 })
+    dimuat = true
 
     const isi = total(u.stok)
     ikan.forEach((f, i) => {

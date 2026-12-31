@@ -1,0 +1,35 @@
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import ts from 'typescript'
+const js = ts.transpileModule(readFileSync('src/components/galatama/engine.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const G = await import('data:text/javascript,' + encodeURIComponent(js))
+let seed = 5
+const acak = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+
+// Tutup: tidak ada yang masuk.
+let u = G.tebar(G.tebar(G.AWAL, 0), 1)
+for (let i = 0; i < 200; i++) u = G.langkah(u, acak)
+assert.equal(u.tamu.length, 0)
+
+// Buka: datang, bayar tiket, mancing, timbang, bayar ikan.
+u = G.saklar(u)
+let maks = 0
+for (let i = 0; i < 600; i++) {
+  if (G.total(u.stok) < 10) u = G.tebar(u, 0)
+  u = G.langkah(u, acak)
+  maks = Math.max(maks, u.tamu.length)
+  assert.equal(new Set(u.tamu.map((p) => p.slot)).size, u.tamu.length)
+  assert.ok(u.koin >= 0 && G.total(u.stok) >= 0)
+}
+assert.ok(maks > 0 && maks <= G.kursi(1))
+assert.ok(u.omzetTiket > 0 && u.omzetIkan > 0, 'ada pemasukan')
+for (const n of u.nota) assert.equal(n.bayar, Math.round(n.neto * n.harga))
+
+// Tutup: tidak ada tamu baru, semua keluar, hari bertambah.
+u = G.saklar(u)
+const akhir = u.nomor
+for (let i = 0; i < 300; i++) u = G.langkah(u, acak)
+assert.equal(u.nomor, akhir)
+assert.equal(u.tamu.length, 0)
+assert.equal(u.hari, 2)
+console.log('galatama ok', { koin: u.koin, laporan: u.laporan })
