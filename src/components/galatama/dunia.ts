@@ -949,7 +949,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     pancuran.forEach((m, i) => m.scale.set(1, 0.85 + Math.sin(t * 6 + i) * 0.15, 1))
     hidup(t)
     warga(t, terangKini)
-    mobil.jalan(Math.min(delta, 0.25), kendali.promo ?? [], rz + 8 + 5.7, ujungTrotoar(rx + 4.6) + 8)
+    mobil.jalan(Math.min(delta, 0.25), kendali.promo ?? [], rz + 8 + 5.8, rz + 8 + 8.8, ujungTrotoar(rx + 4.6) + 8)
     const isi = total(u.stok)
     ikan.forEach((f, i) => {
       f.visible = i < isi
