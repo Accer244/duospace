@@ -705,10 +705,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       const jalan = jalanKe(g, tx, tz, Math.min(delta, 0.25))
       // Makin jauh dari pemilik, makin pelan.
       const keras = Math.min(1, 5 / (1 + g.position.distanceTo(p)))
-      if (q.ucap && q.ucap !== o.ucap) {
-        if (q.ucap.includes('mocel')) suara.main('cebur', keras)
-        suara.ucap(q.ucap, keras, /^(Mbak|Bu|Neng)/.test(q.nama) ? 1.4 : 0.75 + (q.id % 4) * 0.1)
-      }
+      if (q.ucap !== o.ucap && q.ucap.includes('mocel')) suara.main('cebur', keras)
       if (q.ke === 'timbang' && q.ditimbang > o.timbang) suara.main('bip', Math.max(0.35, keras))
       o.timbang = q.ke === 'timbang' ? q.ditimbang : 0
       if (q.ucap && q.ucap !== o.ucap) o.ucapT = t

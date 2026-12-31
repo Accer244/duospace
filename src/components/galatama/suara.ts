@@ -1,4 +1,4 @@
-/** Suara Galatama. Efek dibuat langsung dengan WebAudio (tanpa berkas); ucapan NPC memakai suara Indonesia milik perangkat. */
+/** Suara Galatama. Efek dibuat langsung dengan WebAudio (tanpa berkas). NPC tidak bersuara, hanya balon teks. */
 export type Efek = 'klik' | 'langkah' | 'koin' | 'kasir' | 'bip' | 'strike' | 'babon' | 'cebur' | 'buka' | 'tutup' | 'naik' | 'lonceng'
 
 const KUNCI = 'galatama:suara'
@@ -73,7 +73,7 @@ export function buatSuara() {
     }
     void ctx.resume()
   }
-  const sembunyi = () => { if (document.hidden) { void ctx?.suspend(); window.speechSynthesis?.cancel() } else bangunkan() }
+  const sembunyi = () => { if (document.hidden) { void ctx?.suspend() } else bangunkan() }
   addEventListener('pointerdown', bangunkan)
   addEventListener('keydown', bangunkan)
   document.addEventListener('visibilitychange', sembunyi)
@@ -84,29 +84,14 @@ export function buatSuara() {
       nyala = v
       try { localStorage.setItem(KUNCI, v ? '1' : '0') } catch { /* diblokir */ }
       if (v) bangunkan()
-      else { void ctx?.suspend(); window.speechSynthesis?.cancel() }
+      else void ctx?.suspend()
     },
     main(efek: Efek, keras = 1) { if (siap() && keras > 0.02) EFEK[efek](keras) },
-    /** NPC berbicara. Satu per satu; yang bersamaan hanya terdengar sebagai gumaman. */
-    ucap(teks: string, keras: number, nada_: number) {
-      if (!siap() || keras < 0.15) return
-      const s = window.speechSynthesis
-      const suara = s?.getVoices().find((v) => /^(id|in)([-_]|$)/i.test(v.lang))
-      if (suara && !s.speaking && !s.pending) {
-        const u = new SpeechSynthesisUtterance(teks)
-        u.voice = suara; u.lang = suara.lang; u.volume = Math.min(1, keras); u.pitch = nada_; u.rate = 1.05
-        s.speak(u)
-      } else {
-        const suku = Math.min(6, Math.ceil(teks.length / 4))
-        for (let i = 0; i < suku; i++) nada(170 * nada_ + Math.random() * 90, i * 0.09, 0.08, 0.09 * keras, 'sawtooth')
-      }
-    },
     buang() {
       removeEventListener('pointerdown', bangunkan)
       removeEventListener('keydown', bangunkan)
       document.removeEventListener('visibilitychange', sembunyi)
       clearInterval(kicau)
-      window.speechSynthesis?.cancel()
       void ctx?.close()
       ctx = undefined
     },
