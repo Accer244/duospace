@@ -593,13 +593,20 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   let pergi = -99, menunggu = false
 
   // NPC: berjalan dari gerbang ke kursi, memancing, lalu pulang.
-  const BAJU = ['#3d6fb0', '#8a4f9e', '#2f8a5a', '#c9a227', '#b0413e', '#40808f']
+  const BAJU = ['#2563c9', '#c62828', '#2e8b3d', '#f2c230', '#f2f0e8', '#23232b', '#e8649a', '#19a7b5', '#8d5a2b', '#9aa3ad', '#a6d13a', '#1b2a6b']
+  const CELANA = ['#33302b', '#2c3b55', '#4a4038', '#8a7a55', '#5b6168']
+  const TOPI = ['caping', 'kupluk', 'rambut', 'sanggul', 'peci'] as const
   const tali = new THREE.LineBasicMaterial({ color: '#e8eef2', transparent: true, opacity: 0.7 })
   // Sosok NPC dibuat saat dibutuhkan dan dipakai ulang setelah tamunya pulang.
   function buatSosok(i: number, rarity: number) {
     const warna = RARITY[rarity].warna
-    const m = manusia(rarity ? warna : BAJU[(i * 5) % BAJU.length], ['#33302b', '#2c3b55', '#4a4038'][i % 3], i % 3 ? 'caping' : i % 2 ? 'rambut' : 'kupluk')
+    // Nomor tampilan menentukan warna baju, penutup kepala, celana, kulit, dan motif.
+    const m = manusia(BAJU[i % BAJU.length], CELANA[(i * 3 + Math.floor(i / 12)) % CELANA.length], TOPI[i % TOPI.length], ['#c98e66', '#e3b08a', '#96603f'][Math.floor(i / 5) % 3])
     m.g.scale.setScalar(0.92 + ((i * 7) % 10) / 60)
+    const motif = Math.floor(i / 60) // 0 polos, 1 bergaris, 2 berompi
+    const hias = BAJU[(i + 5) % BAJU.length]
+    if (motif === 1) for (const y of [1.12, 1.32]) pasang(m.badan, tabung(0.26, 0.26, 0.07, 16), hias, 0, y, 0).scale.z = 0.74
+    if (motif === 2) for (const s of [-1, 1]) pasang(m.badan, kotak(0.15, 0.55, 0.42), hias, s * 0.19, 1.22, 0)
     const joran = new THREE.Group()
     joran.position.set(0.2, 0.85, 0.35)
     pasang(joran, tabung(0.012, 0.035, 2.4, 6), bahan('#1c1c1c', 0.3, 0.5), 0, 1.2, 0)
@@ -622,11 +629,10 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     pasang(wadah, new THREE.TorusGeometry(0.15, 0.012, 6, 16, Math.PI), '#c7ccd1', 0, -0.15, 0)
     pasang(wadah, tabung(0.16, 0.12, 0.24), '#2f6f46', 0, -0.27, 0)
     m.lengan[1].add(wadah)
-    return { m, joran, pelampung, senar, kursi, balon, label, rarity, wadah, ekor: 0, angkat: -9, ucap: '', ucapT: -9, timbang: 0 }
+    return { m, joran, pelampung, senar, kursi, balon, label, wadah, ekor: 0, angkat: -9, ucap: '', ucapT: -9, timbang: 0 }
   }
   type Sosok = ReturnType<typeof buatSosok>
-  const aktif = new Map<number, Sosok>(), cadangan: Sosok[][] = RARITY.map(() => [])
-  let dibuat = 0
+  const aktif = new Map<number, Sosok>()
 
   /** Melangkah ke tujuan tanpa memotong kolam. Mengembalikan true bila masih berjalan. */
   function jalanKe(o: THREE.Object3D, x: number, z: number, dt: number) {
@@ -799,16 +805,14 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     const hadir = new Set(u.tamu.map((q) => q.id))
     for (const [id, o] of aktif) {
       if (hadir.has(id)) continue
-      o.m.g.visible = o.joran.visible = o.pelampung.visible = o.senar.visible = false
-      o.balon.isi('')
+      for (const b of [o.m.g, o.pelampung, o.senar, o.balon.s]) { scene.remove(b); buang(b) }
       aktif.delete(id)
-      cadangan[o.rarity].push(o)
     }
     u.tamu.forEach((q) => {
       let o = aktif.get(q.id)
       const baru = !o
       const rarity = KARAKTER[q.kar ?? 0]?.rarity ?? 0
-      if (!o) { o = cadangan[rarity].pop() ?? buatSosok(dibuat++, rarity); aktif.set(q.id, o) }
+      if (!o) { o = buatSosok(q.rupa ?? q.id % 180, rarity); aktif.set(q.id, o) }
       o.label.isi(rarity >= 2 ? q.nama : '', RARITY[rarity].warna, '#1b1206')
       const i = q.id
       // Sebagian tamu duduk di jalan antar kolam, menghadap kolam kiri atau kanan.

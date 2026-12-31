@@ -13,17 +13,19 @@ export function pasang(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: T
 export type Manusia = { g: THREE.Group; badan: THREE.Group; paha: THREE.Group[]; betis: THREE.Group[]; lengan: THREE.Group[] }
 
 /** Orang dengan sendi pinggul, lutut, dan bahu supaya bisa berjalan dan duduk. Menghadap +z. */
-export function manusia(baju: string, celana: string, topi: 'caping' | 'kupluk' | 'rambut'): Manusia {
+export function manusia(baju: string, celana: string, topi: 'caping' | 'kupluk' | 'rambut' | 'sanggul' | 'peci', warnaKulit = '#c98e66'): Manusia {
   const g = new THREE.Group()
   const badan = new THREE.Group()
   g.add(badan)
-  const kulit = bahan('#c98e66', 0.65), kain = bahan(baju), jins = bahan(celana), sepatu = bahan('#2a2320', 0.5)
+  const kulit = bahan(warnaKulit, 0.65), kain = bahan(baju), jins = bahan(celana), sepatu = bahan('#2a2320', 0.5)
   pasang(badan, new THREE.CapsuleGeometry(0.25, 0.42, 6, 14), kain, 0, 1.22, 0).scale.z = 0.72
   pasang(badan, new THREE.CylinderGeometry(0.08, 0.09, 0.14, 10), kulit, 0, 1.6, 0)
   pasang(badan, new THREE.SphereGeometry(0.19, 20, 16), kulit, 0, 1.81, 0).scale.y = 1.12
   for (const s of [-1, 1]) pasang(badan, new THREE.SphereGeometry(0.022, 8, 8), '#1d1712', s * 0.07, 1.83, 0.175)
   if (topi === 'caping') pasang(badan, new THREE.ConeGeometry(0.42, 0.22, 24), '#c9a451', 0, 2.05, 0)
+  else if (topi === 'peci') pasang(badan, new THREE.CylinderGeometry(0.17, 0.18, 0.16, 18), '#15151a', 0, 2.0, 0)
   else {
+    if (topi === 'sanggul') pasang(badan, new THREE.SphereGeometry(0.12, 12, 8), '#241a14', 0, 1.98, -0.17)
     pasang(badan, new THREE.SphereGeometry(0.205, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.45), topi === 'kupluk' ? '#a3302a' : '#241a14', 0, 1.85, -0.01)
     if (topi === 'kupluk') pasang(badan, new THREE.BoxGeometry(0.22, 0.03, 0.18), '#a3302a', 0, 1.93, 0.2)
   }

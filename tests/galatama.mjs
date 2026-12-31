@@ -76,3 +76,15 @@ assert.equal(G.izinkanRT(x), x)
 // Belanja saat ia menunggu tidak mengurangi iuran.
 assert.equal(G.izinkanRT({ ...G.AWAL, koin: 300, rt: 5, rtKoin: 1000 }).koin, 100)
 console.log('jam dan Bu RT ok')
+
+// Tampilan: orang yang hadir bersamaan tidak ada yang kembar.
+let y = G.saklar({ ...G.AWAL, level: 15, nama_baik: 100, tiket: 10, koin: 5000, stok: [500, 0, 0, 0, 0, 0] }), ramai = 0
+for (let i = 0; i < 1500; i++) {
+  y = G.langkah(y, acak)
+  if (y.rt) y = G.izinkanRT(y)
+  ramai = Math.max(ramai, y.tamu.length)
+  assert.equal(new Set(y.tamu.map((p) => p.rupa)).size, y.tamu.length)
+  if (y.tamu.length <= 40) assert.equal(new Set(y.tamu.map((p) => p.rupa % 60)).size, y.tamu.length)
+}
+assert.ok(ramai > 30 && ramai < G.RUPA, `ramai ${ramai}`)
+console.log('tampilan ok', ramai)
