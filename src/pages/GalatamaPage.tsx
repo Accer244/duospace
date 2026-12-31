@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, BookOpen, CalendarDays, Coins, Eye, Fish, Lock, Moon, Star, Sun, Sunrise, Sunset, Store, Users, Volume2, VolumeX, X } from 'lucide-react'
-import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, bukaKunci, cariTempat, rupaBaru, izinkanRT, jamTeks, waktu, hargaPerluas, hargaTiket, kapasitas, langkah, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
+import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, bukaKunci, cariTempat, izinkanRT, jamTeks, waktu, hargaPerluas, hargaTiket, kapasitas, langkah, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
 import { NAMA_LEVEL, buatDunia, type Tempat } from '@/components/galatama/dunia'
 import { KARAKTER, MITOS_AWAL, RARITY, namaKarakter } from '@/components/galatama/karakter'
 import { buatSuara, type Suara } from '@/components/galatama/suara'
@@ -28,8 +28,7 @@ function muat(): Usaha {
           namaMitos: Array.isArray(u.namaMitos) ? u.namaMitos.map((n) => n ?? '') : [],
           stok: IKAN.map((_, i) => u.stok[i] ?? 0),
           terbuka: Number.isFinite(lama.terbuka) ? u.terbuka : Math.max(1, ...u.stok.map((n, i) => (n ? i + 1 : 1))),
-          // Tamu dari simpanan lama belum punya nomor tampilan: beri satu per satu agar tidak kembar.
-          tamu: u.tamu.reduce<Usaha['tamu']>((a, p) => [...a, { ...p, ...(Number.isFinite(p.sudut) ? {} : cariTempat([])), jenis: p.jenis ?? p.ikan.map(() => 0), rupa: p.rupa ?? rupaBaru(p.id, a) }], []),
+          tamu: u.tamu.map((p) => ({ ...p, ...(Number.isFinite(p.sudut) ? {} : cariTempat([])), jenis: p.jenis ?? p.ikan.map(() => 0) })),
         }
       : AWAL
   } catch { return AWAL }

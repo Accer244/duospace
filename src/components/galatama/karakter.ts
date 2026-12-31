@@ -14,16 +14,25 @@ const DAFTAR = [
   ['Mbah Pancing', 'Sultan Lele', 'Pendekar Kail'],
   ['Mitos 1', 'Mitos 2', 'Mitos 3'], // nama bawaan; diganti pemilik lewat menu Koleksi
 ]
-export const KARAKTER = DAFTAR.flatMap((nama, rarity) => nama.map((n) => ({ nama: n, rarity })))
+// Tambahan sesudah 31 karakter pertama; ditaruh di belakang agar nomor lama tidak bergeser.
+const TAMBAHAN = [
+  ['Kang Ujang', 'Mas Bejo', 'Pak Slamet', 'Bang Togar', 'Cak Paijo', 'Uda Fajar', 'Om Beni', 'Mbak Wati', 'Bu Tejo', 'Neng Lilis', 'Pak Harto', 'Mas Gilang', 'Kang Maman', 'Bang Ucok', 'Daeng Aco', 'Bli Made', 'Koh Aliong', 'Mas Parno', 'Pak Jarwo', 'Aa Iwan', 'Mbak Dewi', 'Bu Ningsih', 'Teh Euis', 'Mas Tukiman', 'Bang Rojali', 'Pak Sabar', 'Cak Mamat', 'Kang Entis', 'Om Frans', 'Lae Binsar', 'Mas Yanto', 'Pak Guru', 'Mbak Lastri', 'Bu Jamu', 'Neng Sari', 'Bang Jali', 'Pak Ogah', 'Mas Kribo'],
+  ['Tukang Bakso', 'Tukang Parkir', 'Pak Satpam', 'Mas Barista', 'Bang Cukur', 'Pak Tani', 'Nelayan Joko', 'Tukang Sayur', 'Mas Bengkel', 'Pak Pos', 'Bu Bidan', 'Mas Kurir', 'Tukang Es Doger', 'Pak Hansip', 'Mbak Penjahit', 'Kang Cilok', 'Pak Sopir Truk', 'Mas Fotografer', 'Tukang Kayu', 'Pak Mantri', 'Bu Kantin', 'Mas Vlogger', 'Kang Siomay', 'Pak Ustaz', 'Mbak Apoteker', 'Bang Tambal Ban', 'Tukang Sate'],
+  ['Juragan Sapi', 'Juragan Empang', 'Pak Lurah', 'Pak Camat', 'Raja Strike', 'Ratu Galatama', 'Si Mata Elang', 'Mister Umpan', 'Kapten Timbangan', 'Dokter Lele', 'Profesor Pelet', 'Jagoan Kampung', 'Bos Tambak', 'Si Anti Boncos', 'Nyonya Kolam', 'Panglima Senar', 'Detektif Ikan'],
+  ['Mbah Jenggot', 'Nyai Umpan', 'Sultan Patin', 'Raja Gurame', 'Ratu Ikan Mas', 'Maestro Joran', 'Kakek Seribu Strike', 'Pendekar Pelampung', 'Datuk Kolam', 'Empu Kail', 'Si Pawang Lele', 'Jawara Babon'],
+]
+export const KARAKTER = [DAFTAR, TAMBAHAN].flatMap((d) => d.flatMap((nama, rarity) => nama.map((n) => ({ nama: n, rarity }))))
 export const MITOS_AWAL = KARAKTER.findIndex((k) => k.rarity === 4)
 export const namaKarakter = (i: number, mitos: string[]) => (KARAKTER[i].rarity === 4 ? mitos[i - MITOS_AWAL]?.trim() : '') || KARAKTER[i].nama
 
-/** Undi rarity, lalu karakternya. Karakter istimewa tidak muncul dobel di waktu yang sama. */
+/** Undi rarity, lalu karakternya. Satu karakter tidak pernah hadir dua kali sekaligus, jadi tidak ada yang kembar. */
 export function undiKarakter(hadir: (number | undefined)[], acak: () => number) {
   let r = acak() * 100
   const rarity = Math.max(0, RARITY.findIndex((x) => (r -= x.peluang) < 0))
-  const semua = KARAKTER.map((k, i) => ({ ...k, i }))
-  let pool = semua.filter((k) => k.rarity === rarity && (!rarity || !hadir.includes(k.i)))
-  if (!pool.length) pool = semua.filter((k) => !k.rarity)
-  return pool[Math.min(pool.length - 1, Math.floor(acak() * pool.length))].i
+  const bebas = KARAKTER.map((k, i) => ({ ...k, i })).filter((k) => !hadir.includes(k.i))
+  let pool = bebas.filter((k) => k.rarity === rarity)
+  if (!pool.length) pool = bebas.filter((k) => !k.rarity)
+  if (!pool.length) pool = bebas
+  // Semua sedang hadir (praktis mustahil): pakai karakter pertama.
+  return pool[Math.min(pool.length - 1, Math.floor(acak() * pool.length))]?.i ?? 0
 }

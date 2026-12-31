@@ -77,14 +77,16 @@ assert.equal(G.izinkanRT(x), x)
 assert.equal(G.izinkanRT({ ...G.AWAL, koin: 300, rt: 5, rtKoin: 1000 }).koin, 100)
 console.log('jam dan Bu RT ok')
 
-// Tampilan: orang yang hadir bersamaan tidak ada yang kembar.
-let y = G.saklar({ ...G.AWAL, level: 15, nama_baik: 100, tiket: 10, koin: 5000, stok: [500, 0, 0, 0, 0, 0] }), ramai = 0
-for (let i = 0; i < 1500; i++) {
+// 125 karakter: nama beda, tampilan beda, nomor lama tidak bergeser, tidak pernah hadir dobel.
+assert.equal(G.KARAKTER.length, 125)
+assert.equal(new Set(G.KARAKTER.map((k) => k.nama)).size, 125)
+assert.equal(new Set(G.KARAKTER.map((_, i) => `${i % 12}-${i % 5}-${Math.floor(i / 60)}`)).size, 125)
+assert.deepEqual([G.KARAKTER[0].nama, G.KARAKTER[25].nama, G.MITOS_AWAL, G.KARAKTER[30].rarity], ['Bang Jago', 'Mbah Pancing', 28, 4])
+assert.deepEqual([0, 1, 2, 3, 4].map((r) => G.KARAKTER.filter((k) => k.rarity === r).length), [50, 35, 22, 15, 3])
+let y = G.saklar({ ...G.AWAL, level: 15, nama_baik: 100, tiket: 10, koin: 5000, stok: [500, 0, 0, 0, 0, 0] })
+for (let i = 0; i < 3000; i++) {
   y = G.langkah(y, acak)
   if (y.rt) y = G.izinkanRT(y)
-  ramai = Math.max(ramai, y.tamu.length)
-  assert.equal(new Set(y.tamu.map((p) => p.rupa)).size, y.tamu.length)
-  if (y.tamu.length <= 40) assert.equal(new Set(y.tamu.map((p) => p.rupa % 60)).size, y.tamu.length)
+  assert.equal(new Set(y.tamu.map((p) => p.kar)).size, y.tamu.length)
 }
-assert.ok(ramai > 30 && ramai < G.RUPA, `ramai ${ramai}`)
-console.log('tampilan ok', ramai)
+console.log('125 karakter ok, muncul:', Object.keys(y.koleksi).length)

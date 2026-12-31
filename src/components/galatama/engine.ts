@@ -22,7 +22,6 @@ export const WADAH = 0.3 // berat keranjang kosong (kg)
 export type Keadaan = 'datang' | 'antre' | 'ke_kursi' | 'mancing' | 'ke_timbang' | 'antre_timbang' | 'timbang' | 'pulang'
 export type Tamu = {
   id: number; nama: string; ke: Keadaan; kar?: number
-  rupa?: number // nomor tampilan, tidak sama dengan orang lain yang sedang hadir
   sudut: number; jarak: number // tempat duduk di tepi kolam, dipilih acak
   t: number // detik tersisa pada keadaan ini
   dompet: number; jago: number; paket: number; hargaKg: number
@@ -104,14 +103,6 @@ export function cariTempat(lain: { sudut: number }[], acak = Math.random) {
   return { sudut, jarak: 0.7 + acak() * 0.9 }
 }
 
-export const RUPA = 180
-/** Tampilan yang belum dipakai. Didahulukan yang pasangan warna baju + penutup kepalanya (rupa % 60) juga belum ada. */
-export function rupaBaru(nomor: number, hadir: { rupa?: number }[]) {
-  const urut = Array.from({ length: RUPA }, (_, k) => (nomor * 37 + k) % RUPA)
-  return urut.find((c) => hadir.every((p) => p.rupa === undefined || p.rupa % 60 !== c % 60))
-    ?? urut.find((c) => hadir.every((p) => p.rupa !== c)) ?? urut[0]
-}
-
 const pilih = <T,>(a: readonly T[], acak: () => number) => a[Math.min(a.length - 1, Math.floor(acak() * a.length))]
 
 /** Satu detik permainan. `bantu` = pemilik sedang berdiri di loket/timbangan sehingga antrean lebih cepat. */
@@ -132,7 +123,7 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
     else if (KARAKTER[kar].rarity >= 3) laporan = `${r.nama} datang: ${nama}!`
     koleksi = { ...koleksi, [kar]: (koleksi[kar] ?? 0) + 1 }
     if (tamu.some((p) => p.nama === nama)) nama += ` ${nomor + 1}`
-    tamu.push({ id: ++nomor, ...cariTempat(tamu, acak), nama, kar, rupa: rupaBaru(nomor, tamu), ke: 'datang', t: 7 + Math.floor(acak() * 4), // cukup lama untuk lewat gerbang sampai loket
+    tamu.push({ id: ++nomor, ...cariTempat(tamu, acak), nama, kar, ke: 'datang', t: 7 + Math.floor(acak() * 4), // cukup lama untuk lewat gerbang sampai loket
       dompet: 25 + r.dompet + Math.floor(acak() * 90), jago: (0.7 + acak() * 0.7) * r.jago, paket: 0, hargaKg: u.hargaKg, ikan: [], jenis: [], ditimbang: 0, ucap: '' })
   }
 

@@ -600,7 +600,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   // Sosok NPC dibuat saat dibutuhkan dan dipakai ulang setelah tamunya pulang.
   function buatSosok(i: number, rarity: number) {
     const warna = RARITY[rarity].warna
-    // Nomor tampilan menentukan warna baju, penutup kepala, celana, kulit, dan motif.
+    // Nomor karakter (0-124) menentukan warna baju, penutup kepala, celana, kulit, dan motif.
     const m = manusia(BAJU[i % BAJU.length], CELANA[(i * 3 + Math.floor(i / 12)) % CELANA.length], TOPI[i % TOPI.length], ['#c98e66', '#e3b08a', '#96603f'][Math.floor(i / 5) % 3])
     m.g.scale.setScalar(0.92 + ((i * 7) % 10) / 60)
     const motif = Math.floor(i / 60) // 0 polos, 1 bergaris, 2 berompi
@@ -812,7 +812,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       let o = aktif.get(q.id)
       const baru = !o
       const rarity = KARAKTER[q.kar ?? 0]?.rarity ?? 0
-      if (!o) { o = buatSosok(q.rupa ?? q.id % 180, rarity); aktif.set(q.id, o) }
+      if (!o) { o = buatSosok(q.kar ?? 0, rarity); aktif.set(q.id, o) }
       o.label.isi(rarity >= 2 ? q.nama : '', RARITY[rarity].warna, '#1b1206')
       const i = q.id
       // Sebagian tamu duduk di jalan antar kolam, menghadap kolam kiri atau kanan.
