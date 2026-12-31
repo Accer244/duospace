@@ -8,7 +8,9 @@ import '@/components/galatama/galatama.css'
 
 const KUNCI = 'galatama:usaha'
 const JUDUL: Record<Tempat, string> = { toko: 'Toko Ikan', loket: 'Loket Tiket', timbang: 'Timbangan', kantor: 'Perluasan Kolam' }
-const BONUS = ['2 kolam, menara pantau, atap gelap', '3 kolam, aula utama, umbul-umbul biru', '6 kolam dan aula lebih besar', '8 kolam, menara pantau, lampu hias, parkir mobil']
+const BONUS = ['2 kolam dan menara pantau', '3 kolam dan aula utama', 'warung kopi berpayung', 'parkiran mobil dan lampu hias', 'taman air mancur bertingkat',
+  'panggung dangdut', 'taman bermain anak', 'podium juara dan piala', 'patung lele emas raksasa', 'tribun penonton', 'bianglala berputar',
+  'helipad dan helikopter', 'balon udara', 'pesta kembang api']
 
 function muat(): Usaha {
   try {
@@ -194,7 +196,13 @@ export function GalatamaPage() {
           {panel === 'kantor' && (
             <>
               <p>Lv {u.level}: {NAMA_LEVEL[u.level - 1]}. {u.level < MAX ? `Berikutnya ${NAMA_LEVEL[u.level]}: ${BONUS[u.level - 1]}.` : 'Sudah level tertinggi.'}</p>
-              {jalan && <p>Tutup galatama dan tunggu kosong sebelum memperluas.</p>}
+              {u.buka && u.level < MAX && (
+                <>
+                  <p>Perluasan hanya bisa saat galatama tutup dan kosong.</p>
+                  <button type="button" className="gl-btn gl-toko" onClick={() => setU(saklar(u))}><span>Tutup galatama</span></button>
+                </>
+              )}
+              {!u.buka && jalan && <p>Menunggu {u.tamu.length} orang selesai dan pulang. Tombol aktif setelah kosong.</p>}
               <button type="button" className="gl-btn gl-toko" disabled={jalan || u.level >= MAX || u.koin < hargaPerluas(u.level)} onClick={() => { setU(perluas(u)); setPanel(null) }}>
                 <span>Perluas kolam</span><b>{u.level >= MAX ? 'Maks' : `${hargaPerluas(u.level)} koin`}</b>
               </button>

@@ -14,7 +14,7 @@ export const PAKET = [
   { nama: 'Reguler', detik: 70, kali: 1.6 },
   { nama: 'Puas', detik: 100, kali: 2.2 },
 ] as const
-export const MAX = 5
+export const MAX = 15
 export const BELI = 5 // jumlah ekor sekali tebar
 export const WADAH = 0.3 // berat keranjang kosong (kg)
 export const SAPAAN = ['Bang', 'Mas', 'Pak', 'Kang', 'Om', 'Cak', 'Uda', 'Mbak', 'Bu', 'Neng']
