@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BookOpen, CalendarDays, Coins, Eye, Fish, Lock, Star, Store, Users, Volume2, VolumeX, X } from 'lucide-react'
-import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, bukaKunci, cariTempat, hargaPerluas, hargaTiket, kapasitas, langkah, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
+import { ArrowLeft, BookOpen, CalendarDays, Coins, Eye, Fish, Lock, Moon, Star, Sun, Sunrise, Sunset, Store, Users, Volume2, VolumeX, X } from 'lucide-react'
+import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, bukaKunci, cariTempat, izinkanRT, jamTeks, waktu, hargaPerluas, hargaTiket, kapasitas, langkah, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
 import { NAMA_LEVEL, buatDunia, type Tempat } from '@/components/galatama/dunia'
 import { KARAKTER, MITOS_AWAL, RARITY, namaKarakter } from '@/components/galatama/karakter'
 import { buatSuara, type Suara } from '@/components/galatama/suara'
@@ -9,6 +9,7 @@ import '@/components/galatama/galatama.css'
 
 const KUNCI = 'galatama:usaha'
 const JUDUL: Record<Tempat, string> = { toko: 'Toko Ikan', loket: 'Loket Tiket', timbang: 'Timbangan', kantor: 'Perluasan Kolam' }
+const IKON_WAKTU = { Pagi: Sunrise, Siang: Sun, Sore: Sunset, Malam: Moon }
 const BONUS = ['2 kolam dan menara pantau', '3 kolam dan aula utama', 'warung kopi berpayung', 'parkiran mobil dan lampu hias', 'taman air mancur bertingkat',
   'panggung dangdut', 'taman bermain anak', 'podium juara dan piala', 'patung lele emas raksasa', 'tribun penonton', 'bianglala berputar',
   'helipad dan helikopter', 'balon udara', 'pesta kembang api']
@@ -17,10 +18,11 @@ function muat(): Usaha {
   try {
     const lama = JSON.parse(localStorage.getItem(KUNCI) ?? '{}') as Partial<Usaha>
     const u = { ...AWAL, ...lama }
-    const sah = [u.koin, u.level, u.tiket, u.hargaKg, u.nama_baik, u.hari, u.detik].every(Number.isFinite)
+    const sah = [u.koin, u.level, u.tiket, u.hargaKg, u.nama_baik, u.hari, u.detik, u.menit, u.tagih, u.rt, u.rtKoin].every(Number.isFinite)
     return sah && u.level >= 1 && u.level <= MAX && Array.isArray(u.stok) && Array.isArray(u.tamu) && Array.isArray(u.nota)
       ? {
           ...u,
+          tagih: Number.isFinite(lama.tagih) ? u.tagih : u.hari + 2,
           // Simpanan lama: lengkapi jenis ikan baru; jenis yang sudah ada stoknya dianggap terbuka.
           koleksi: u.koleksi && typeof u.koleksi === 'object' ? u.koleksi : {},
           namaMitos: Array.isArray(u.namaMitos) ? u.namaMitos.map((n) => n ?? '') : [],
@@ -53,11 +55,19 @@ export function GalatamaPage() {
   }, [u])
   const posisi = useRef<Tempat | null>(null)
   const jalan = u.buka || u.tamu.length > 0
+  // Jam selalu berjalan selama halaman terlihat, juga saat galatama tutup.
   useEffect(() => {
-    if (!jalan) return
-    const id = setInterval(() => setU((s) => langkah(s, Math.random, { loket: posisi.current === 'loket', timbang: posisi.current === 'timbang' })), 1000)
+    const id = setInterval(() => {
+      if (!document.hidden) setU((s) => langkah(s, Math.random, { loket: posisi.current === 'loket', timbang: posisi.current === 'timbang' }))
+    }, 1000)
     return () => clearInterval(id)
-  }, [jalan])
+  }, [])
+  const [kabarRT, setKabarRT] = useState('')
+  useEffect(() => {
+    if (!kabarRT) return
+    const id = setTimeout(() => setKabarRT(''), 5000)
+    return () => clearTimeout(id)
+  }, [kabarRT])
   useEffect(() => {
     const s = buatSuara()
     setSuara(s)
@@ -71,13 +81,14 @@ export function GalatamaPage() {
   useEffect(() => {
     const a = lalu.current
     lalu.current = u
+    if (a.rt && !u.rt) setKabarRT(u.laporan)
     if (!suara || a === u) return
     if (u.omzetTiket > a.omzetTiket) suara.main('koin', 0.7)
     if (u.nota[0] && u.nota[0] !== a.nota[0]) suara.main('kasir', 0.8)
     if (u.buka !== a.buka) suara.main(u.buka ? 'buka' : 'tutup')
     if (total(u.stok) > total(a.stok)) suara.main('cebur', 0.8)
     if (u.level > a.level) suara.main('naik')
-    if (u.hari > a.hari) suara.main('lonceng')
+    if (u.hari > a.hari || (u.rt && !a.rt)) suara.main('lonceng')
   }, [u, suara])
   // Panel terbuka: hentikan stik yang mungkin masih tertahan.
   useEffect(() => { if (panel || buku) geser(0, 0) }, [panel, buku])
@@ -105,6 +116,7 @@ export function GalatamaPage() {
     </label>
   )
 
+  const IkonWaktu = IKON_WAKTU[waktu(u.menit)]
   const sedang = u.tamu.find((p) => p.ke === 'timbang')
 
   return (
@@ -118,6 +130,7 @@ export function GalatamaPage() {
           <span className="gl-panel gl-chip" title="Ikan di kolam"><Fish />{ada}/{kapasitas(u.level)}</span>
           <span className="gl-panel gl-chip" title="Nama baik"><Star />{u.nama_baik}</span>
           <span className="gl-panel gl-chip" title="Hari"><CalendarDays />{u.hari}</span>
+          <span className="gl-panel gl-chip" title="Jam"><IkonWaktu />{waktu(u.menit)} {jamTeks(u.menit)}</span>
           <span className="gl-panel gl-chip" title="Pemancing di dalam"><Users />{u.tamu.length}</span>
           <button type="button" className={`gl-btn gl-saklar ${u.buka ? 'gl-buka' : 'gl-tutup'}`} aria-pressed={u.buka} onClick={() => setU(saklar(u))}>
             <Store />{u.buka ? 'BUKA' : 'TUTUP'}
@@ -132,8 +145,16 @@ export function GalatamaPage() {
             {bunyi ? <Volume2 /> : <VolumeX />}
           </button>
         </div>
-        <p className="gl-panel gl-laporan" role="status">Lv {u.level} {NAMA_LEVEL[u.level - 1]}. {u.laporan}</p>
+        <p className="gl-panel gl-laporan" role="status">Lv {u.level} {NAMA_LEVEL[u.level - 1]}. {u.laporan} Iuran berikutnya: hari {u.tagih}.</p>
       </div>
+
+      {u.rt > 0 ? (
+        <section className="gl-panel gl-rt" role="alertdialog" aria-label="Bu RT Dindin di gerbang">
+          <h2>Bu RT Dindin di gerbang</h2>
+          <p>Izinkan masuk dalam <b>{u.rt} detik</b>. Iuran 20% = {Math.round(u.rtKoin * 0.2)} koin, kalau terlambat 50% = {Math.round(u.rtKoin * 0.5)} koin.</p>
+          <button type="button" className="gl-btn gl-buka" onClick={() => setU(izinkanRT)}>Izinkan masuk</button>
+        </section>
+      ) : kabarRT && <p className="gl-panel gl-rt" role="status">{kabarRT}</p>}
 
       {!panel && !buku && (
         <>

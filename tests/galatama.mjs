@@ -39,7 +39,7 @@ const akhir = u.nomor
 for (let i = 0; i < 300; i++) u = G.langkah(u, acak)
 assert.equal(u.nomor, akhir)
 assert.equal(u.tamu.length, 0)
-assert.equal(u.hari, 2)
+assert.ok(u.hari > 1, 'hari berjalan mengikuti jam')
 console.log('galatama ok', { maks, koin: u.koin, laporan: u.laporan })
 
 // Koleksi: yang datang tercatat; rarity istimewa tidak dobel; nama mitos dari pemilik.
@@ -51,3 +51,28 @@ assert.equal(G.namaKarakter(mitos, ['  ']), 'Mitos 1')
 assert.equal(G.KARAKTER[G.undiKarakter([], () => 0.999)].rarity, 4)
 assert.equal(G.KARAKTER[G.undiKarakter([mitos, mitos + 1, mitos + 2], () => 0.999)].rarity, 0)
 console.log('koleksi ok')
+
+// Jam: empat waktu, ganti hari lewat tengah malam.
+assert.deepEqual([360, 720, 960, 1200, 120].map(G.waktu), ['Pagi', 'Siang', 'Sore', 'Malam', 'Malam'])
+assert.equal(G.jamTeks(485), '08:05')
+assert.equal(G.langkah({ ...G.AWAL, menit: 1436 }, acak).hari, 2)
+// Bu RT datang hari ke-3 jam 08.00, lalu tiap 2 hari.
+let w = { ...G.AWAL, koin: 1000 }, datang = []
+for (let i = 0; i < 360 * 7; i++) {
+  w = G.langkah(w, acak)
+  if (w.rt === 20) { datang.push([w.hari, w.menit]); w = G.izinkanRT(w) }
+}
+assert.deepEqual(datang, [[3, 480], [5, 480], [7, 480]])
+assert.equal(w.koin, 512) // 1000 -> 800 -> 640 -> 512
+// 19 detik masih menunggu, detik ke-20 kena 50%.
+let x = G.langkah({ ...G.AWAL, koin: 1000, hari: 3, menit: 476 }, acak)
+assert.equal(x.rt, 20)
+for (let i = 0; i < 19; i++) x = G.langkah(x, acak)
+assert.equal(x.rt, 1)
+assert.equal(x.koin, 1000)
+x = G.langkah(x, acak)
+assert.deepEqual([x.rt, x.koin, x.iuran], [0, 500, 50])
+assert.equal(G.izinkanRT(x), x)
+// Belanja saat ia menunggu tidak mengurangi iuran.
+assert.equal(G.izinkanRT({ ...G.AWAL, koin: 300, rt: 5, rtKoin: 1000 }).koin, 100)
+console.log('jam dan Bu RT ok')

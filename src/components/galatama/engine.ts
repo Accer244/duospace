@@ -29,6 +29,8 @@ export type Tamu = {
 }
 export type Nota = { nama: string; ekor: number; bruto: number; neto: number; harga: number; bayar: number }
 export type Usaha = {
+  menit: number // jam permainan, dihitung dari 00:00
+  tagih: number; rt: number; rtKoin: number; iuran: number // Bu RT: hari datang berikutnya, sisa detik menunggu, koin saat ia datang, persen terakhir
   koin: number; stok: number[]; terbuka: number; level: number; nama_baik: number; tiket: number; hargaKg: number
   hari: number; buka: boolean; detik: number; nomor: number; tamu: Tamu[]; nota: Nota[]
   omzetTiket: number; omzetIkan: number; dilayani: number; laporan: string
@@ -37,8 +39,22 @@ export type Usaha = {
 export const AWAL: Usaha = {
   koin: 500, stok: IKAN.map(() => 0), terbuka: 1, level: 1, nama_baik: 50, tiket: 30, hargaKg: 22, hari: 1, buka: false, detik: 0, nomor: 0,
   tamu: [], nota: [], omzetTiket: 0, omzetIkan: 0, dilayani: 0, laporan: 'Tebar ikan dulu, lalu buka galatama.',
-  koleksi: {}, namaMitos: [],
+  koleksi: {}, namaMitos: [], menit: 360, tagih: 3, rt: 0, rtKoin: 0, iuran: 0,
 }
+
+export const MENIT_PER_DETIK = 4 // sehari penuh = 6 menit nyata
+export const JAM_RT = 8 * 60
+export const TUNGGU_RT = 20
+export const waktu = (menit: number) => (menit < 300 || menit >= 1080 ? 'Malam' : menit < 660 ? 'Pagi' : menit < 900 ? 'Siang' : 'Sore')
+export const jamTeks = (menit: number) => `${String(Math.floor(menit / 60)).padStart(2, '0')}:${String(menit % 60).padStart(2, '0')}`
+
+/** Bu RT mengambil persen dari koin yang dimiliki saat ia datang, jadi belanja sambil menunggu tidak mengurangi iuran. */
+function bayarRT(u: Usaha, persen: 20 | 50): Usaha {
+  const bayar = Math.min(u.koin, Math.round((u.rtKoin * persen) / 100))
+  return { ...u, koin: u.koin - bayar, rt: 0, rtKoin: 0, iuran: persen,
+    laporan: persen === 20 ? `Bu RT Dindin masuk. Iuran 20%: ${bayar} koin.` : `Bu RT Dindin terlalu lama menunggu. Iuran 50%: ${bayar} koin.` }
+}
+export const izinkanRT = (u: Usaha) => (u.rt > 0 ? bayarRT(u, 20) : u)
 
 export const total = (stok: number[]) => stok.reduce((a, b) => a + b, 0)
 export const kapasitas = (level: number) => level * 40
@@ -91,7 +107,8 @@ const pilih = <T,>(a: readonly T[], acak: () => number) => a[Math.min(a.length -
 
 /** Satu detik permainan. `bantu` = pemilik sedang berdiri di loket/timbangan sehingga antrean lebih cepat. */
 export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; timbang?: boolean } = {}): Usaha {
-  if (!u.buka && !u.tamu.length) return u
+  const menit = (u.menit + MENIT_PER_DETIK) % 1440
+  const hari = u.hari + (menit < u.menit ? 1 : 0)
   let { koin, nama_baik, omzetTiket, omzetIkan, dilayani, nomor, laporan, nota, koleksi } = u
   const stok = [...u.stok]
   let tamu = u.tamu.map((p) => ({ ...p, t: Math.max(0, p.t - 1), ikan: [...p.ikan], jenis: [...p.jenis] }))
@@ -177,10 +194,14 @@ export function langkah(u: Usaha, acak = Math.random, bantu: { loket?: boolean; 
   }
   tamu = tamu.filter((p) => p.ke !== 'pulang' || p.t > 0)
 
-  let hari = u.hari
   if (!u.buka && !tamu.length && omzetTiket + omzetIkan > 0) {
     laporan = `Tutup buku hari ${hari}: ${dilayani} pemancing, tiket ${omzetTiket} + ikan ${omzetIkan} koin.`
-    hari++; omzetTiket = omzetIkan = dilayani = 0
+    omzetTiket = omzetIkan = dilayani = 0
   }
-  return { ...u, koin, stok, nama_baik, tamu, nota, omzetTiket, omzetIkan, dilayani, nomor, laporan, koleksi, hari, detik: u.detik + 1 }
+  const baru = { ...u, koin, stok, nama_baik, tamu, nota, omzetTiket, omzetIkan, dilayani, nomor, laporan, koleksi, hari, menit, detik: u.detik + 1 }
+  if (u.rt > 1) return { ...baru, rt: u.rt - 1 }
+  if (u.rt === 1) return bayarRT(baru, 50)
+  if (hari >= u.tagih && menit >= JAM_RT)
+    return { ...baru, rt: TUNGGU_RT, rtKoin: koin, tagih: hari + 2, laporan: 'Tok tok! Bu RT Dindin menunggu di gerbang.' }
+  return baru
 }

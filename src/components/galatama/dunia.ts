@@ -580,6 +580,18 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   const pemain = manusia('#d9542b', '#27364f', 'kupluk')
   scene.add(pemain.g)
 
+  // Bu RT Dindin: menunggu di luar palang, masuk bila diizinkan, lalu pulang.
+  const bu = manusia('#7a2f8f', '#3a2a44', 'rambut')
+  pasang(bu.badan, new THREE.SphereGeometry(0.12, 12, 8), '#241a14', 0, 1.98, -0.17)
+  const namaBu = teksHidup(2.1), ucapBu = teksHidup(2.3)
+  namaBu.isi('Bu RT Dindin', '#7a2f8f', '#ffffff')
+  namaBu.s.position.y = 2.35
+  ucapBu.s.position.y = 2.85
+  bu.g.add(namaBu.s, ucapBu.s)
+  bu.g.visible = false
+  scene.add(bu.g)
+  let pergi = -99, menunggu = false
+
   // NPC: berjalan dari gerbang ke kursi, memancing, lalu pulang.
   const BAJU = ['#3d6fb0', '#8a4f9e', '#2f8a5a', '#c9a227', '#b0413e', '#40808f']
   const tali = new THREE.LineBasicMaterial({ color: '#e8eef2', transparent: true, opacity: 0.7 })
@@ -701,15 +713,26 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     const u = baca()
     if (u.level !== level) { bangun(u.level); matahari = -1 }
 
-    // Selama buka, hari berjalan dari pagi ke sore lalu kembali (5 menit sekali putar).
-    const hari = u.buka ? Math.round((1 - Math.abs(((u.detik % 300) / 150) - 1)) * 100) / 100 : 0
-    if (Math.abs(hari - matahari) > 0.001) {
-      matahari = hari
-      arahSurya.setFromSphericalCoords(1, THREE.MathUtils.degToRad(48 + hari * 36), THREE.MathUtils.degToRad(35 - hari * 90))
+    // Cahaya mengikuti jam permainan: matahari terbit 05.30, tenggelam 18.30.
+    if (u.menit !== matahari) {
+      matahari = u.menit
+      const lintas = (u.menit - 330) / 780
+      const tinggiSurya = lintas > 0 && lintas < 1 ? Math.sin(lintas * Math.PI) * 58 : -8
+      const terang = THREE.MathUtils.clamp((tinggiSurya + 2) / 20, 0, 1)
+      const jingga = THREE.MathUtils.clamp(1 - tinggiSurya / 35, 0, 1) * terang
+      const azimut = THREE.MathUtils.degToRad(80 - THREE.MathUtils.clamp(lintas, 0, 1) * 160)
+      arahSurya.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - tinggiSurya), azimut)
       lu.sunPosition.value.copy(arahSurya)
+      // Malam: lampu arah menjadi cahaya bulan dari atas.
+      if (terang === 0) arahSurya.setFromSphericalCoords(1, THREE.MathUtils.degToRad(35), 0.6)
       air!.material.uniforms.sunDirection.value.copy(arahSurya)
+      air!.material.uniforms.sunColor.value.set('#3a4a70').lerp(new THREE.Color('#fff0d0'), terang)
       sun.position.copy(arahSurya).multiplyScalar(50)
-      sun.color.set('#fff0d4').lerp(new THREE.Color('#ff9d52'), hari)
+      sun.color.set('#93aaff').lerp(new THREE.Color('#fff0d4'), terang).lerp(new THREE.Color('#ff9d52'), jingga)
+      sun.intensity = 0.8 + terang * 2.2
+      hemi.intensity = 0.6 + terang * 0.9
+      ;(scene.fog as THREE.Fog).color.set('#141d33').lerp(new THREE.Color('#bcd3df'), terang)
+      gl.toneMappingExposure = 0.62 + terang * 0.1
     }
     air!.material.uniforms.time.value = t * 0.35
 
@@ -747,7 +770,25 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     status.isi(u.buka ? 'BUKA' : 'TUTUP', u.buka ? '#1f7a3f' : '#a32b22', '#ffffff')
     // Palang juga terangkat untuk orang yang sedang lewat keluar.
     const lewat = [...aktif.values()].some((o) => Math.abs(o.m.g.position.z - rz - 8) < 1.3 && Math.abs(o.m.g.position.x) < 2)
-    palang.rotation.z = THREE.MathUtils.lerp(palang.rotation.z, u.buka || lewat ? Math.PI / 2 : 0, Math.min(1, dt * 4))
+    if (u.rt > 0) {
+      if (!menunggu) { bu.g.position.set(0, 0, rz + 9.2); bu.g.rotation.y = Math.PI }
+      menunggu = true
+      bu.g.visible = true
+      ucapBu.isi('Permisi, iuran!')
+      gayaJalan(bu, 0, false)
+    } else {
+      if (menunggu) { menunggu = false; pergi = t }
+      const lama = t - pergi
+      bu.g.visible = lama < 9
+      if (bu.g.visible) {
+        ucapBu.isi(u.iuran === 20 ? 'Terima kasih, ya!' : 'Kelamaan! Jadi 50%.')
+        // Diizinkan: masuk ke halaman dulu, baru pulang.
+        const jalanBu = jalanKe(bu.g, 0, u.iuran === 20 && lama < 4.5 ? rz + 5.5 : rz + 14, Math.min(delta, 0.25))
+        gayaJalan(bu, t * 8, jalanBu)
+      }
+    }
+    const buLewat = bu.g.visible && !menunggu && Math.abs(bu.g.position.z - rz - 8) < 1.3
+    palang.rotation.z = THREE.MathUtils.lerp(palang.rotation.z, u.buka || lewat || buLewat ? Math.PI / 2 : 0, Math.min(1, dt * 4))
 
     const antre = (ke: Tamu['ke'][]) => u.tamu.filter((q) => ke.includes(q.ke))
     const diLoket = antre(['antre']), diTimbang = [...antre(['timbang']), ...antre(['antre_timbang'])]
@@ -872,6 +913,9 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     }
     cam.position.lerp(tuju, Math.min(1, dt * 8))
     cam.lookAt(lihat)
+    // Tulisan Bu RT disembunyikan bila terlalu dekat kamera agar tidak menutupi layar.
+    namaBu.s.visible = cam.position.distanceTo(bu.g.position) > 7
+    if (!namaBu.s.visible) ucapBu.s.visible = false
     status.s.visible = cam.position.distanceTo(status.s.position) > 7
     const kabut = scene.fog as THREE.Fog
     kabut.far = kendali.atas ? 420 : 110 + rx * 2
