@@ -4,7 +4,7 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js'
 import { Water } from 'three/examples/jsm/objects/Water.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ons, total, type Tamu, type Usaha } from './engine'
-import { bahan, gayaJalan, haluskan, manusia, pasang } from './manusia'
+import { bahan, gayaDuduk, gayaJalan, haluskan, manusia, pasang } from './manusia'
 import { atraksi } from './atraksi'
 import { lingkungan, ujungTrotoar } from './lingkungan'
 import { alatPancing } from './pancing'
@@ -236,6 +236,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
   let pos: Record<Tempat, THREE.Vector3>
   let rx = 9, rz = 6, level = 0
   let kolam: Kotak[] = []
+  let mejaMakan: { x: number; z: number; hadap: number }[] = [] // kursi di depan meja saung
   let pancuran: THREE.Mesh[] = []
   let hidup: (t: number) => void = () => {}
   let gerbang: THREE.Group
@@ -263,6 +264,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     rz = denah[3]
     const pw = (rx * 2 - (kolom - 1) * JALUR) / kolom, pd = (rz * 2 - (baris - 1) * JALUR) / baris
     kolam = []
+    mejaMakan = []
     for (let j = 0; j < baris; j++) for (let i = 0; i < kolom; i++)
       kolam.push({ x: -rx + pw / 2 + i * (pw + JALUR), z: -rz + pd / 2 + j * (pd + JALUR), hx: pw / 2, hz: pd / 2 })
     const r = acakTetap(99)
@@ -397,6 +399,8 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       for (let i = 0; i < n; i++) {
         const px = -panjang / 2 + ((i + 0.5) * panjang) / n
         pasang(g, kotak(1.5, 0.1, 0.6), kayu, px, 0.74, -0.75)
+        const kursi = new THREE.Vector3(px + 0.3, 0, -0.05).applyAxisAngle(new THREE.Vector3(0, 1, 0), putar)
+        mejaMakan.push({ x: x + kursi.x, z: z + kursi.z, hadap: putar + Math.PI })
         for (const s of [-0.65, 0.65]) pasang(g, kotak(0.08, 0.72, 0.5), kayu, px + s, 0.36, -0.75)
         pasang(g, tabung(0.24, 0.19, 0.5), biru, px + 1.05, 0.25, -0.5)
         pasang(g, tabung(0.19, 0.23, 0.42, 4), biru, px - 0.4, 0.21, -0.15)
@@ -697,7 +701,15 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     pasang(wadah, new THREE.TorusGeometry(0.15, 0.012, 6, 16, Math.PI), '#c7ccd1', 0, -0.15, 0)
     pasang(wadah, tabung(0.16, 0.12, 0.24), '#2f6f46', 0, -0.27, 0)
     m.siku[1].add(wadah)
-    return { m, pancing, kursi, balon, label, wadah, kar: i, ekor: 0, angkat: -9, ucap: '', ucapT: -9, timbang: 0 }
+    // Hidangan warung: mangkuk mi atau gelas kopi, dibawa lalu diletakkan di meja.
+    const hidangan = new THREE.Group(), mangkuk = new THREE.Group(), gelas = new THREE.Group()
+    pasang(mangkuk, tabung(0.17, 0.1, 0.11, 16), '#f4f1ea')
+    pasang(mangkuk, tabung(0.14, 0.14, 0.02, 16), '#e5a83b', 0, 0.065, 0)
+    pasang(gelas, tabung(0.08, 0.07, 0.17, 14), '#f4f1ea', 0, 0.03, 0)
+    pasang(gelas, tabung(0.065, 0.065, 0.015, 14), '#4a2a14', 0, 0.12, 0)
+    hidangan.add(mangkuk, gelas)
+    m.g.add(hidangan)
+    return { m, pancing, kursi, balon, label, wadah, hidangan, mangkuk, gelas, meja: -1, kar: i, ekor: 0, angkat: -9, ucap: '', ucapT: -9, timbang: 0 }
   }
   type Sosok = ReturnType<typeof buatSosok>
   const aktif = new Map<number, Sosok>()
@@ -909,6 +921,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     petugas.toko.g.position.set(pos.toko.x, 0, pos.toko.z - 0.85)
     const antre = (ke: Tamu['ke'][]) => u.tamu.filter((q) => ke.includes(q.ke))
     const diLoket = antre(['antre']), diTimbang = [...antre(['timbang']), ...antre(['antre_timbang'])]
+    const diWarung = antre(['antre_warung'])
     const ditimbang = diTimbang[0]?.ke === 'timbang' ? diTimbang[0] : undefined
     keranjang.visible = !!ditimbang
     angka.isi(ditimbang ? `${ons(ditimbang.ikan.slice(0, ditimbang.ditimbang).reduce((a, b) => a + b, 0)).toFixed(1)} kg` : '0.0 kg', '#10261a', '#7dff9b')
@@ -918,7 +931,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       if (hadir.has(id)) continue
       aktif.delete(id)
       o.pancing.tampil(false)
-      o.kursi.visible = o.label.s.visible = false
+      o.kursi.visible = o.label.s.visible = o.hidangan.visible = false
       o.balon.isi('')
       pergi.push(o)
     }
@@ -945,7 +958,15 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       const sz = diSekat ? (((q.id * 0.618) % 1) * 2 - 1) * (rz - 1) : tepian.z
       const hadap = q.id % 2 ? 1 : -1
       o.m.g.visible = true
-      o.wadah.visible = o.kursi.visible = false
+      o.wadah.visible = o.kursi.visible = o.hidangan.visible = false
+      const keMeja = q.ke === 'ke_meja' || q.ke === 'makan'
+      if (!keMeja) o.meja = -1
+      else if (o.meja < 0 || o.meja >= mejaMakan.length) {
+        // Pilih meja kosong; bila penuh, berbagi.
+        const dipakai = new Set([...aktif.values()].map((x) => x.meja))
+        const kosong = mejaMakan.findIndex((_, n) => !dipakai.has(n))
+        o.meja = kosong < 0 ? q.id % mejaMakan.length : kosong
+      }
       if (q.ke !== 'mancing') o.pancing.tampil(false)
       const g = o.m.g
       let tx = sx, tz = sz
@@ -955,7 +976,11 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       } else if (q.ke === 'ke_timbang' || q.ke === 'antre_timbang' || q.ke === 'timbang') {
         const n = q.ke === 'ke_timbang' ? diTimbang.length : diTimbang.indexOf(q)
         tx = pos.timbang.x + Math.floor(n / 5) * 0.8; tz = pos.timbang.z - 0.95 - (n % 5) * 0.8
-      } else if (q.ke === 'pulang') ({ x: tx, z: tz } = jalurPulang(q.kar ?? 0))
+      } else if (q.ke === 'ke_warung' || q.ke === 'antre_warung') {
+        const n = q.ke === 'ke_warung' ? diWarung.length : diWarung.indexOf(q)
+        tx = pos.warung.x + Math.floor(n / 4) * 0.8; tz = pos.warung.z - 0.95 - (n % 4) * 0.8
+      } else if (keMeja) ({ x: tx, z: tz } = mejaMakan[o.meja])
+      else if (q.ke === 'pulang') ({ x: tx, z: tz } = jalurPulang(q.kar ?? 0))
       if (baru) {
         // Tamu baru muncul di gerbang; tamu dari simpanan langsung di tempatnya.
         o.ekor = q.ikan.length; o.ucap = ''
@@ -973,13 +998,26 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       if (t - o.ucapT > 2.5) o.balon.isi('')
       else if (q.ucap) o.balon.isi(q.ucap)
       o.balon.s.position.set(g.position.x, 2.6, g.position.z)
-      o.wadah.visible = q.ikan.length > 0 && q.ke !== 'mancing' && q.ke !== 'timbang' && q.ke !== 'pulang'
+      o.wadah.visible = q.ikan.length > 0 && (q.ke === 'ke_timbang' || q.ke === 'antre_timbang')
+      if (keMeja && q.pesan !== undefined) {
+        o.hidangan.visible = true
+        o.mangkuk.visible = q.pesan === 1
+        o.gelas.visible = q.pesan === 0
+        // Dibawa di depan dada saat berjalan, diletakkan di meja saat sudah duduk.
+        o.hidangan.position.set(0, jalan ? 1.05 : 0.86, jalan ? 0.38 : 0.66)
+      }
       if (jalan) { gayaJalan(o.m, t * 8 + i, true); return }
       // Sudah sampai di ujung trotoar.
       if (q.ke === 'pulang') { o.m.g.visible = false; o.balon.isi(''); return }
+      if (keMeja) {
+        o.kursi.visible = true
+        gayaDuduk(o.m, Math.max(0, Math.sin(t * 3 + i)) * 0.8) // tangan naik turun saat makan
+        g.rotation.y = mejaMakan[o.meja].hadap
+        return
+      }
       if (q.ke !== 'mancing') {
         gayaJalan(o.m, 0, false)
-        const meja = tx < 0 ? pos.timbang : pos.loket
+        const meja = q.ke === 'antre_warung' || q.ke === 'ke_warung' ? pos.warung : tx < 0 ? pos.timbang : pos.loket
         g.rotation.y = Math.atan2(meja.x - tx, meja.z - tz)
         return
       }

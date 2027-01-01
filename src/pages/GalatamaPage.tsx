@@ -183,7 +183,7 @@ export function GalatamaPage() {
   const IkonWaktu = IKON_WAKTU[waktu(u.menit)]
   const sedang = u.tamu.find((p) => p.ke === 'timbang')
   const diLoket = u.tamu.filter((p) => p.ke === 'antre'), diTimbang = u.tamu.filter((p) => p.ke === 'antre_timbang' || p.ke === 'timbang')
-  const pesanan = u.tamu.filter((p) => p.pesan !== undefined)
+  const pesanan = u.tamu.filter((p) => p.ke === 'antre_warung')
   // Tombol acc: hanya muncul di tempatnya, saat ada yang menunggu.
   const acc = (tempat: Tempat | null) => {
     const tombol = (label: string, aksi: (s: Usaha) => Usaha, mati = false) => (
@@ -192,7 +192,7 @@ export function GalatamaPage() {
     if ((tempat === 'loket' || tempat === 'timbang') && u.karyawan[tempat]) return null // karyawan yang melayani
     if (tempat === 'warung') {
       const p = pesanan.find((q) => u.warung[q.pesan!] > 0)
-      return p ? tombol(`Antar ${MENU[p.pesan!].nama.toLowerCase()} ke ${p.nama} (+${MENU[p.pesan!].jual})`, antarPesanan) : null
+      return p ? tombol(`Berikan ${MENU[p.pesan!].nama.toLowerCase()} ke ${p.nama} (+${MENU[p.pesan!].jual})`, antarPesanan) : null
     }
     if (tempat === 'loket' && diLoket[0]) return tombol(`Terima tiket: ${diLoket[0].nama}`, (s) => layaniLoket(s))
     if (tempat !== 'timbang') return null
@@ -244,7 +244,7 @@ export function GalatamaPage() {
           {(diLoket.length > 0 || diTimbang.length > 0) && (
             <span className="gl-panel gl-chip gl-ingat" role="status">{diLoket.length > 0 && `Loket ${diLoket.length}`}{diLoket.length > 0 && diTimbang.length > 0 && ' · '}{diTimbang.length > 0 && `Timbang ${diTimbang.length}`}</span>
           )}
-          {pesanan.length > 0 && <span className="gl-panel gl-chip gl-ingat" role="status">Pesanan {pesanan.length}</span>}
+          {pesanan.length > 0 && <span className="gl-panel gl-chip gl-ingat" role="status">Warung {pesanan.length}</span>}
           {(u.air < RAWAT.air || u.kenyang < RAWAT.kenyang) && (
             <span className="gl-panel gl-chip gl-ingat" role="status">{u.air < RAWAT.air && 'Air keruh'}{u.air < RAWAT.air && u.kenyang < RAWAT.kenyang && ' · '}{u.kenyang < RAWAT.kenyang && 'Ikan lapar'}</span>
           )}
@@ -373,13 +373,13 @@ export function GalatamaPage() {
           {panel === 'warung' && (
             <>
               {acc('warung')}
-              <p>Pemancing memesan saat sedang mancing. Antar dari sini sebelum mereka bosan menunggu.</p>
+              <p>Pemancing datang ke stan ini untuk mengambil pesanan, lalu makan di meja. Berikan sebelum mereka bosan menunggu.</p>
               {MENU.map((m, i) => (
                 <button type="button" key={m.nama} className="gl-btn gl-toko" disabled={u.koin < m.modal * PORSI} onClick={() => setU((s) => stokWarung(s, i))}>
                   <span>Stok {m.nama.toLowerCase()} +{PORSI}<small>sisa {u.warung[i]} porsi · dijual {m.jual} koin</small></span><b>{m.modal * PORSI} koin</b>
                 </button>
               ))}
-              <ul>{pesanan.map((p) => <li key={p.id}><span>{p.nama}: {MENU[p.pesan!].nama}{!u.warung[p.pesan!] && ' (stok habis)'}</span><span>{p.tunggu} dtk</span></li>)}</ul>
+              <ul>{pesanan.map((p) => <li key={p.id}><span>{p.nama}: {MENU[p.pesan!].nama}{!u.warung[p.pesan!] && ' (stok habis)'}</span><span>{p.sabar} dtk</span></li>)}</ul>
             </>
           )}
           {panel === 'loket' && (

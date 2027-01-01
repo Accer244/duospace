@@ -27,9 +27,11 @@ export const MENU = [
 ] as const
 export const PORSI = 10
 export const SABAR_JAJAN = 60 // detik pemancing menunggu pesanannya
+export const LAMA_MAKAN = 25
 export const UMPAN_JAGO = 1.3 // umpan warung membuat pemancing lebih jago
 
 export type Keadaan = 'datang' | 'antre' | 'ke_kursi' | 'mancing' | 'ke_timbang' | 'antre_timbang' | 'timbang' | 'pulang'
+  | 'ke_warung' | 'antre_warung' | 'ke_meja' | 'makan'
 export type Tamu = {
   id: number; nama: string; ke: Keadaan; kar?: number
   sudut: number; jarak: number // tempat duduk di tepi kolam, dipilih acak
@@ -39,7 +41,7 @@ export type Tamu = {
   ikan: number[]; jenis: number[]; ditimbang: number; ucap: string // ikan[n] = berat, jenis[n] = indeks IKAN
   sabar?: number // sisa detik mau menunggu dilayani di loket atau timbangan
   pesan?: number // indeks MENU yang sedang dipesan
-  tunggu?: number // sisa detik menunggu pesanan
+  sisa?: number // sisa waktu mancing yang disimpan selama ke warung dan makan
   jajan?: boolean // sudah pernah memesan di sesi ini
 }
 export type Nota = { nama: string; ekor: number; bruto: number; neto: number; harga: number; bayar: number }
@@ -190,14 +192,16 @@ export function stokWarung(u: Usaha, i: number): Usaha {
   return u.koin < biaya ? u : { ...u, koin: u.koin - biaya, warung: u.warung.map((n, j) => (j === i ? n + PORSI : n)) }
 }
 
-/** Pemilik mengantar pesanan pemancing terdepan yang stoknya ada. */
+/** Pemilik menyerahkan pesanan di stan; makanan dan minuman dibawa ke meja, umpan langsung ke tempat mancing. */
 export function antarPesanan(u: Usaha): Usaha {
-  const p = u.tamu.find((q) => q.pesan !== undefined && u.warung[q.pesan] > 0)
+  const p = u.tamu.find((q) => q.ke === 'antre_warung' && q.pesan !== undefined && u.warung[q.pesan] > 0)
   if (!p || p.pesan === undefined) return u
   const i = p.pesan, { nama, jual } = MENU[i]
   return {
     ...u, koin: u.koin + jual, warung: u.warung.map((n, j) => (j === i ? n - 1 : n)),
-    tamu: ganti(u, p, { pesan: undefined, jago: p.jago * (nama === 'Umpan' ? UMPAN_JAGO : 1), ucap: 'Makasih, Bos!' }),
+    tamu: ganti(u, p, nama === 'Umpan'
+      ? { ke: 'ke_kursi', t: 8, pesan: undefined, jago: p.jago * UMPAN_JAGO, ucap: 'Makasih, Bos!' }
+      : { ke: 'ke_meja', t: 8, ucap: 'Makan di meja dulu, ya.' }),
     laporan: `${p.nama} beli ${nama.toLowerCase()}: ${jual} koin.`,
   }
 }
@@ -343,20 +347,28 @@ export function langkah(u: Usaha, acak = Math.random, jaga: { timbang?: boolean 
         laporan = `${p.nama} pulang karena tidak ada yang melayani.`
         ubah(p, 'pulang', 14, 'Nggak ada yang jaga...')
       }
-    } else if (p.ke === 'ke_kursi' && !p.t) ubah(p, 'mancing', PAKET[p.paket].detik)
+    } else if (p.ke === 'ke_warung' && !p.t) {
+      ubah(p, 'antre_warung', 0)
+      p.sabar = SABAR_JAJAN
+      if (p.pesan !== undefined) laporan = `${p.nama} menunggu ${MENU[p.pesan].nama.toLowerCase()} di warung.`
+    } else if (p.ke === 'antre_warung') {
+      p.sabar = (p.sabar ?? SABAR_JAJAN) - 1
+      if (p.sabar <= 0) { p.pesan = undefined; ubah(p, 'ke_kursi', 8, 'Pesanannya lama...') }
+    } else if (p.ke === 'ke_meja' && !p.t) ubah(p, 'makan', LAMA_MAKAN)
+    else if (p.ke === 'makan' && !p.t) { p.pesan = undefined; ubah(p, 'ke_kursi', 8, 'Kenyang, lanjut!') }
+    else if (p.ke === 'ke_kursi' && !p.t) { ubah(p, 'mancing', p.sisa ?? PAKET[p.paket].detik); p.sisa = undefined }
     else if (p.ke === 'mancing') {
       const ada = total(stok)
       p.ucap = ''
-      if (p.pesan !== undefined) {
-        p.tunggu = (p.tunggu ?? SABAR_JAJAN) - 1
-        if (p.tunggu <= 0) { p.pesan = undefined; p.ucap = 'Pesanannya lama...' }
-      } else if (!p.jajan) {
+      // Waktu mancing dihentikan dulu selama jajan.
+      if (p.pesan === undefined && !p.jajan && p.t > 15) {
         const tersedia = MENU.map((_, i) => i).filter((i) => u.warung[i] > 0)
-        if (tersedia.length && acak() < 0.04) {
-          Object.assign(p, { jajan: true, pesan: pilih(tersedia, acak), tunggu: SABAR_JAJAN })
-          p.ucap = `Pesan ${MENU[p.pesan!].nama.toLowerCase()}, Bos!`
-          laporan = `${p.nama} memesan ${MENU[p.pesan!].nama.toLowerCase()} di warung.`
-        }
+        if (tersedia.length && acak() < 0.04) Object.assign(p, { jajan: true, pesan: pilih(tersedia, acak) })
+      }
+      if (p.pesan !== undefined) {
+        p.sisa = p.t
+        ubah(p, 'ke_warung', 8, `Mau ${MENU[p.pesan].nama.toLowerCase()}, Bos!`)
+        continue
       }
       if (ada && acak() < (0.02 + Math.min(1, ada / (u.level * 25)) * 0.07) * p.jago * lahap({ air, kenyang })) {
         let r = acak() * ada

@@ -193,10 +193,21 @@ let r = G.stokWarung({ ...G.AWAL, koin: 100 }, 0)
 assert.deepEqual([r.koin, r.warung[0]], [70, 10])
 const duduk = { id: 1, nama: 'x', kar: 0, ke: 'mancing', t: 50, paket: 0, jago: 1, ikan: [], jenis: [] }
 r = G.langkah({ ...r, tagih: 999, tamu: [duduk] }, () => 0)
-assert.deepEqual([r.tamu[0].pesan, r.koin], [0, 70])
+assert.deepEqual([r.tamu[0].pesan, r.tamu[0].ke, r.tamu[0].sisa, r.koin], [0, 'ke_warung', 49, 70])
+assert.equal(G.antarPesanan(r), r) // belum sampai di stan
+for (let i = 0; i < 8; i++) r = G.langkah(r, () => 0.99)
+assert.equal(r.tamu[0].ke, 'antre_warung')
 const antar = G.antarPesanan(r)
-assert.deepEqual([antar.koin, antar.warung[0], antar.tamu[0].pesan], [77, 9, undefined])
+assert.deepEqual([antar.koin, antar.warung[0], antar.tamu[0].ke], [77, 9, 'ke_meja'])
 assert.equal(G.antarPesanan(antar), antar)
+let m = antar
+for (let i = 0; i < 8; i++) m = G.langkah(m, () => 0.99)
+assert.equal(m.tamu[0].ke, 'makan')
+for (let i = 0; i < G.LAMA_MAKAN + 8; i++) m = G.langkah(m, () => 0.99)
+assert.deepEqual([m.tamu[0].ke, m.tamu[0].t, m.tamu[0].pesan], ['mancing', 49, undefined])
+let lama = r
+for (let i = 0; i < G.SABAR_JAJAN; i++) lama = G.langkah(lama, () => 0.99)
+assert.deepEqual([lama.tamu[0].ke, lama.warung[0]], ['ke_kursi', 10])
 console.log('warung ok')
 // Rawat kolam: menurun hanya saat ada kegiatan; pakan dan bersih-bersih memulihkan.
 const isi = { ...G.AWAL, tagih: 999, stok: [40, 0, 0, 0, 0, 0] }
