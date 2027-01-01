@@ -14,6 +14,7 @@ const GAMES = [
   { to: '/onit', name: 'Onit', info: '1 pemain', desc: 'Hubungkan dua foto yang sama', action: 'Main Onit' },
   { to: '/galatama', name: 'Juragan Galatama', info: '1 pemain', desc: 'Kelola pemancingan milikmu', action: 'Main Galatama' },
   { to: '/kontrakan', name: 'Juragan Kontrakan', info: '1 pemain', desc: 'Isi petak, terima penyewa, tagih sewa', action: 'Main Kontrakan' },
+  { to: '/rolet', name: 'Rolet', info: 'Online, chip mainan', desc: 'Tebak angka di meja. Masuk dengan kode dari admin', action: 'Main Rolet' },
 ]
 
 // Miniatur papan: catur berupa kotak selang-seling, Juragan Kota berupa lintasan keliling dengan pion.
@@ -28,6 +29,7 @@ function Board({ to }: { to: string }) {
         if (to === '/love-blast') return <span key={i} style={{ background: [9, 10, 13, 14, 17, 18, 19, 20, 21, 22, 26, 27, 28, 29, 35, 36].includes(i) ? '#e58fb8' : '#efe7fb' }} />
         if (to === '/galatama') return <span key={i} style={{ background: (r + c) % 4 ? '#2b4a8c' : '#7fd8ff' }} />
         if (to === '/kontrakan') return <span key={i} style={{ background: r % 4 === 0 || c % 4 === 0 ? '#8a5a3c' : r < 4 ? '#f4d9a8' : '#d9e4ec' }} />
+        if (to === '/rolet') return <span key={i} style={{ background: !ring && (r + c) % 2 ? '#caa35a' : (r + c) % 2 ? '#c5252c' : ring ? '#1c1c20' : '#8a6328' }} />
         if (to === '/onit') return <span key={i} style={{ background: (r + c) % 3 ? '#efe7fb' : '#8b76c9' }} />
         if (to === '/ular-tangga') return <span key={i} className={(r + c) % 2 ? 'bg-sky-deep' : 'bg-surface'}>{[9, 18, 27, 44, 53, 62].includes(i) && <span className="block size-full bg-[#d99a00]" />}</span>
         const tone = chess ? ((r + c) % 2 ? 'bg-sky-deep' : 'bg-surface') : ring ? 'border border-line bg-surface' : 'bg-surface-2'

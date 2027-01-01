@@ -127,6 +127,15 @@ export const NAV_ITEMS: NavItem[] = [
     emptyDescription: 'Turnamen yang kamu buat akan tampil di sini.',
   },
   {
+    to: '/rolet-admin',
+    label: 'Rolet',
+    icon: Trophy,
+    description: 'Atur meja rolet chip mainan.',
+    stage: 24,
+    emptyTitle: 'Belum ada meja',
+    emptyDescription: 'Meja rolet kalian akan tampil di sini.',
+  },
+  {
     to: '/chat',
     label: 'Obrolan',
     icon: MessagesSquare,

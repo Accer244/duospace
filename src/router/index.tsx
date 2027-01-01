@@ -64,6 +64,10 @@ export const router = createBrowserRouter(
           lazy: page(() => import('@/pages/KontrakanPage'), 'KontrakanPage'),
         },
         {
+          path: '/rolet',
+          lazy: page(() => import('@/pages/RoletPage'), 'RoletPage'),
+        },
+        {
           path: '/onit',
           lazy: page(() => import('@/pages/OnitPage'), 'OnitPage'),
         },
@@ -134,6 +138,7 @@ export const router = createBrowserRouter(
         { path: 'gallery', lazy: page(() => import('@/pages/GalleryPage'), 'GalleryPage') },
         { path: 'cerita', lazy: page(() => import('@/pages/StoryEditorPage'), 'StoryEditorPage') },
         { path: 'turnamen-admin', lazy: page(() => import('@/pages/TournamentPage'), 'TournamentAdminPage') },
+        { path: 'rolet-admin', lazy: page(() => import('@/pages/RoletPage'), 'RoletAdminPage') },
         { path: 'chat', lazy: page(() => import('@/pages/ChatPage'), 'ChatPage') },
         { path: 'kesehatan', lazy: page(() => import('@/pages/HealthPage'), 'HealthPage') },
         { path: 'settings', lazy: page(() => import('@/pages/SettingsPage'), 'SettingsPage') },
