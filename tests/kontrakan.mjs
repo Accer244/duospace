@@ -156,4 +156,27 @@ assert.equal(K.bayarListrik(l).uang, l.uang - 30_000)
 assert.equal(K.bayarListrik(l).listrik, 0)
 assert.deepEqual(K.baca(JSON.stringify(r5)).petak[0].rusak, 'air')
 
+// Warung: dibeli sekali, kas terkumpul tiap hari, diambil manual.
+let wr = K.bukaWarung({ ...isiSatu(), uang: 3_000_000 })
+assert.equal(wr.uang, 1_000_000)
+assert.equal(K.bukaWarung(wr), wr)
+wr = K.maju(wr, K.HARI, () => 0)
+assert.equal(wr.kas, 15_000)
+assert.equal(K.ambilKas(wr).uang, wr.uang + 15_000)
+
+// Sembako sekali sehari; permintaan yang dipenuhi memberi tip.
+const sb = K.sembako(isiSatu(), 0)
+assert.equal(sb.petak[0].penghuni.betah, 78)
+assert.equal(K.sembako(sb, 0), sb)
+const minta = isiSatu()
+minta.petak[0].penghuni.minta = 'tv'
+const dapat = K.taruh(minta, 0, 'tv', 3)
+assert.equal(dapat.uang, minta.uang - 500_000 + 100_000)
+assert.equal(dapat.petak[0].penghuni.minta, undefined)
+
+// Kejadian kampung dan kode cadangan.
+assert.deepEqual([5, 10, 15, 16].map(K.kejadian), ['arisan', 'lomba', 'banjir', null])
+assert.deepEqual(K.dariKode(K.keKode(wr)), JSON.parse(JSON.stringify(wr)))
+for (const rusak of ['', 'bukan kode', btoa('{}')]) assert.equal(K.dariKode(rusak), null)
+
 console.log('kontrakan: semua tes lulus')

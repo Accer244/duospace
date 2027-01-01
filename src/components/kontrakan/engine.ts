@@ -48,7 +48,7 @@ export const PENYEWA = {
 export type Golongan = keyof typeof PENYEWA
 
 // nikah: hari ke berapa ia menikah di sini; anak: sudah punya anak.
-export type Penghuni = { jenis: Golongan; nama: string; betah: number; lama: number; tagihan: number; nikah?: number; anak?: boolean; jodoh?: string; hamil?: number }
+export type Penghuni = { jenis: Golongan; nama: string; betah: number; lama: number; tagihan: number; nikah?: number; anak?: boolean; jodoh?: string; hamil?: number; minta?: Jenis; hadiah?: number }
 // pos: menunggu di pos ronda; lihat: sedang berkeliling; pilih: sudah memilih petak.
 export type Calon = { jenis: Golongan; nama: string; tahap?: 'pos' | 'lihat' | 'pilih'; pilih?: number }
 const PEREMPUAN = ['Sinta', 'Wulan', 'Mbak Yani', 'Mbak Rini']
@@ -61,7 +61,7 @@ export const hariMinggu = (hari: number) => hari % 7 === 0
 export const menikah = (h: Penghuni) => h.jenis === 'pasangan' || h.nikah !== undefined
 // arah: hadap tiap ubin (0-3). Boleh tidak ada pada simpanan lama.
 export type Petak = { isi: (Jenis | null)[]; arah?: number[]; penghuni: Penghuni | null; rusak?: Rusak }
-export type Usaha = { uang: number; petak: Petak[]; calon: Calon | null; jeda: number; hari: number; detik: number; temuan: string[]; kabar?: string[]; listrik?: number; tempo?: number }
+export type Usaha = { uang: number; petak: Petak[]; calon: Calon | null; jeda: number; hari: number; detik: number; temuan: string[]; kabar?: string[]; listrik?: number; tempo?: number; warung?: boolean; kas?: number }
 
 const kosong = (): Petak => ({ isi: Array<Jenis | null>(UBIN * UBIN).fill(null), penghuni: null })
 export const awal = (): Usaha => ({ uang: 1_500_000, petak: [kosong(), kosong(), kosong()], calon: null, jeda: 0, hari: 1, detik: 0, temuan: [], kabar: [] })
@@ -85,7 +85,7 @@ const ubah = (p: Petak, i: number, j: Jenis | null, a = 0): Petak => ({
 export function taruh(u: Usaha, petak: number, jenis: Jenis, ubin: number, arah = 0): Usaha {
   const p = u.petak[petak]
   if (!p || p.isi[ubin] !== null || u.uang < PERABOT[jenis].harga) return u
-  return ganti(u, petak, ubah(p, ubin, jenis, arah), u.uang - PERABOT[jenis].harga)
+  return penuhi(ganti(u, petak, ubah(p, ubin, jenis, arah), u.uang - PERABOT[jenis].harga), petak)
 }
 
 export function pindah(u: Usaha, petak: number, dari: number, ke: number): Usaha {
@@ -169,6 +169,47 @@ export function perbaiki(u: Usaha, petak: number): Usaha {
   return ganti(u, petak, { ...p, rusak: undefined }, u.uang - RUSAK[p.rusak].biaya)
 }
 
+export const HARGA_WARUNG = 2_000_000
+export const HARGA_SEMBAKO = 50_000
+export const CERITA: Record<Golongan, string> = {
+  mahasiswa: 'Sedang menyusun skripsi dan sering begadang.',
+  ojol: 'Narik dari pagi, ingin bisa istirahat dengan nyaman.',
+  buruh: 'Kerja giliran di pabrik dan senang masak sendiri.',
+  pasangan: 'Baru menikah dan sedang menabung untuk rumah.',
+}
+
+// Kejadian kampung berulang tiap 15 hari.
+export const kejadian = (hari: number) =>
+  hari % 15 === 5 ? ('arisan' as const) : hari % 15 === 10 ? ('lomba' as const) : hari % 15 === 0 ? ('banjir' as const) : null
+export const KEJADIAN = {
+  arisan: '🫖 Arisan warga hari ini. Penghuni senang.',
+  lomba: '🎌 Lomba kampung hari ini! Penghuni gembira.',
+  banjir: '🌊 Banjir! Air beberapa petak bermasalah.',
+}
+
+export function bukaWarung(u: Usaha): Usaha {
+  if (u.warung || u.uang < HARGA_WARUNG) return u
+  return { ...u, uang: u.uang - HARGA_WARUNG, warung: true, kas: 0 }
+}
+export const ambilKas = (u: Usaha): Usaha => (u.kas ? { ...u, uang: u.uang + u.kas, kas: 0 } : u)
+const belanja = (p: Petak) => (p.penghuni ? (menikah(p.penghuni) ? 25_000 : 15_000) + (p.penghuni.anak ? 5_000 : 0) : 0)
+
+export function sembako(u: Usaha, petak: number): Usaha {
+  const p = u.petak[petak]
+  const h = p?.penghuni
+  if (!h || h.hadiah === u.hari || u.uang < HARGA_SEMBAKO) return u
+  return ganti(u, petak, { ...p, penghuni: { ...h, betah: Math.min(100, h.betah + 8), hadiah: u.hari } }, u.uang - HARGA_SEMBAKO)
+}
+
+// Permintaan penghuni yang sudah dipenuhi: dapat tip dan betah naik.
+function penuhi(u: Usaha, i: number): Usaha {
+  const p = u.petak[i]
+  const h = p?.penghuni
+  if (!h?.minta || !p.isi.includes(h.minta)) return u
+  const v = ganti(u, i, { ...p, penghuni: { ...h, minta: undefined, betah: Math.min(100, h.betah + 10) } }, u.uang + 100_000)
+  return kabari(v, `🎁 ${h.nama} senang permintaannya dipenuhi (tip Rp100.000).`)
+}
+
 export function bukaPetak(u: Usaha): Usaha {
   const harga = hargaPetak(u)
   if (u.petak.length >= MAKS_PETAK || u.uang < harga) return u
@@ -207,6 +248,12 @@ function gantiHari(p: Petak, mati: boolean, acak: () => number): [Petak, string?
     hasil.rusak = semua[Math.floor(acak() * semua.length)]
     teks ??= `${RUSAK[hasil.rusak].ikon} ${RUSAK[hasil.rusak].nama} di petak ${h.nama}.`
   }
+  // sesekali meminta satu barang yang belum ada
+  if (!baru.minta && acak() > 0.9) {
+    const belum = (Object.keys(PERABOT) as Jenis[]).filter((j) => !p.isi.includes(j))
+    baru.minta = belum[Math.floor(acak() * belum.length)]
+    if (baru.minta) teks ??= `🙏 ${h.nama} minta ${PERABOT[baru.minta].nama}.`
+  }
   return [hasil, teks]
 }
 
@@ -219,6 +266,19 @@ export function maju(u: Usaha, detik: number, acak: () => number): Usaha {
       const hasil = v.petak.map((p) => gantiHari(p, mati, acak))
       v = { ...v, detik: 0, hari: v.hari + 1, petak: hasil.map((h) => h[0]) }
       for (const [, teks] of hasil) if (teks) v = kabari(v, teks)
+      const acara = kejadian(v.hari)
+      if (acara) {
+        const naik = acara === 'arisan' ? 5 : acara === 'lomba' ? 10 : 0
+        v = kabari({
+          ...v,
+          petak: v.petak.map((p) => {
+            if (!p.penghuni) return p
+            if (acara === 'banjir') return !p.rusak && acak() > 0.5 ? { ...p, rusak: 'air' as const } : p
+            return { ...p, penghuni: { ...p.penghuni, betah: Math.min(100, p.penghuni.betah + naik) } }
+          }),
+        }, KEJADIAN[acara])
+      }
+      if (v.warung) v = { ...v, kas: (v.kas ?? 0) + v.petak.reduce((n, p) => n + belanja(p), 0) }
       const biaya = v.petak.reduce((n, p) => n + biayaListrik(p), 0)
       if ((v.hari - 1) % TIAP_LISTRIK === 0 && biaya) {
         // tunggakan lama tetap memakai tenggat lamanya
@@ -254,6 +314,8 @@ export function baca(teks: string | null): Usaha {
     u.petak = u.petak.map(lebarkan)
     u.kabar = Array.isArray(u.kabar) ? u.kabar.filter((k) => typeof k === 'string') : []
     const c = u.calon
+    if (!(u.kas === undefined || angka(u.kas)) || ![undefined, true, false].includes(u.warung)) return awal()
+    if (!u.petak.every((p) => !p.penghuni || ((p.penghuni.minta === undefined || Object.keys(PERABOT).includes(p.penghuni.minta)) && (p.penghuni.hadiah === undefined || angka(p.penghuni.hadiah))))) return awal()
     if (!u.petak.every((p) => !p.penghuni || ((p.penghuni.jodoh === undefined || typeof p.penghuni.jodoh === 'string') && (p.penghuni.hamil === undefined || angka(p.penghuni.hamil))))) return awal()
     if (![u.listrik, u.tempo].every((n) => n === undefined || angka(n))) return awal()
     if (!u.petak.every((p) => p.rusak === undefined || Object.keys(RUSAK).includes(p.rusak))) return awal()
@@ -265,5 +327,19 @@ export function baca(teks: string | null): Usaha {
     return sah ? u : awal()
   } catch {
     return awal()
+  }
+}
+
+// Kode cadangan untuk memindahkan progres ke HP lain.
+export const keKode = (u: Usaha) => btoa(encodeURIComponent(JSON.stringify(u)))
+export function dariKode(kode: string): Usaha | null {
+  try {
+    const teks = decodeURIComponent(atob(kode.trim()))
+    const asli = JSON.parse(teks) as Usaha
+    const u = baca(teks)
+    // baca() mengembalikan keadaan awal bila isinya tidak sah
+    return u.uang === asli.uang && u.hari === asli.hari && u.petak.length === asli.petak.length ? u : null
+  } catch {
+    return null
   }
 }

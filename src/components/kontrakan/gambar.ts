@@ -1,7 +1,7 @@
 // Gambar isometrik Juragan Kontrakan di canvas 2D. Semua bentuk digambar sendiri, tanpa aset luar.
 import { bidang, kotak, orang, titik, type Pandang } from './bentuk'
 import { asal, GERBANG_X, JALAN_Y } from './denah'
-import { arahUbin, MAKS_PETAK, RUSAK, UBIN, type Golongan, type Jenis, type Usaha } from './engine'
+import { arahUbin, kejadian, MAKS_PETAK, RUSAK, UBIN, type Golongan, type Jenis, type Usaha } from './engine'
 import { diLuar, type Orang, type Warga } from './jalan'
 import { belakang, depan } from './lingkungan'
 
@@ -225,7 +225,7 @@ export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus:
     }
   }
   if (fokus === null) {
-    depan(c, v, t)
+    depan(c, v, t, kejadian(u.hari), !!u.warung)
     semua.filter((o) => sel(o) === -1).forEach(lukis)
   }
   // malam: layar menggelap, petak berpenghuni dengan lampu bersinar

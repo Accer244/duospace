@@ -87,7 +87,7 @@ export function belakang(c: CanvasRenderingContext2D, v: Pandang, lebar: number,
 }
 
 // Digambar sesudah petak: benda di depan dan yang bergerak. t = detik.
-export function depan(c: CanvasRenderingContext2D, v: Pandang, t: number) {
+export function depan(c: CanvasRenderingContext2D, v: Pandang, t: number, acara: string | null, milik: boolean) {
   const warnaKanan: [string, string][] = [['#f6d0c4', '#5b7fa8'], ['#cfe6d8', '#c4593f']]
   const ulang = (awal: number, laju: number) => ((((awal + t * laju + 8) % 44) + 44) % 44) - 8
   // gapura di gerbang masuk
@@ -103,9 +103,25 @@ export function depan(c: CanvasRenderingContext2D, v: Pandang, t: number) {
   warung(c, v, 13, DALAM + 4)
   orang(c, v, 15.6, DALAM + 5.6, '#2fa561')
   posRonda(c, v, 8, DALAM + 4)
+  if (milik) {
+    warung(c, v, 4.4, DALAM + 4)
+    const [wx, wy] = titik(v, 5.5, DALAM + 4.6, 2.6)
+    c.font = `${Math.max(14, v.skala * 1.2)}px sans-serif`
+    c.textAlign = 'center'
+    c.fillText('🏪', wx, wy)
+  }
+  if (acara === 'banjir') petakTanah(c, v, -30, DALAM + 0.2, 90, 3.4, 'rgba(74,140,210,0.55)')
+  if (acara === 'lomba')
+    for (let i = -4; i < 24; i += 0.9) bidang(c, [titik(v, i, DALAM + 0.4, 2.6), titik(v, i + 0.6, DALAM + 0.4, 2.6), titik(v, i + 0.3, DALAM + 0.4, 2)], Math.round(i / 0.9) % 2 ? '#ffffff' : '#d9302c')
+  if (acara === 'arisan') {
+    for (const px of [10.6, 12.4]) kotak(c, v, px, DALAM + 5.8, 0, 0.12, 0.12, 1.3, '#8a8f9c')
+    kotak(c, v, 10.4, DALAM + 5, 1.3, 2.4, 1.8, 0.12, '#3b82c4')
+    orang(c, v, 11.1, DALAM + 6, '#c65d9b', 0, 0, -1, 0, false, true)
+    orang(c, v, 12, DALAM + 5.6, '#2fa561', 0, -1, 0)
+  }
   orang(c, v, 7.4, DALAM + 5.2, '#23365c') // satpam jaga
   rumah(c, v, 1, DALAM + 4.2, '#f4e3c1', '#a4492f')
   rumah(c, v, 18, DALAM + 4.2, '#cfe6d8', '#5b7fa8')
   for (let i = 0; i < 6; i++) rumah(c, v, LEBAR + 3.6, 1 + i * 4.6, ...warnaKanan[i % 2])
-  for (const [x, y] of [[-2.5, DALAM + 4.4], [5, DALAM + 4.6], [23, 16]] as Titik[]) pohon(c, v, x, y)
+  for (const [x, y] of [[-2.5, DALAM + 4.4], [23, 16]] as Titik[]) pohon(c, v, x, y)
 }

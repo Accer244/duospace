@@ -28,6 +28,8 @@ export function KontrakanPage() {
   const [ukuran, setUkuran] = useState({ w: 0, h: 0 })
   const [kam, setKam] = useState<Kamera>({ z: 1, x: 0, y: 0 })
   const kanvas = useRef<HTMLCanvasElement>(null)
+  const [kode, setKode] = useState('')
+  const [pesan, setPesan] = useState('')
   const seret = useRef<{ x: number; y: number; geser: boolean } | null>(null)
 
   useEffect(() => {
@@ -131,6 +133,18 @@ export function KontrakanPage() {
     return { z, x: (k.x * z) / k.z, y: (k.y * z) / k.z }
   })
 
+  function pulihkan() {
+    const hasil = K.dariKode(kode)
+    if (!hasil) return setPesan('Kode tidak sah.')
+    if (!window.confirm('Timpa progres di HP ini dengan progres dari kode?')) return
+    try {
+      localStorage.setItem(KUNCI, JSON.stringify(hasil))
+    } catch {
+      return setPesan('Penyimpanan diblokir.')
+    }
+    window.location.reload()
+  }
+
   const petak = fokus === null ? null : u.petak[fokus]
   const penghuni = petak?.penghuni
   const barang = petak && dipilih !== null ? petak.isi[dipilih] : null
@@ -169,6 +183,16 @@ export function KontrakanPage() {
               </div>
             ) : (
               <p className="text-sm text-ink-soft">Petak kosong. Sewa: {rp(K.sewa(petak))} per {K.TIAP_TAGIH} hari.</p>
+            )}
+            {penghuni && (
+              <details className="mt-1 text-sm">
+                <summary className="min-h-11 content-center">Profil penghuni{penghuni.minta ? ' 🙏' : ''}</summary>
+                <p className="text-ink-soft">{K.CERITA[penghuni.jenis]} Sudah tinggal {penghuni.lama} hari.</p>
+                {penghuni.minta && <p>Minta: {K.PERABOT[penghuni.minta].nama} (tip Rp100.000).</p>}
+                <button className={`${tombolTipis} mt-1`} disabled={penghuni.hadiah === u.hari || u.uang < K.HARGA_SEMBAKO} onClick={() => setU(K.sembako(u, fokus))}>
+                  {penghuni.hadiah === u.hari ? 'Sembako sudah diberi hari ini' : `Beri sembako ${rp(K.HARGA_SEMBAKO)}`}
+                </button>
+              </details>
             )}
             {petak.rusak && (
               <div className="mt-2 flex items-center gap-2 text-sm" role="alert">
@@ -218,6 +242,15 @@ export function KontrakanPage() {
             ) : (
               <p className="text-sm text-ink-soft">Ketuk petak untuk mengisi perabot dan menagih sewa. Geser untuk melihat sekitar.</p>
             )}
+            {K.kejadian(u.hari) && <p className="mt-2 text-sm font-medium">{K.KEJADIAN[K.kejadian(u.hari)!]}</p>}
+            <div className="mt-2 flex items-center gap-2 text-sm">
+              <span className="flex-1">{u.warung ? `Kas warung: ${rp(u.kas ?? 0)}` : 'Buka warung: penghuni belanja tiap hari.'}</span>
+              {u.warung ? (
+                <button className={tombol} disabled={!u.kas} onClick={() => setU(K.ambilKas(u))}>Ambil kas</button>
+              ) : (
+                <button className={tombolTipis} disabled={u.uang < K.HARGA_WARUNG} onClick={() => setU(K.bukaWarung(u))}>Buka {rp(K.HARGA_WARUNG)}</button>
+              )}
+            </div>
             {!!u.listrik && (
               <div className="mt-2 flex items-center gap-2 text-sm">
                 <span className={`flex-1 ${K.diputus(u) ? 'text-bad' : ''}`}>
@@ -238,6 +271,15 @@ export function KontrakanPage() {
               <ul className="text-ink-soft">
                 {K.KOMBINASI.map((k) => <li key={k.nama}>{u.temuan.includes(k.nama) ? `${k.nama}: ${k.isi.map((j) => K.PERABOT[j].nama).join(' + ')} (+${rp(k.bonus)})` : '???'}</li>)}
               </ul>
+            </details>
+            <details className="text-sm">
+              <summary className="min-h-11 content-center">Cadangan progres</summary>
+              <div className="flex flex-col gap-2">
+                <button className={tombolTipis} onClick={() => { setKode(K.keKode(u)); setPesan('Salin semua teks di kotak, lalu simpan.') }}>Buat kode</button>
+                <textarea className="h-20 rounded-xl border border-line bg-surface p-2 text-base" value={kode} onChange={(e) => setKode(e.target.value)} onFocus={(e) => e.target.select()} aria-label="Kode cadangan" placeholder="Tempel kode di sini untuk memulihkan" />
+                <button className={tombolTipis} disabled={!kode.trim()} onClick={pulihkan}>Pulihkan dari kode</button>
+                {pesan && <p role="status">{pesan}</p>}
+              </div>
             </details>
           </>
         )}
