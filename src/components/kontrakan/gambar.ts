@@ -1,7 +1,7 @@
 // Gambar isometrik Juragan Kontrakan di canvas 2D. Semua bentuk digambar sendiri, tanpa aset luar.
 import { bidang, kotak, orang, titik, type Pandang } from './bentuk'
 import { asal, GERBANG_X, JALAN_Y } from './denah'
-import { arahUbin, MAKS_PETAK, UBIN, type Golongan, type Jenis, type Usaha } from './engine'
+import { arahUbin, MAKS_PETAK, RUSAK, UBIN, type Golongan, type Jenis, type Usaha } from './engine'
 import { diLuar, type Orang, type Warga } from './jalan'
 import { belakang, depan } from './lingkungan'
 
@@ -180,6 +180,14 @@ export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus:
       c.font = `${Math.max(16, v.skala)}px sans-serif`
       c.textAlign = 'center'
       c.fillText('💍❤️', hx, hy - Math.abs(Math.sin(t * 2)) * 6)
+    }
+    if (p.rusak) {
+      if (p.rusak !== 'listrik') bidang(c, [titik(v, x + 3, y + 0.5), titik(v, x + 4.2, y + 0.9), titik(v, x + 3.8, y + 2), titik(v, x + 2.8, y + 1.5)], 'rgba(74,163,232,0.6)')
+      const [rx, ry] = titik(v, x + 4, y + 1, 2)
+      c.font = `${Math.max(16, v.skala)}px sans-serif`
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.fillText(RUSAK[p.rusak].ikon, rx, ry - Math.abs(Math.sin(t * 3)) * 5)
     }
     if (p.penghuni?.tagihan) {
       const [tx, ty] = titik(v, x + UBIN / 2, y + UBIN / 2, 2)

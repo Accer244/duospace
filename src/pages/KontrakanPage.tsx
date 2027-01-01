@@ -170,6 +170,12 @@ export function KontrakanPage() {
             ) : (
               <p className="text-sm text-ink-soft">Petak kosong. Sewa: {rp(K.sewa(petak))} per {K.TIAP_TAGIH} hari.</p>
             )}
+            {petak.rusak && (
+              <div className="mt-2 flex items-center gap-2 text-sm" role="alert">
+                <span className="flex-1 text-bad">{K.RUSAK[petak.rusak].ikon} {K.RUSAK[petak.rusak].nama}. Betah turun sampai diperbaiki.</span>
+                <button className={tombol} disabled={u.uang < K.RUSAK[petak.rusak].biaya} onClick={() => setU(K.perbaiki(u, fokus))}>Perbaiki {rp(K.RUSAK[petak.rusak].biaya)}</button>
+              </div>
+            )}
             {barang && dipilih !== null ? (
               <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
                 <span className="basis-full">{K.PERABOT[barang].nama}, menghadap {HADAP[K.arahUbin(petak, dipilih)]}. Ketuk ubin kosong untuk memindahkan.</span>
@@ -212,10 +218,18 @@ export function KontrakanPage() {
             ) : (
               <p className="text-sm text-ink-soft">Ketuk petak untuk mengisi perabot dan menagih sewa. Geser untuk melihat sekitar.</p>
             )}
+            {!!u.listrik && (
+              <div className="mt-2 flex items-center gap-2 text-sm">
+                <span className={`flex-1 ${K.diputus(u) ? 'text-bad' : ''}`}>
+                  Listrik dan air {rp(u.listrik)}. {K.diputus(u) ? 'Diputus! Semua penghuni terganggu.' : `Bayar paling lambat hari ${u.tempo}.`}
+                </span>
+                <button className={tombol} disabled={u.uang < u.listrik} onClick={() => setU(K.bayarListrik(u))}>Bayar</button>
+              </div>
+            )}
             {!!u.kabar?.length && <p className="mt-2 text-sm" role="status">{u.kabar[0]}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               {u.petak.map((p, i) => (
-                <button key={i} className={tombolTipis} onClick={() => setFokus(i)}>Petak {i + 1}{p.penghuni?.tagihan ? ' 💰' : p.penghuni ? ' 🙂' : ''}</button>
+                <button key={i} className={tombolTipis} onClick={() => setFokus(i)}>Petak {i + 1}{p.rusak ? ` ${K.RUSAK[p.rusak].ikon}` : ''}{p.penghuni?.tagihan ? ' 💰' : p.penghuni ? ' 🙂' : ''}</button>
               ))}
               {u.petak.length < K.MAKS_PETAK && <button className={tombol} disabled={u.uang < K.hargaPetak(u)} onClick={() => setU(K.bukaPetak(u))}>Buka petak {rp(K.hargaPetak(u))}</button>}
             </div>

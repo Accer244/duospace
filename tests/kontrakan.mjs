@@ -120,4 +120,29 @@ J.gerakkan(wg, K.awal(), (t += 0.1), acak)
 assert.equal(wg.pergi.length, 1)
 jalankan(K.awal())
 assert.equal(wg.pergi.length, 0)
+// Kerusakan: muncul acak, menurunkan betah, hilang setelah diperbaiki.
+const isiSatu = () => {
+  let z = K.taruh(K.awal(), 0, 'kasur', 0)
+  z.petak = z.petak.map((p, i) => (i ? p : { ...p, penghuni: { jenis: 'ojol', nama: 'Bang Udin', betah: 70, lama: 0, tagihan: 0 } }))
+  return z
+}
+let r5 = K.maju(isiSatu(), K.HARI, () => 0.95)
+assert.equal(r5.petak[0].rusak, 'air')
+const betah = r5.petak[0].penghuni.betah
+assert.equal(K.maju(r5, K.HARI, () => 0).petak[0].penghuni.betah, betah - 18)
+assert.equal(K.perbaiki({ ...r5, uang: 0 }, 0).petak[0].rusak, 'air')
+const beres = K.perbaiki(r5, 0)
+assert.equal(beres.uang, r5.uang - 80_000)
+assert.equal(beres.petak[0].rusak, undefined)
+
+// Listrik: datang tiap 4 hari, dibayar manual; lewat tenggang = diputus dan betah turun.
+let l = K.maju(isiSatu(), K.HARI * 4, () => 0)
+assert.equal(l.listrik, 30_000)
+assert.equal(K.diputus(l), false)
+assert.equal(K.diputus(K.maju(l, K.HARI * 3, () => 0)), true)
+assert.equal(K.bayarListrik({ ...l, uang: 10 }).listrik, 30_000)
+assert.equal(K.bayarListrik(l).uang, l.uang - 30_000)
+assert.equal(K.bayarListrik(l).listrik, 0)
+assert.deepEqual(K.baca(JSON.stringify(r5)).petak[0].rusak, 'air')
+
 console.log('kontrakan: semua tes lulus')

@@ -4,6 +4,15 @@ export const TIAP_TAGIH = 3
 export const JEDA_CALON = 20
 export const UBIN = 5
 export const MAKS_PETAK = 12
+export const TIAP_LISTRIK = 4 // hari antar tagihan listrik dan air
+export const TENGGANG = 2 // hari sebelum diputus
+export const RUSAK = {
+  atap: { nama: 'Atap bocor', ikon: '🔧', biaya: 150_000 },
+  listrik: { nama: 'Listrik korslet', ikon: '⚡', biaya: 100_000 },
+  air: { nama: 'Air macet', ikon: '💧', biaya: 80_000 },
+} as const
+export type Rusak = keyof typeof RUSAK
+const ELEKTRONIK = ['kipas', 'lampu', 'tv', 'dispenser', 'kulkas']
 
 export const PERABOT = {
   kasur: { nama: 'Kasur', harga: 300_000 },
@@ -44,8 +53,8 @@ export type Penghuni = { jenis: Golongan; nama: string; betah: number; lama: num
 export type Calon = { jenis: Golongan; nama: string; tahap?: 'pos' | 'lihat' | 'pilih'; pilih?: number }
 export const menikah = (h: Penghuni) => h.jenis === 'pasangan' || h.nikah !== undefined
 // arah: hadap tiap ubin (0-3). Boleh tidak ada pada simpanan lama.
-export type Petak = { isi: (Jenis | null)[]; arah?: number[]; penghuni: Penghuni | null }
-export type Usaha = { uang: number; petak: Petak[]; calon: Calon | null; jeda: number; hari: number; detik: number; temuan: string[]; kabar?: string[] }
+export type Petak = { isi: (Jenis | null)[]; arah?: number[]; penghuni: Penghuni | null; rusak?: Rusak }
+export type Usaha = { uang: number; petak: Petak[]; calon: Calon | null; jeda: number; hari: number; detik: number; temuan: string[]; kabar?: string[]; listrik?: number; tempo?: number }
 
 const kosong = (): Petak => ({ isi: Array<Jenis | null>(UBIN * UBIN).fill(null), penghuni: null })
 export const awal = (): Usaha => ({ uang: 1_500_000, petak: [kosong(), kosong(), kosong()], calon: null, jeda: 0, hari: 1, detik: 0, temuan: [], kabar: [] })
@@ -138,6 +147,21 @@ export function tagih(u: Usaha, petak: number): Usaha {
   return ganti(u, petak, { ...p, penghuni: { ...p.penghuni, tagihan: 0 } }, u.uang + p.penghuni.tagihan)
 }
 
+// Listrik dan air satu petak per tagihan; petak kosong tidak ditagih.
+export const biayaListrik = (p: Petak) => (p.penghuni ? 30_000 + p.isi.filter((j) => j && ELEKTRONIK.includes(j)).length * 15_000 : 0)
+export const diputus = (u: Usaha) => !!u.listrik && u.hari > (u.tempo ?? 0)
+
+export function bayarListrik(u: Usaha): Usaha {
+  if (!u.listrik || u.uang < u.listrik) return u
+  return { ...u, uang: u.uang - u.listrik, listrik: 0 }
+}
+
+export function perbaiki(u: Usaha, petak: number): Usaha {
+  const p = u.petak[petak]
+  if (!p?.rusak || u.uang < RUSAK[p.rusak].biaya) return u
+  return ganti(u, petak, { ...p, rusak: undefined }, u.uang - RUSAK[p.rusak].biaya)
+}
+
 export function bukaPetak(u: Usaha): Usaha {
   const harga = hargaPetak(u)
   if (u.petak.length >= MAKS_PETAK || u.uang < harga) return u
@@ -147,13 +171,15 @@ export function bukaPetak(u: Usaha): Usaha {
 export const JODOH = ['Putri', 'Bima', 'Ratna', 'Galih', 'Melati', 'Yoga']
 
 // Satu hari berlalu untuk satu petak. Mengembalikan petak baru dan kabar (bila ada).
-function gantiHari(p: Petak): [Petak, string?] {
+function gantiHari(p: Petak, mati: boolean, acak: () => number): [Petak, string?] {
   const h = p.penghuni
   if (!h) return [p]
   const kurang = PENYEWA[h.jenis].mau.filter((j) => !p.isi.includes(j)).length
-  const betah = Math.min(100, h.betah + (kurang ? -4 * kurang : 5))
+  const ganggu = (p.rusak ? 10 : 0) + (mati ? 8 : 0)
+  const dasar = kurang ? -4 * kurang : 5
+  const betah = Math.min(100, h.betah + (ganggu ? Math.min(0, dasar) - ganggu : dasar))
   // pindah; tagihan yang belum diambil hangus
-  if (betah <= 0) return [{ ...p, penghuni: null }, `${h.nama} tidak betah dan pindah.`]
+  if (betah <= 0) return [{ ...p, penghuni: null, rusak: undefined }, `${h.nama} tidak betah dan pindah.`]
   const baru: Penghuni = { ...h, betah, lama: h.lama + 1 }
   let teks: string | undefined
   if (!menikah(baru) && betah >= 80 && baru.lama >= 4) {
@@ -165,6 +191,12 @@ function gantiHari(p: Petak): [Petak, string?] {
   }
   const hasil = { ...p, penghuni: baru }
   if (baru.lama % TIAP_TAGIH === 0) baru.tagihan += sewa(hasil)
+  // kerusakan muncul acak, satu per petak
+  if (!p.rusak && acak() > 0.88) {
+    const semua = Object.keys(RUSAK) as Rusak[]
+    hasil.rusak = semua[Math.floor(acak() * semua.length)]
+    teks ??= `${RUSAK[hasil.rusak].ikon} ${RUSAK[hasil.rusak].nama} di petak ${h.nama}.`
+  }
   return [hasil, teks]
 }
 
@@ -173,9 +205,15 @@ export function maju(u: Usaha, detik: number, acak: () => number): Usaha {
   for (let i = 0; i < detik; i++) {
     v = { ...v, detik: v.detik + 1 }
     if (v.detik >= HARI) {
-      const hasil = v.petak.map(gantiHari)
+      const mati = diputus({ ...v, hari: v.hari + 1 })
+      const hasil = v.petak.map((p) => gantiHari(p, mati, acak))
       v = { ...v, detik: 0, hari: v.hari + 1, petak: hasil.map((h) => h[0]) }
       for (const [, teks] of hasil) if (teks) v = kabari(v, teks)
+      const biaya = v.petak.reduce((n, p) => n + biayaListrik(p), 0)
+      if ((v.hari - 1) % TIAP_LISTRIK === 0 && biaya) {
+        // tunggakan lama tetap memakai tenggat lamanya
+        v = kabari({ ...v, listrik: (v.listrik ?? 0) + biaya, tempo: v.listrik ? v.tempo : v.hari + TENGGANG }, 'Tagihan listrik dan air datang.')
+      }
     }
     if (!v.calon && v.petak.some((p) => !p.penghuni)) {
       v = { ...v, jeda: v.jeda + 1 }
@@ -206,6 +244,8 @@ export function baca(teks: string | null): Usaha {
     u.petak = u.petak.map(lebarkan)
     u.kabar = Array.isArray(u.kabar) ? u.kabar.filter((k) => typeof k === 'string') : []
     const c = u.calon
+    if (![u.listrik, u.tempo].every((n) => n === undefined || angka(n))) return awal()
+    if (!u.petak.every((p) => p.rusak === undefined || Object.keys(RUSAK).includes(p.rusak))) return awal()
     const sah = [u.uang, u.jeda, u.hari, u.detik].every(angka) && Array.isArray(u.temuan) && u.petak.length >= 3 && u.petak.length <= MAKS_PETAK &&
       u.petak.every((p) => p.isi.length === UBIN * UBIN && p.isi.every((j) => j === null || Object.keys(PERABOT).includes(j)) &&
         (p.arah === undefined || (Array.isArray(p.arah) && p.arah.every((a) => [0, 1, 2, 3].includes(a)))) &&
