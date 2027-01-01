@@ -85,9 +85,9 @@ export function belakang(c: CanvasRenderingContext2D, v: Pandang, lebar: number,
 // Digambar sesudah petak: benda di depan dan yang bergerak. t = detik.
 export function depan(c: CanvasRenderingContext2D, v: Pandang, t: number) {
   const ulang = (awal: number, laju: number) => ((((awal + t * laju + 8) % 32) + 32) % 32) - 8
-  orang(c, v, ulang(2, 0.9), 14.6, '#8b76c9')
-  orang(c, v, ulang(19, -0.7), 14.75, '#e07a5f')
-  orang(c, v, 15.2, ulang(7, 0.6), '#3d9b8f')
+  orang(c, v, ulang(2, 0.9), 14.6, '#8b76c9', 0, 1, 0, t * 5, true)
+  orang(c, v, ulang(19, -0.7), 14.75, '#e07a5f', 0, -1, 0, t * 4, true)
+  orang(c, v, 15.2, ulang(7, 0.6), '#3d9b8f', 0, 0, 1, t * 4, true)
   motor(c, v, ulang(12, -3.2), 15.4)
   motor(c, v, ulang(0, 4), 16.7)
   ayam(c, v, -0.2 + Math.sin(t / 2) * 0.4, 14.2)

@@ -19,6 +19,15 @@ u = K.pindah(u, 0, 0, 5)
 assert.equal(u.petak[0].isi[5], 'kasur')
 assert.equal(K.jual(u, 0, 5).uang, 1_350_000)
 
+// Putar: 4 arah, ikut pindah; simpanan lama tanpa arah tetap sah.
+let r = K.taruh(a, 0, 'lemari', 0, 1)
+assert.equal(K.arahUbin(r.petak[0], 0), 1)
+for (let i = 0; i < 4; i++) r = K.putar(r, 0, 0)
+assert.equal(K.arahUbin(r.petak[0], 0), 1)
+assert.equal(K.arahUbin(K.pindah(r, 0, 0, 3).petak[0], 3), 1)
+assert.equal(K.putar(a, 0, 0), a)
+assert.equal(K.baca(JSON.stringify(a)).petak.length, 3)
+
 // Kombinasi tercatat.
 u = K.taruh(K.taruh(u, 0, 'meja', 1), 0, 'lampu', 2)
 assert.deepEqual(K.kombinasi(u.petak[0]).map((k) => k.nama), ['Pojok Belajar'])
@@ -59,4 +68,23 @@ assert.equal(K.bukaPetak({ ...K.awal(), uang: 0 }).petak.length, 3)
 assert.deepEqual(K.baca(JSON.stringify(u)), u)
 for (const rusak of [null, '', 'xx', '{}', '{"uang":"1"}', JSON.stringify({ ...u, petak: [{}] }), JSON.stringify({ ...u, petak: [null, null, null] })])
   assert.deepEqual(K.baca(rusak), K.awal())
+// Orang berjalan: calon datang dari jalan, masuk saat diterima, pergi saat keluar.
+const jl = ts.transpileModule(readFileSync('src/components/kontrakan/jalan.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const J = await import('data:text/javascript,' + encodeURIComponent(jl))
+const s = K.maju(K.awal(), K.JEDA_CALON, acak)
+const wg = J.kosongWarga(s)
+let t = 0
+const jalankan = (keadaan) => { for (let i = 0; i < 400; i++) J.gerakkan(wg, keadaan, (t += 0.1), () => 0.5) }
+J.gerakkan(wg, s, t, acak)
+assert.ok(wg.calon.x < 0)
+jalankan(s)
+assert.deepEqual([wg.calon.x, wg.calon.y], J.depanPetak(0))
+const masuk = K.terima(s, 1)
+jalankan(masuk)
+assert.equal(wg.calon, null)
+assert.ok(wg.penghuni[1].x > 5 && wg.penghuni[1].x < 9 && wg.penghuni[1].y < 4)
+J.gerakkan(wg, K.awal(), (t += 0.1), acak)
+assert.equal(wg.pergi.length, 1)
+jalankan(K.awal())
+assert.equal(wg.pergi.length, 0)
 console.log('kontrakan: semua tes lulus')

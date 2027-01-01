@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as K from '@/components/kontrakan/engine'
 import { gambar, kena, pandang } from '@/components/kontrakan/gambar'
+import { gerakkan, kosongWarga } from '@/components/kontrakan/jalan'
 
 const KUNCI = 'duospace-kontrakan'
+const HADAP = ['depan kiri', 'belakang kiri', 'belakang kanan', 'depan kanan']
 const rp = (n: number) => `Rp${n.toLocaleString('id-ID')}`
 const tombol = 'min-h-11 rounded-xl bg-sky-deep px-4 text-sm font-medium text-on-accent disabled:opacity-40'
 const tombolTipis = 'min-h-11 rounded-xl border border-line bg-surface px-4 text-sm font-medium disabled:opacity-40'
@@ -21,6 +23,8 @@ export function KontrakanPage() {
   const [fokus, setFokus] = useState<number | null>(null)
   const [beli, setBeli] = useState<K.Jenis | null>(null)
   const [dipilih, setDipilih] = useState<number | null>(null)
+  const [arah, setArah] = useState(0)
+  const [warga] = useState(() => kosongWarga(u))
   const [ukuran, setUkuran] = useState({ w: 0, h: 0 })
   const kanvas = useRef<HTMLCanvasElement>(null)
 
@@ -63,13 +67,16 @@ export function KontrakanPage() {
     const putar = (ms: number) => {
       if (ms - akhir >= 50) {
         akhir = ms
-        gambar(c, u, v, fokus, dipilih, ukuran.w, ukuran.h, diam ? 0 : ms / 1000)
+        // bila gerak dikurangi, orang langsung sampai di tujuan
+        if (diam) for (let i = 0; i < 400; i++) gerakkan(warga, u, warga.t + 0.2, () => 0)
+        else gerakkan(warga, u, ms / 1000, Math.random)
+        gambar(c, u, v, fokus, dipilih, ukuran.w, ukuran.h, diam ? 0 : ms / 1000, warga)
       }
-      if (!diam && fokus === null) id = requestAnimationFrame(putar)
+      if (!diam) id = requestAnimationFrame(putar)
     }
     id = requestAnimationFrame(putar)
     return () => cancelAnimationFrame(id)
-  }, [u, fokus, dipilih, ukuran])
+  }, [u, fokus, dipilih, ukuran, warga])
 
   const keluar = () => {
     setFokus(null)
@@ -93,7 +100,7 @@ export function KontrakanPage() {
       setU(K.pindah(u, fokus, dipilih, k.ubin))
       setDipilih(null)
     } else if (beli) {
-      setU(K.taruh(u, fokus, beli, k.ubin))
+      setU(K.taruh(u, fokus, beli, k.ubin, arah))
     }
   }
 
@@ -129,13 +136,17 @@ export function KontrakanPage() {
             )}
             {barang && dipilih !== null ? (
               <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                <span className="flex-1">{K.PERABOT[barang].nama}: ketuk ubin kosong untuk memindahkan.</span>
+                <span className="basis-full">{K.PERABOT[barang].nama}, menghadap {HADAP[K.arahUbin(petak, dipilih)]}. Ketuk ubin kosong untuk memindahkan.</span>
+                <button className={tombol} onClick={() => setU(K.putar(u, fokus, dipilih))}>↻ Putar</button>
                 <button className={tombolTipis} onClick={() => { setU(K.jual(u, fokus, dipilih)); setDipilih(null) }}>Jual {rp(K.PERABOT[barang].harga / 2)}</button>
                 <button className={tombolTipis} onClick={() => setDipilih(null)}>Batal</button>
               </div>
             ) : (
               <>
-                <p className="mt-3 text-sm text-ink-soft">{beli ? `Ketuk ubin kosong untuk menaruh ${K.PERABOT[beli].nama}.` : 'Pilih perabot, lalu ketuk ubin.'}</p>
+                <div className="mt-3 flex items-center gap-2 text-sm text-ink-soft">
+                  <p className="flex-1">{beli ? `Ketuk ubin kosong untuk menaruh ${K.PERABOT[beli].nama}, menghadap ${HADAP[arah]}.` : 'Pilih perabot, lalu ketuk ubin.'}</p>
+                  {beli && <button className={`${tombolTipis} text-ink`} onClick={() => setArah((arah + 1) % 4)}>↻ Arah</button>}
+                </div>
                 <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
                   {(Object.keys(K.PERABOT) as K.Jenis[]).map((j) => (
                     <button key={j} aria-pressed={beli === j} className={`${beli === j ? tombol : tombolTipis} shrink-0 py-1`} disabled={u.uang < K.PERABOT[j].harga} onClick={() => setBeli(beli === j ? null : j)}>

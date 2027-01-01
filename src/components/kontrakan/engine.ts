@@ -39,7 +39,8 @@ export const PENYEWA = {
 export type Golongan = keyof typeof PENYEWA
 
 export type Penghuni = { jenis: Golongan; nama: string; betah: number; lama: number; tagihan: number }
-export type Petak = { isi: (Jenis | null)[]; penghuni: Penghuni | null }
+// arah: hadap tiap ubin (0-3). Boleh tidak ada pada simpanan lama.
+export type Petak = { isi: (Jenis | null)[]; arah?: number[]; penghuni: Penghuni | null }
 export type Usaha = { uang: number; petak: Petak[]; calon: { jenis: Golongan; nama: string } | null; jeda: number; hari: number; detik: number; temuan: string[] }
 
 const kosong = (): Petak => ({ isi: Array<Jenis | null>(UBIN * UBIN).fill(null), penghuni: null })
@@ -54,19 +55,31 @@ function ganti(u: Usaha, i: number, p: Petak, uang = u.uang): Usaha {
   const temuan = [...new Set([...u.temuan, ...kombinasi(p).map((k) => k.nama)])]
   return { ...u, uang, temuan, petak: u.petak.map((lama, n) => (n === i ? p : lama)) }
 }
-const ubah = (p: Petak, i: number, j: Jenis | null): Petak => ({ ...p, isi: p.isi.map((lama, n) => (n === i ? j : lama)) })
+export const arahUbin = (p: Petak, i: number) => p.arah?.[i] ?? 0
+const ubah = (p: Petak, i: number, j: Jenis | null, a = 0): Petak => ({
+  ...p,
+  isi: p.isi.map((lama, n) => (n === i ? j : lama)),
+  arah: p.isi.map((_, n) => (n === i ? a : arahUbin(p, n))),
+})
 
-export function taruh(u: Usaha, petak: number, jenis: Jenis, ubin: number): Usaha {
+export function taruh(u: Usaha, petak: number, jenis: Jenis, ubin: number, arah = 0): Usaha {
   const p = u.petak[petak]
   if (!p || p.isi[ubin] !== null || u.uang < PERABOT[jenis].harga) return u
-  return ganti(u, petak, ubah(p, ubin, jenis), u.uang - PERABOT[jenis].harga)
+  return ganti(u, petak, ubah(p, ubin, jenis, arah), u.uang - PERABOT[jenis].harga)
 }
 
 export function pindah(u: Usaha, petak: number, dari: number, ke: number): Usaha {
   const p = u.petak[petak]
   const j = p?.isi[dari]
   if (!p || !j || p.isi[ke] !== null) return u
-  return ganti(u, petak, ubah(ubah(p, dari, null), ke, j))
+  return ganti(u, petak, ubah(ubah(p, dari, null), ke, j, arahUbin(p, dari)))
+}
+
+export function putar(u: Usaha, petak: number, ubin: number): Usaha {
+  const p = u.petak[petak]
+  const j = p?.isi[ubin]
+  if (!p || !j) return u
+  return ganti(u, petak, ubah(p, ubin, j, (arahUbin(p, ubin) + 1) % 4))
 }
 
 export function jual(u: Usaha, petak: number, ubin: number): Usaha {
@@ -132,6 +145,7 @@ export function baca(teks: string | null): Usaha {
     const u = JSON.parse(teks ?? '') as Usaha
     const sah = [u.uang, u.jeda, u.hari, u.detik].every(angka) && Array.isArray(u.temuan) && u.petak.length >= 3 && u.petak.length <= MAKS_PETAK &&
       u.petak.every((p) => p.isi.length === UBIN * UBIN && p.isi.every((j) => j === null || Object.keys(PERABOT).includes(j)) &&
+        (p.arah === undefined || (Array.isArray(p.arah) && p.arah.every((a) => [0, 1, 2, 3].includes(a)))) &&
         (p.penghuni === null || (orang(p.penghuni) && [p.penghuni.betah, p.penghuni.lama, p.penghuni.tagihan].every(angka)))) &&
       (u.calon === null || orang(u.calon))
     return sah ? u : awal()

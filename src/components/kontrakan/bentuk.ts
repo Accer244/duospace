@@ -10,6 +10,10 @@ export function bidang(c: CanvasRenderingContext2D, p: [number, number][], warna
   c.closePath()
   c.fillStyle = warna
   c.fill()
+  // garis tipis agar tiap bagian tegas
+  c.strokeStyle = 'rgba(40,30,30,0.22)'
+  c.lineWidth = 0.7
+  c.stroke()
 }
 
 const gelap = (hex: string, f: number) => {
@@ -23,10 +27,43 @@ export function kotak(c: CanvasRenderingContext2D, v: Pandang, x: number, y: num
   bidang(c, [titik(v, x, y, z + h), titik(v, x + w, y, z + h), titik(v, x + w, y + d, z + h), titik(v, x, y + d, z + h)], warna)
 }
 
-export function orang(c: CanvasRenderingContext2D, v: Pandang, x: number, y: number, baju: string, z = 0) {
-  kotak(c, v, x - 0.15, y - 0.1, z, 0.11, 0.2, 0.25, '#3c4257')
-  kotak(c, v, x + 0.04, y - 0.1, z, 0.11, 0.2, 0.25, '#3c4257')
-  kotak(c, v, x - 0.19, y - 0.14, z + 0.25, 0.38, 0.28, 0.34, baju)
-  kotak(c, v, x - 0.17, y - 0.17, z + 0.59, 0.34, 0.34, 0.3, '#e8b48c')
-  kotak(c, v, x - 0.18, y - 0.18, z + 0.86, 0.36, 0.36, 0.1, '#33251c')
+// arah (ax, ay) = hadap jalan; fase menggerakkan kaki dan tangan.
+export function orang(c: CanvasRenderingContext2D, v: Pandang, x: number, y: number, baju: string, z = 0, ax = 0, ay = 1, fase = 0, jalan = false) {
+  const ayun = jalan ? Math.sin(fase) : 0
+  const naik = jalan ? Math.abs(Math.cos(fase)) * 0.04 : 0
+  bidang(c, [titik(v, x - 0.25, y), titik(v, x, y - 0.25), titik(v, x + 0.25, y), titik(v, x, y + 0.25)], 'rgba(0,0,0,0.18)')
+  const garis = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, warna: string, tebal: number) => {
+    c.beginPath()
+    c.moveTo(...titik(v, x1, y1, z1))
+    c.lineTo(...titik(v, x2, y2, z2))
+    c.strokeStyle = warna
+    c.lineWidth = tebal * v.skala
+    c.lineCap = 'round'
+    c.stroke()
+  }
+  const sx = -ay, sy = ax // arah samping badan
+  for (const sisi of [-1, 1]) {
+    const maju = ayun * sisi * 0.22
+    const angkat = jalan ? Math.max(0, ayun * sisi) * 0.08 : 0
+    garis(x + sx * sisi * 0.08, y + sy * sisi * 0.08, z + 0.34 + naik, x + sx * sisi * 0.09 + ax * maju, y + sy * sisi * 0.09 + ay * maju, z + 0.03 + angkat, '#3c4257', 0.2)
+  }
+  const tangan = (sisi: number) => {
+    const maju = -ayun * sisi * 0.18
+    garis(x + sx * sisi * 0.19, y + sy * sisi * 0.19, z + 0.66 + naik, x + sx * sisi * 0.23 + ax * maju, y + sy * sisi * 0.23 + ay * maju, z + 0.36 + naik, '#e8b48c', 0.13)
+  }
+  // tangan di sisi jauh digambar sebelum badan
+  const jauh = sx + sy > 0 ? -1 : 1
+  tangan(jauh)
+  garis(x, y, z + 0.4 + naik, x, y, z + 0.65 + naik, baju, 0.42)
+  tangan(-jauh)
+  const bulat = (dx: number, dy: number, dz: number, r: number, warna: string) => {
+    const [px, py] = titik(v, x + dx, y + dy, z + dz)
+    c.beginPath()
+    c.arc(px, py, r * v.skala, 0, Math.PI * 2)
+    c.fillStyle = warna
+    c.fill()
+  }
+  bulat(0, 0, 0.94 + naik, 0.23, '#33251c')
+  // wajah hanya terlihat bila menghadap ke depan layar
+  if (ax + ay >= -0.1) bulat(ax * 0.07, ay * 0.07, 0.9 + naik, 0.19, '#e8b48c')
 }

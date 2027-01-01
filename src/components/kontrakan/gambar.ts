@@ -1,6 +1,7 @@
 // Gambar isometrik Juragan Kontrakan di canvas 2D. Semua bentuk digambar sendiri, tanpa aset luar.
 import { bidang, kotak, orang, titik, type Pandang } from './bentuk'
-import { MAKS_PETAK, UBIN, type Golongan, type Jenis, type Usaha } from './engine'
+import { arahUbin, MAKS_PETAK, UBIN, type Golongan, type Jenis, type Usaha } from './engine'
+import type { Orang, Warga } from './jalan'
 import { belakang, depan } from './lingkungan'
 
 const LANGKAH = UBIN + 1 // jarak antarpetak dalam ubin (1 ubin jalan)
@@ -37,26 +38,80 @@ export function kena(u: Usaha, v: Pandang, sx: number, sy: number): { petak: num
   return null
 }
 
-// Tiap perabot: daftar balok [x, y, z, lebar, dalam, tinggi, warna] dalam satuan ubin.
+// Tiap perabot: daftar balok [x, y, z, lebar, dalam, tinggi, warna] dalam satuan ubin. Bagian depannya ke arah +y.
 type Balok = [number, number, number, number, number, number, string]
+const KAKI = (warna: string, t: number, x1 = 0.14, x2 = 0.78, y1 = 0.2, y2 = 0.72): Balok[] =>
+  [[x1, y1, 0, 0.08, 0.08, t, warna], [x2, y1, 0, 0.08, 0.08, t, warna], [x1, y2, 0, 0.08, 0.08, t, warna], [x2, y2, 0, 0.08, 0.08, t, warna]]
 const BENTUK: Record<Jenis, Balok[]> = {
-  kasur: [[0.08, 0.08, 0, 0.84, 0.84, 0.18, '#8a5a3c'], [0.12, 0.12, 0.18, 0.76, 0.76, 0.12, '#7fa8e8'], [0.16, 0.16, 0.3, 0.68, 0.22, 0.08, '#ffffff']],
-  kipas: [[0.35, 0.35, 0, 0.3, 0.3, 0.06, '#5b6475'], [0.47, 0.47, 0.06, 0.06, 0.06, 0.55, '#8d96a8'], [0.28, 0.45, 0.55, 0.44, 0.1, 0.44, '#bfe3f5']],
-  lemari: [[0.12, 0.2, 0, 0.76, 0.55, 1.05, '#a5703f'], [0.4, 0.75, 0.45, 0.05, 0.02, 0.18, '#f2d27a'], [0.55, 0.75, 0.45, 0.05, 0.02, 0.18, '#f2d27a']],
-  meja: [[0.15, 0.2, 0, 0.08, 0.08, 0.4, '#7a4e2b'], [0.77, 0.2, 0, 0.08, 0.08, 0.4, '#7a4e2b'], [0.15, 0.72, 0, 0.08, 0.08, 0.4, '#7a4e2b'], [0.77, 0.72, 0, 0.08, 0.08, 0.4, '#7a4e2b'], [0.1, 0.15, 0.4, 0.8, 0.7, 0.08, '#c89561']],
-  lampu: [[0.38, 0.38, 0, 0.24, 0.24, 0.05, '#5b6475'], [0.47, 0.47, 0.05, 0.06, 0.06, 0.7, '#8d96a8'], [0.32, 0.32, 0.7, 0.36, 0.36, 0.22, '#ffd966']],
-  kompor: [[0.15, 0.25, 0, 0.7, 0.5, 0.4, '#d8dce4'], [0.22, 0.34, 0.4, 0.22, 0.22, 0.06, '#33384a'], [0.56, 0.34, 0.4, 0.22, 0.22, 0.06, '#33384a']],
-  rak: [[0.15, 0.25, 0, 0.7, 0.45, 0.08, '#b6bcc9'], [0.15, 0.25, 0.35, 0.7, 0.45, 0.06, '#b6bcc9'], [0.15, 0.25, 0.7, 0.7, 0.45, 0.06, '#b6bcc9'], [0.25, 0.35, 0.41, 0.2, 0.2, 0.12, '#f28c8c'], [0.55, 0.35, 0.41, 0.2, 0.2, 0.12, '#8fd19e']],
-  tv: [[0.1, 0.25, 0, 0.8, 0.45, 0.3, '#8a5a3c'], [0.15, 0.42, 0.3, 0.7, 0.1, 0.48, '#22262f'], [0.2, 0.52, 0.36, 0.6, 0.01, 0.36, '#5aa9e6']],
-  karpet: [[0.04, 0.04, 0, 0.92, 0.92, 0.03, '#c65d7b'], [0.2, 0.2, 0.03, 0.6, 0.6, 0.01, '#f3c6d3']],
-  dispenser: [[0.3, 0.3, 0, 0.4, 0.4, 0.65, '#eef1f6'], [0.34, 0.34, 0.65, 0.32, 0.32, 0.36, '#6fc3f0']],
-  kulkas: [[0.2, 0.22, 0, 0.6, 0.55, 1.1, '#cfe0ea'], [0.7, 0.77, 0.72, 0.05, 0.02, 0.24, '#5b6475'], [0.7, 0.77, 0.3, 0.05, 0.02, 0.3, '#5b6475']],
-  tanaman: [[0.35, 0.35, 0, 0.3, 0.3, 0.25, '#c0714f'], [0.25, 0.25, 0.25, 0.5, 0.5, 0.3, '#4caf6a'], [0.35, 0.35, 0.55, 0.3, 0.3, 0.22, '#6fcf85']],
+  kasur: [
+    [0.08, 0.02, 0, 0.84, 0.1, 0.6, '#6e432a'], [0.08, 0.12, 0, 0.84, 0.86, 0.16, '#8a5a3c'], [0.11, 0.14, 0.16, 0.78, 0.82, 0.14, '#f6f3ee'],
+    [0.16, 0.18, 0.3, 0.3, 0.2, 0.09, '#ffffff'], [0.54, 0.18, 0.3, 0.3, 0.2, 0.09, '#ffffff'], [0.1, 0.44, 0.3, 0.8, 0.1, 0.06, '#c7dbf7'], [0.1, 0.54, 0.3, 0.8, 0.43, 0.05, '#5b8bd9'],
+  ],
+  kipas: [
+    [0.3, 0.3, 0, 0.4, 0.4, 0.07, '#4a5263'], [0.46, 0.46, 0.07, 0.08, 0.08, 0.55, '#a7afbf'], [0.38, 0.38, 0.6, 0.24, 0.16, 0.2, '#4a5263'],
+    [0.24, 0.55, 0.5, 0.52, 0.06, 0.52, '#dff1fb'], [0.46, 0.61, 0.56, 0.08, 0.02, 0.4, '#5aa9e6'], [0.3, 0.61, 0.72, 0.4, 0.02, 0.08, '#5aa9e6'],
+  ],
+  lemari: [
+    [0.1, 0.18, 0, 0.8, 0.6, 0.08, '#6e432a'], [0.12, 0.2, 0.08, 0.76, 0.56, 1.0, '#a5703f'], [0.08, 0.16, 1.08, 0.84, 0.64, 0.08, '#6e432a'],
+    [0.16, 0.76, 0.16, 0.32, 0.02, 0.86, '#bb8552'], [0.52, 0.76, 0.16, 0.32, 0.02, 0.86, '#bb8552'], [0.42, 0.78, 0.55, 0.04, 0.02, 0.18, '#f2d27a'], [0.54, 0.78, 0.55, 0.04, 0.02, 0.18, '#f2d27a'],
+  ],
+  meja: [
+    ...KAKI('#7a4e2b', 0.42), [0.08, 0.14, 0.42, 0.84, 0.72, 0.08, '#c89561'], [0.2, 0.28, 0.5, 0.28, 0.22, 0.05, '#d9534f'], [0.22, 0.3, 0.55, 0.24, 0.18, 0.05, '#4f7cd8'],
+    [0.64, 0.5, 0.5, 0.12, 0.12, 0.14, '#ffffff'],
+  ],
+  lampu: [
+    [0.34, 0.34, 0, 0.32, 0.32, 0.06, '#4a5263'], [0.47, 0.47, 0.06, 0.06, 0.06, 0.68, '#a7afbf'],
+    [0.28, 0.28, 0.72, 0.44, 0.44, 0.1, '#f2b93b'], [0.33, 0.33, 0.82, 0.34, 0.34, 0.12, '#ffd966'], [0.4, 0.4, 0.94, 0.2, 0.2, 0.08, '#fff0b3'],
+  ],
+  kompor: [
+    [0.1, 0.2, 0, 0.8, 0.62, 0.42, '#b98a5e'], [0.06, 0.18, 0.42, 0.88, 0.66, 0.06, '#eceef2'], [0.18, 0.28, 0.48, 0.24, 0.24, 0.05, '#33384a'], [0.58, 0.28, 0.48, 0.24, 0.24, 0.05, '#33384a'],
+    [0.6, 0.3, 0.53, 0.2, 0.2, 0.14, '#aab2c0'], [0.24, 0.82, 0.24, 0.1, 0.03, 0.1, '#33384a'], [0.66, 0.82, 0.24, 0.1, 0.03, 0.1, '#33384a'], [0.38, 0.64, 0.48, 0.24, 0.12, 0.03, '#2fa561'],
+  ],
+  rak: [
+    [0.14, 0.22, 0, 0.06, 0.48, 0.9, '#8f97a8'], [0.8, 0.22, 0, 0.06, 0.48, 0.9, '#8f97a8'], [0.2, 0.24, 0.14, 0.6, 0.44, 0.05, '#c3c9d5'], [0.2, 0.24, 0.48, 0.6, 0.44, 0.05, '#c3c9d5'], [0.2, 0.24, 0.82, 0.6, 0.44, 0.05, '#c3c9d5'],
+    [0.28, 0.34, 0.19, 0.22, 0.22, 0.18, '#f28c8c'], [0.56, 0.34, 0.19, 0.18, 0.22, 0.14, '#8fd19e'], [0.28, 0.34, 0.53, 0.06, 0.24, 0.22, '#ffffff'], [0.4, 0.34, 0.53, 0.06, 0.24, 0.22, '#ffffff'], [0.52, 0.34, 0.53, 0.06, 0.24, 0.22, '#ffffff'],
+  ],
+  tv: [
+    [0.06, 0.24, 0, 0.88, 0.5, 0.3, '#8a5a3c'], [0.12, 0.74, 0.07, 0.34, 0.02, 0.16, '#a8744c'], [0.54, 0.74, 0.07, 0.34, 0.02, 0.16, '#a8744c'],
+    [0.4, 0.42, 0.3, 0.2, 0.14, 0.06, '#33384a'], [0.08, 0.44, 0.36, 0.84, 0.08, 0.52, '#1d2028'], [0.13, 0.52, 0.41, 0.74, 0.01, 0.42, '#4aa3e8'], [0.18, 0.53, 0.62, 0.22, 0.01, 0.16, '#a9dcff'],
+  ],
+  karpet: [[0.03, 0.03, 0, 0.94, 0.94, 0.02, '#a83e5f'], [0.12, 0.12, 0.02, 0.76, 0.76, 0.01, '#f3c6d3'], [0.24, 0.24, 0.03, 0.52, 0.52, 0.01, '#c65d7b'], [0.4, 0.4, 0.04, 0.2, 0.2, 0.01, '#ffe7a8']],
+  dispenser: [
+    [0.28, 0.3, 0, 0.44, 0.42, 0.66, '#eef1f6'], [0.34, 0.72, 0.22, 0.32, 0.02, 0.28, '#3c4257'], [0.38, 0.74, 0.38, 0.08, 0.04, 0.08, '#d9463f'], [0.54, 0.74, 0.38, 0.08, 0.04, 0.08, '#2f6fd0'],
+    [0.42, 0.44, 0.66, 0.16, 0.16, 0.07, '#5aa9e6'], [0.32, 0.34, 0.73, 0.36, 0.36, 0.36, '#8fd3f7'], [0.38, 0.4, 1.09, 0.24, 0.24, 0.07, '#5aa9e6'],
+  ],
+  kulkas: [
+    [0.18, 0.2, 0, 0.64, 0.58, 1.18, '#d5e4ee'], [0.2, 0.78, 0.05, 0.6, 0.02, 0.68, '#e9f2f8'], [0.2, 0.78, 0.78, 0.6, 0.02, 0.36, '#e9f2f8'],
+    [0.7, 0.8, 0.36, 0.04, 0.03, 0.3, '#5b6475'], [0.7, 0.8, 0.84, 0.04, 0.03, 0.22, '#5b6475'], [0.28, 0.8, 0.92, 0.14, 0.01, 0.12, '#ffd966'],
+  ],
+  tanaman: [
+    [0.34, 0.34, 0, 0.32, 0.32, 0.24, '#b5613f'], [0.31, 0.31, 0.24, 0.38, 0.38, 0.06, '#d1805c'], [0.46, 0.46, 0.3, 0.08, 0.08, 0.22, '#6e432a'],
+    [0.22, 0.4, 0.42, 0.3, 0.3, 0.2, '#3f9a55'], [0.48, 0.26, 0.48, 0.3, 0.3, 0.2, '#4caf6a'], [0.36, 0.34, 0.64, 0.3, 0.3, 0.22, '#6fcf85'],
+  ],
+}
+
+// Putar balok di dalam ubinnya, lalu urutkan dari belakang ke depan.
+function hadap(jenis: Jenis, arah: number): Balok[] {
+  let daftar = BENTUK[jenis]
+  for (let i = 0; i < arah; i++) daftar = daftar.map(([x, y, z, w, d, h, warna]): Balok => [1 - y - d, x, z, d, w, h, warna])
+  const dulu = (a: Balok, b: Balok) => {
+    const e = 0.001
+    if (a[2] + a[5] <= b[2] + e) return -1
+    if (b[2] + b[5] <= a[2] + e) return 1
+    if (a[0] + a[3] <= b[0] + e || a[1] + a[4] <= b[1] + e) return -1
+    if (b[0] + b[3] <= a[0] + e || b[1] + b[4] <= a[1] + e) return 1
+    return 0
+  }
+  return [...daftar].sort(dulu)
 }
 const BAJU: Record<Golongan, string> = { mahasiswa: '#4f7cd8', ojol: '#2fa561', buruh: '#d98a2b', pasangan: '#c65d9b' }
 
-export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus: number | null, dipilih: number | null, lebar: number, tinggi: number, t: number) {
+export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus: number | null, dipilih: number | null, lebar: number, tinggi: number, t: number, w: Warga) {
   belakang(c, v, lebar, tinggi)
+  const lukis = (o: Orang) => orang(c, v, o.x, o.y, BAJU[o.jenis], 0, o.ax, o.ay, o.fase, o.jalan)
+  const semua = [...w.penghuni, w.calon, ...w.pergi].filter((o): o is Orang => !!o)
+  // petak (sel 5x5) tempat orang berdiri; menentukan urutan gambar terhadap dinding
+  const sel = (o: Orang) => (o.y >= 15 || o.x < 0 ? -1 : Math.min(2, Math.floor(o.y / 5)) * 3 + Math.min(2, Math.floor(o.x / 5)))
   for (let i = 0; i < MAKS_PETAK; i++) {
     if (fokus !== null && i !== fokus) continue
     const [x, y] = asal(i)
@@ -64,6 +119,7 @@ export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus:
     if (i >= jumlahTampil(u)) {
       // lahan yang belum bisa dibeli: rumput liar
       for (const [dx, dy] of [[0.5, 0.7], [2.4, 1.3], [1.2, 2.8], [3, 3]]) kotak(c, v, x + dx, y + dy, 0, 0.35, 0.35, 0.25, '#6da85a')
+      if (fokus === null) semua.filter((o) => sel(o) === i).forEach(lukis)
       continue
     }
     const lantai: [number, number][] = [titik(v, x, y), titik(v, x + UBIN, y), titik(v, x + UBIN, y + UBIN), titik(v, x, y + UBIN)]
@@ -84,16 +140,21 @@ export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus:
       const b = y + Math.floor(n / UBIN)
       bidang(c, [titik(v, a, b), titik(v, a + 1, b), titik(v, a + 1, b + 1), titik(v, a, b + 1)], n === dipilih && i === fokus ? '#ffe27a' : ((n % UBIN) + Math.floor(n / UBIN)) % 2 ? '#d9e4ec' : '#eaf1f6')
     }
-    // Penghuni berdiri di ubin kosong paling depan; digambar sesuai urutan kedalaman.
-    const tempat = p.penghuni ? p.isi.lastIndexOf(null) : -1
+    // Orang di dalam petak digambar sesuai kedalamannya di antara perabot.
+    const dalam = semua.filter((o) => o.x >= x && o.x < x + UBIN && o.y >= y && o.y < y + UBIN)
     const urut = p.isi.map((_, n) => n).sort((m, n) => (m % UBIN) + Math.floor(m / UBIN) - ((n % UBIN) + Math.floor(n / UBIN)))
     for (const n of urut) {
       const a = x + (n % UBIN)
       const b = y + Math.floor(n / UBIN)
       const j = p.isi[n]
-      if (j) for (const [bx, by, bz, w, d, h, warna] of BENTUK[j]) kotak(c, v, a + bx, b + by, bz, w, d, h, warna)
-      if (n === tempat && p.penghuni) orang(c, v, a + 0.5, b + 0.5, BAJU[p.penghuni.jenis])
+      if (j) {
+        if (j !== 'karpet') bidang(c, [titik(v, a + 0.08, b + 0.12), titik(v, a + 0.98, b + 0.12), titik(v, a + 0.98, b + 0.98), titik(v, a + 0.08, b + 0.98)], 'rgba(40,30,30,0.14)')
+        for (const [bx, by, bz, lb, d, h, warna] of hadap(j, arahUbin(p, n))) kotak(c, v, a + bx, b + by, bz, lb, d, h, warna)
+      }
+      dalam.filter((o) => Math.floor(o.x) === a && Math.floor(o.y) === b).forEach(lukis)
     }
+    // yang di lorong dekat petak ini
+    if (fokus === null) semua.filter((o) => sel(o) === i && !dalam.includes(o)).forEach(lukis)
     if (p.penghuni?.tagihan) {
       const [tx, ty] = titik(v, x + UBIN / 2, y + UBIN / 2, 2)
       c.font = `${Math.max(16, v.skala)}px sans-serif`
@@ -102,5 +163,8 @@ export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus:
       c.fillText('💰', tx, ty)
     }
   }
-  if (fokus === null) depan(c, v, t)
+  if (fokus === null) {
+    depan(c, v, t)
+    semua.filter((o) => sel(o) === -1).forEach(lukis)
+  }
 }
