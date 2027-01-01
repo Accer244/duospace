@@ -187,3 +187,24 @@ const antre = (kar) => G.layaniLoket({ ...G.AWAL, stok: [5, 0, 0, 0, 0, 0], tamu
 assert.equal(antre(0).omzetTiket, 66)
 assert.equal(antre(G.MITOS_AWAL + 1).omzetTiket, 198)
 console.log('mitos ok')
+
+// Warung: stok dibeli, pemancing memesan, uang masuk hanya setelah diantar.
+let r = G.stokWarung({ ...G.AWAL, koin: 100 }, 0)
+assert.deepEqual([r.koin, r.warung[0]], [70, 10])
+const duduk = { id: 1, nama: 'x', kar: 0, ke: 'mancing', t: 50, paket: 0, jago: 1, ikan: [], jenis: [] }
+r = G.langkah({ ...r, tagih: 999, tamu: [duduk] }, () => 0)
+assert.deepEqual([r.tamu[0].pesan, r.koin], [0, 70])
+const antar = G.antarPesanan(r)
+assert.deepEqual([antar.koin, antar.warung[0], antar.tamu[0].pesan], [77, 9, undefined])
+assert.equal(G.antarPesanan(antar), antar)
+console.log('warung ok')
+// Rawat kolam: menurun hanya saat ada kegiatan; pakan dan bersih-bersih memulihkan.
+const isi = { ...G.AWAL, tagih: 999, stok: [40, 0, 0, 0, 0, 0] }
+assert.deepEqual([G.langkah(isi, acak).air, G.langkah(isi, acak).kenyang], [100, 100])
+let k = { ...isi, buka: true }
+for (let i = 0; i < 500; i++) k = G.langkah(k, () => 0.99)
+assert.ok(k.air < G.RAWAT.air && k.kenyang < G.RAWAT.kenyang)
+assert.equal(G.lahap(k), 0.25)
+k = G.bersihkanAir(G.beriPakan({ ...k, koin: 1000 }))
+assert.deepEqual([k.air, k.kenyang, k.koin, G.lahap(k)], [100, 100, 1000 - 30 - 30, 1])
+console.log('rawat kolam ok')

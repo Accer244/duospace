@@ -13,7 +13,7 @@ import { KARAKTER, MITOS_AWAL, RARITY } from './karakter'
 import type { Suara } from './suara'
 import { lewatGerbang } from './rute'
 
-export type Tempat = 'toko' | 'loket' | 'timbang' | 'kantor'
+export type Tempat = 'toko' | 'loket' | 'timbang' | 'kantor' | 'warung'
 export type Kendali = { x: number; y: number; atas?: boolean; promo?: string[] }
 
 export const NAMA_LEVEL = ['Pemula', 'Berkembang', 'Menengah', 'Profesional', 'Elite', 'Unggulan', 'Favorit', 'Ternama', 'Juragan', 'Sultan', 'Nasional', 'Megah', 'Internasional', 'Legenda', 'Raja Galatama']
@@ -473,6 +473,7 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       loket: new THREE.Vector3(rx + 2.8, 0, rz + 1.2),
       timbang: new THREE.Vector3(-4.6, 0, rz + 5),
       kantor: new THREE.Vector3(rx + 2.6, 0, rz + 5),
+      warung: new THREE.Vector3(5.6, 0, rz + 6.2),
     }
     function lapak(k: Tempat, judul: string) {
       const g = new THREE.Group()
@@ -490,6 +491,8 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
     const toko = lapak('toko', 'TOKO IKAN')
     for (let i = 0; i < 3; i++) pasang(toko, tabung(0.36, 0.3, 0.55, 16), biru, -0.8 + i * 0.8, 0.28, 0.85)
     lapak('kantor', 'PERLUASAN')
+    const warung = lapak('warung', 'WARUNG')
+    for (let i = 0; i < 4; i++) pasang(warung, tabung(0.1, 0.09, 0.18, 10), i % 2 ? '#e8e2d4' : '#a32b22', -0.6 + i * 0.4, 0.9, 0.1)
     const loket = papanNama('LOKET TIKET', 2.2)
     loket.position.set(rx + 2.4, 3.2, rz + 1.2)
     dunia.add(loket)
@@ -817,6 +820,8 @@ export function buatDunia(el: HTMLElement, baca: () => Usaha, kendali: Kendali, 
       gl.toneMappingExposure = 0.72
     }
     air!.material.uniforms.time.value = t * 0.35
+    // Air yang tidak dirawat berubah keruh kehijauan.
+    ;(air!.material.uniforms.waterColor.value as THREE.Color).set('#5f6524').lerp(new THREE.Color('#0b7f9c'), THREE.MathUtils.clamp((u.air - 20) / 60, 0, 1))
 
     // Gerak pemain relatif terhadap arah kamera.
     let ix = kendali.x + Number(tekan.has('KeyD') || tekan.has('ArrowRight')) - Number(tekan.has('KeyA') || tekan.has('ArrowLeft'))

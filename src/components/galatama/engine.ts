@@ -19,6 +19,16 @@ export const MAX = 15
 export const BELI = 5 // jumlah ekor sekali tebar
 export const WADAH = 0.3 // berat keranjang kosong (kg)
 
+/** Warung: stok dibeli per 10 porsi. `modal` dan `jual` per porsi. */
+export const MENU = [
+  { nama: 'Kopi', modal: 3, jual: 7 },
+  { nama: 'Mi rebus', modal: 6, jual: 13 },
+  { nama: 'Umpan', modal: 5, jual: 11 },
+] as const
+export const PORSI = 10
+export const SABAR_JAJAN = 60 // detik pemancing menunggu pesanannya
+export const UMPAN_JAGO = 1.3 // umpan warung membuat pemancing lebih jago
+
 export type Keadaan = 'datang' | 'antre' | 'ke_kursi' | 'mancing' | 'ke_timbang' | 'antre_timbang' | 'timbang' | 'pulang'
 export type Tamu = {
   id: number; nama: string; ke: Keadaan; kar?: number
@@ -28,6 +38,9 @@ export type Tamu = {
   dompet: number; jago: number; paket: number; hargaKg: number
   ikan: number[]; jenis: number[]; ditimbang: number; ucap: string // ikan[n] = berat, jenis[n] = indeks IKAN
   sabar?: number // sisa detik mau menunggu dilayani di loket atau timbangan
+  pesan?: number // indeks MENU yang sedang dipesan
+  tunggu?: number // sisa detik menunggu pesanan
+  jajan?: boolean // sudah pernah memesan di sesi ini
 }
 export type Nota = { nama: string; ekor: number; bruto: number; neto: number; harga: number; bayar: number }
 export type Usaha = {
@@ -41,11 +54,13 @@ export type Usaha = {
   koleksi: Record<number, number> // koleksi: nomor karakter -> jumlah kunjungan
   karyawan: Record<Pos, Pekerja | null>
   tebarJenis: number // jenis ikan yang ditebar karyawan toko
+  warung: number[] // stok porsi per MENU
+  air: number; kenyang: number // kebersihan air dan kenyang ikan, 0-100
 }
 export const AWAL: Usaha = {
   koin: 500, stok: IKAN.map(() => 0), terbuka: 1, level: 1, nama_baik: 50, tiket: 30, hargaKg: 22, hari: 1, buka: false, detik: 0, nomor: 0,
   tamu: [], nota: [], omzetTiket: 0, omzetIkan: 0, dilayani: 0, laporan: 'Tebar ikan dulu, lalu buka galatama.',
-  lombaHari: 2, lomba: null, koleksi: {}, karyawan: { loket: null, toko: null, timbang: null }, tebarJenis: 0, menit: 360, tagih: 3, rt: 0, rtKoin: 0, iuran: 0,
+  lombaHari: 2, lomba: null, koleksi: {}, karyawan: { loket: null, toko: null, timbang: null }, tebarJenis: 0, warung: MENU.map(() => 0), air: 100, kenyang: 100, menit: 360, tagih: 3, rt: 0, rtKoin: 0, iuran: 0,
 }
 
 /** Karyawan: biaya rekrut sekali bayar, lalu gaji tiap ganti hari. `jeda` = detik antar pelayanan. */
@@ -170,6 +185,33 @@ export function bukaKunci(u: Usaha): Usaha {
   return !f || u.koin < f.syarat ? u : { ...u, koin: u.koin - f.syarat, terbuka: u.terbuka + 1, laporan: `${f.nama} sekarang tersedia di Toko Ikan.` }
 }
 
+export function stokWarung(u: Usaha, i: number): Usaha {
+  const biaya = MENU[i].modal * PORSI
+  return u.koin < biaya ? u : { ...u, koin: u.koin - biaya, warung: u.warung.map((n, j) => (j === i ? n + PORSI : n)) }
+}
+
+/** Pemilik mengantar pesanan pemancing terdepan yang stoknya ada. */
+export function antarPesanan(u: Usaha): Usaha {
+  const p = u.tamu.find((q) => q.pesan !== undefined && u.warung[q.pesan] > 0)
+  if (!p || p.pesan === undefined) return u
+  const i = p.pesan, { nama, jual } = MENU[i]
+  return {
+    ...u, koin: u.koin + jual, warung: u.warung.map((n, j) => (j === i ? n - 1 : n)),
+    tamu: ganti(u, p, { pesan: undefined, jago: p.jago * (nama === 'Umpan' ? UMPAN_JAGO : 1), ucap: 'Makasih, Bos!' }),
+    laporan: `${p.nama} beli ${nama.toLowerCase()}: ${jual} koin.`,
+  }
+}
+
+export const biayaPakan = (u: Usaha) => 10 + Math.ceil(total(u.stok) / 2)
+export const biayaAir = (u: Usaha) => u.level * 30
+export const beriPakan = (u: Usaha): Usaha =>
+  u.kenyang >= 100 || !total(u.stok) || u.koin < biayaPakan(u) ? u : { ...u, koin: u.koin - biayaPakan(u), kenyang: 100, laporan: 'Ikan sudah diberi pakan.' }
+export const bersihkanAir = (u: Usaha): Usaha =>
+  u.air >= 100 || u.koin < biayaAir(u) ? u : { ...u, koin: u.koin - biayaAir(u), air: 100, laporan: 'Air kolam bersih lagi.' }
+export const RAWAT = { air: 40, kenyang: 30 } as const // di bawah ini pemancing kecewa
+/** Pengali peluang makan umpan: 1 bila terawat, turun sampai 0,25 bila diabaikan. */
+export const lahap = (u: { air: number; kenyang: number }) => Math.max(0.25, Math.min(1, u.air / 60) * Math.min(1, u.kenyang / 50))
+
 export function perluas(u: Usaha): Usaha {
   const h = hargaPerluas(u.level)
   return u.buka || u.tamu.length || u.level >= MAX || u.koin < h ? u : { ...u, koin: u.koin - h, level: u.level + 1 }
@@ -257,6 +299,15 @@ export function langkah(u: Usaha, acak = Math.random, jaga: { timbang?: boolean 
   let { nama_baik, omzetTiket, omzetIkan, dilayani, nomor, laporan, koleksi } = u
   const { koin, nota } = u
   const stok = [...u.stok]
+  // Kondisi kolam hanya menurun selama ada kegiatan; makin padat ikannya, makin cepat keruh.
+  let { air, kenyang } = u
+  if ((u.buka || u.tamu.length) && total(stok)) {
+    air = Math.max(0, air - 0.08 - (total(stok) / kapasitas(u.level)) * 0.2)
+    kenyang = Math.max(0, kenyang - 0.2)
+  }
+  const kotor = air < RAWAT.air, lapar = kenyang < RAWAT.kenyang
+  if (kotor && u.air >= RAWAT.air) laporan = 'Air kolam mulai keruh. Bersihkan di Toko Ikan.'
+  if (lapar && u.kenyang >= RAWAT.kenyang) laporan = 'Ikan kelaparan dan lemas. Beri pakan di Toko Ikan.'
   let tamu = u.tamu.map((p) => ({ ...p, t: Math.max(0, p.t - 1), ikan: [...p.ikan], jenis: [...p.jenis] }))
   const nilai = (d: number) => { nama_baik = Math.max(0, Math.min(100, nama_baik + d)) }
   const ubah = (p: Tamu, ke: Keadaan, t: number, ucap = '') => Object.assign(p, { ke, t, ucap })
@@ -296,7 +347,18 @@ export function langkah(u: Usaha, acak = Math.random, jaga: { timbang?: boolean 
     else if (p.ke === 'mancing') {
       const ada = total(stok)
       p.ucap = ''
-      if (ada && acak() < (0.02 + Math.min(1, ada / (u.level * 25)) * 0.07) * p.jago) {
+      if (p.pesan !== undefined) {
+        p.tunggu = (p.tunggu ?? SABAR_JAJAN) - 1
+        if (p.tunggu <= 0) { p.pesan = undefined; p.ucap = 'Pesanannya lama...' }
+      } else if (!p.jajan) {
+        const tersedia = MENU.map((_, i) => i).filter((i) => u.warung[i] > 0)
+        if (tersedia.length && acak() < 0.04) {
+          Object.assign(p, { jajan: true, pesan: pilih(tersedia, acak), tunggu: SABAR_JAJAN })
+          p.ucap = `Pesan ${MENU[p.pesan!].nama.toLowerCase()}, Bos!`
+          laporan = `${p.nama} memesan ${MENU[p.pesan!].nama.toLowerCase()} di warung.`
+        }
+      }
+      if (ada && acak() < (0.02 + Math.min(1, ada / (u.level * 25)) * 0.07) * p.jago * lahap({ air, kenyang })) {
         let r = acak() * ada
         const i = stok.findIndex((n) => (r -= n) < 0)
         if (i >= 0 && acak() < IKAN[i].sulit) {
@@ -309,8 +371,11 @@ export function langkah(u: Usaha, acak = Math.random, jaga: { timbang?: boolean 
         } else if (i >= 2) p.ucap = 'Aduh, mocel!'
       }
       if (!p.t) {
-        if (p.ikan.length) ubah(p, 'ke_timbang', 7, 'Waktunya nimbang.')
-        else { ubah(p, 'pulang', 14, pilih(['Boncos...', 'Ikannya pintar.', 'Besok balas!'], acak)); nilai(-2); dilayani++ }
+        p.pesan = undefined
+        const keluh = kotor ? 'Airnya keruh...' : lapar ? 'Ikannya lemas.' : ''
+        if (keluh) nilai(-1)
+        if (p.ikan.length) ubah(p, 'ke_timbang', 7, keluh || 'Waktunya nimbang.')
+        else { ubah(p, 'pulang', 14, keluh || pilih(['Boncos...', 'Ikannya pintar.', 'Besok balas!'], acak)); nilai(-2); dilayani++ }
       }
     } else if (p.ke === 'ke_timbang' && !p.t) {
       ubah(p, 'antre_timbang', 0)
@@ -324,7 +389,7 @@ export function langkah(u: Usaha, acak = Math.random, jaga: { timbang?: boolean 
     laporan = `Tutup buku hari ${hari}: ${dilayani} pemancing, tiket ${omzetTiket} + ikan ${omzetIkan} koin.`
     omzetTiket = omzetIkan = dilayani = 0
   }
-  let baru = aturLomba({ ...u, lomba, koin, stok, nama_baik, tamu, nota, omzetTiket, omzetIkan, dilayani, nomor, laporan, koleksi, hari, menit, detik: u.detik + 1 })
+  let baru = aturLomba({ ...u, air, kenyang, lomba, koin, stok, nama_baik, tamu, nota, omzetTiket, omzetIkan, dilayani, nomor, laporan, koleksi, hari, menit, detik: u.detik + 1 })
   // Saat lomba baru selesai karyawan jeda sedetik agar pengumuman juara tidak tertimpa.
   if (!u.lomba || baru.lomba) baru = kerja(baru, acak)
   if (hari > u.hari) baru = gantiHari(baru, acak)
