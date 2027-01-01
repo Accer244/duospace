@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BookOpen, CalendarDays, Coins, Eye, Fish, Lock, Maximize2, Minimize2, Moon, Star, Sun, Sunrise, Sunset, Trophy, Store, UserPlus, Users, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, CalendarDays, Coins, Eye, Fish, Lock, Maximize2, Menu, Minimize2, Moon, Star, Sun, Sunrise, Sunset, Trophy, Store, UserPlus, Users, Volume2, VolumeX, X } from 'lucide-react'
 import { AWAL, BELI, IKAN, MAX, PAKET, WADAH, bukaKunci, cariTempat, LOMBA, izinkanRT, jamTeks, waktu, hargaPerluas, hargaTiket, kapasitas, langkah, layaniLoket, mulaiTimbang, bayarTimbang, hitungNota, rekrut, berhentikan, bonus, TINGKAT, BOSAN, POS, NAMA_POS, type Pekerja, type Pos, MENU, PORSI, RAWAT, stokWarung, antarPesanan, beriPakan, bersihkanAir, biayaPakan, biayaAir, ons, perluas, saklar, tebar, total, type Usaha } from '@/components/galatama/engine'
 import { NAMA_LEVEL, buatDunia, type Kendali, type Tempat } from '@/components/galatama/dunia'
 import { KARAKTER, RARITY } from '@/components/galatama/karakter'
@@ -56,9 +56,10 @@ export function GalatamaPage() {
   const [atas, setAtas] = useState(false)
   const [buku, setBuku] = useState(false)
   const [polos, setPolos] = useState(false)
+  const [menu, setMenu] = useState(false)
   // Tombol H di keyboard: sembunyikan atau tampilkan UI.
   useEffect(() => {
-    const tekan = (e: KeyboardEvent) => { if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) setPolos((v) => !v) }
+    const tekan = (e: KeyboardEvent) => { if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { setPolos((v) => !v); setMenu(false) } }
     addEventListener('keydown', tekan)
     return () => removeEventListener('keydown', tekan)
   }, [])
@@ -113,10 +114,10 @@ export function GalatamaPage() {
     if (u.hari > a.hari || (u.rt && !a.rt)) suara.main('lonceng')
   }, [u, suara])
   // Panel terbuka: hentikan stik yang mungkin masih tertahan.
-  useEffect(() => { if (panel || buku || rekrutan) geser(0, 0) }, [panel, buku, rekrutan])
+  useEffect(() => { if (panel || buku || rekrutan) { geser(0, 0); setMenu(false) } }, [panel, buku, rekrutan])
   // Bu RT datang: tutup lembar yang terbuka supaya stik jalan bisa dipakai.
   const adaRT = u.rt > 0
-  useEffect(() => { if (adaRT) { setPanel(null); setBuku(false); setRekrutan(null) } }, [adaRT])
+  useEffect(() => { if (adaRT) { setPanel(null); setBuku(false); setRekrutan(null); setMenu(false) } }, [adaRT])
   // Pengingat sehari sebelum dan pada pagi hari Bu RT datang.
   const ingat = u.rt ? '' : u.hari >= u.tagih ? 'Hari ini jam 08.00 Bu RT datang menagih iuran.' : u.tagih - u.hari === 1 ? 'Besok jam 08.00 Bu RT datang menagih iuran.' : ''
   useEffect(() => { if (ingat) setKabarRT(ingat) }, [ingat])
@@ -232,15 +233,22 @@ export function GalatamaPage() {
         <button type="button" className="gl-panel gl-chip gl-tampil" aria-label="Tampilkan UI" onClick={() => setPolos(false)}><Maximize2 /></button>
       )}
       <div className="gl-atas">
+        <div className="gl-kepala">
+          <div className="gl-panel gl-status">
+            <span title="Koin"><Coins />{u.koin}</span>
+            <span title="Ikan di kolam"><Fish />{ada}/{kapasitas(u.level)}</span>
+            <span title="Nama baik"><Star />{u.nama_baik}</span>
+            <span title="Hari"><CalendarDays />{u.hari}</span>
+            <span title={waktu(u.menit)}><IkonWaktu />{jamTeks(u.menit)}</span>
+            <span title="Pemancing di dalam"><Users />{u.tamu.length}</span>
+          </div>
+          <button type="button" className="gl-panel gl-chip gl-buka-menu" aria-expanded={menu} aria-controls="gl-menu" onClick={() => { setPanel(null); setBuku(false); setRekrutan(null); setMenu(!menu) }}>
+            {menu ? <X /> : <Menu />}Menu
+          </button>
+        </div>
         <div className="gl-baris">
-          <Link to="/game" className="gl-panel gl-chip" aria-label="Kembali ke menu permainan"><ArrowLeft /></Link>
-          <span className="gl-panel gl-chip" title="Koin"><Coins />{u.koin}</span>
-          <span className="gl-panel gl-chip" title="Ikan di kolam"><Fish />{ada}/{kapasitas(u.level)}</span>
-          <span className="gl-panel gl-chip" title="Nama baik"><Star />{u.nama_baik}</span>
-          <span className="gl-panel gl-chip" title="Hari"><CalendarDays />{u.hari}</span>
+          <span className={`gl-panel gl-chip ${u.buka ? 'gl-buka' : 'gl-tutup'}`} role="status">{u.buka ? 'BUKA' : 'TUTUP'}</span>
           {u.lomba && <span className="gl-panel gl-chip gl-ingat" title="Lomba ikan terberat"><Trophy />{u.lomba.kg.toFixed(1)} kg</span>}
-          <span className="gl-panel gl-chip" title="Jam"><IkonWaktu /><em>{waktu(u.menit)}</em> {jamTeks(u.menit)}</span>
-          <span className="gl-panel gl-chip" title="Pemancing di dalam"><Users />{u.tamu.length}</span>
           {(diLoket.length > 0 || diTimbang.length > 0) && (
             <span className="gl-panel gl-chip gl-ingat" role="status">{diLoket.length > 0 && `Loket ${diLoket.length}`}{diLoket.length > 0 && diTimbang.length > 0 && ' · '}{diTimbang.length > 0 && `Timbang ${diTimbang.length}`}</span>
           )}
@@ -248,24 +256,6 @@ export function GalatamaPage() {
           {(u.air < RAWAT.air || u.kenyang < RAWAT.kenyang) && (
             <span className="gl-panel gl-chip gl-ingat" role="status">{u.air < RAWAT.air && 'Air keruh'}{u.air < RAWAT.air && u.kenyang < RAWAT.kenyang && ' · '}{u.kenyang < RAWAT.kenyang && 'Ikan lapar'}</span>
           )}
-          <button type="button" className={`gl-btn gl-saklar ${u.buka ? 'gl-buka' : 'gl-tutup'}`} aria-pressed={u.buka} onClick={() => setU(saklar(u))}>
-            <Store />{u.buka ? 'BUKA' : 'TUTUP'}
-          </button>
-          <button type="button" className="gl-panel gl-chip" aria-label={`Koleksi pemancing, ${terkumpul} dari ${KARAKTER.length}`} onClick={() => { setPanel(null); setRekrutan(null); setBuku(true) }}>
-            <BookOpen /><em>{terkumpul}/{KARAKTER.length}</em>
-          </button>
-          <button type="button" className="gl-panel gl-chip" aria-label="Rekrut karyawan" onClick={() => { setPanel(null); setBuku(false); setRekrutan('loket') }}>
-            <UserPlus /><em>Karyawan</em>
-          </button>
-          <button type="button" className="gl-panel gl-chip" aria-pressed={atas} onClick={() => { kendali.current.atas = !atas; setAtas(!atas) }}>
-            <Eye /><em>{atas ? 'Jalan' : 'Lihat atas'}</em>
-          </button>
-          <button type="button" className="gl-panel gl-chip" aria-pressed={bunyi} aria-label={bunyi ? 'Matikan suara' : 'Nyalakan suara'} onClick={() => { suara?.atur(!bunyi); setBunyi(!bunyi) }}>
-            {bunyi ? <Volume2 /> : <VolumeX />}
-          </button>
-          <button type="button" className="gl-panel gl-chip" aria-label="Sembunyikan UI" onClick={() => setPolos(true)}>
-            <Minimize2 /><em>Sembunyikan UI</em>
-          </button>
         </div>
         {u.rt > 0 ? (
           <div className="gl-panel gl-notif" role="alertdialog" aria-label="Bu RT Dindin di gerbang">
@@ -277,6 +267,20 @@ export function GalatamaPage() {
         )}
       </div>
 
+      {menu && !polos && (
+        <nav id="gl-menu" className="gl-panel gl-menu" aria-label="Menu galatama">
+          <button type="button" className={`gl-btn ${u.buka ? 'gl-tutup' : 'gl-buka'}`} onClick={() => setU(saklar(u))}><Store />{u.buka ? 'Tutup galatama' : 'Buka galatama'}</button>
+          <h3>Kelola</h3>
+          <button type="button" className="gl-btn" onClick={() => { setMenu(false); setRekrutan('loket') }}><UserPlus />Rekrut karyawan</button>
+          <button type="button" className="gl-btn" onClick={() => { setMenu(false); setBuku(true) }}><BookOpen />Koleksi<b>{terkumpul}/{KARAKTER.length}</b></button>
+          <h3>Tampilan</h3>
+          <button type="button" className="gl-btn" aria-pressed={atas} onClick={() => { kendali.current.atas = !atas; setAtas(!atas); setMenu(false) }}><Eye />{atas ? 'Kembali jalan' : 'Lihat atas'}</button>
+          <button type="button" className="gl-btn" onClick={() => { setMenu(false); setPolos(true) }}><Minimize2 />Sembunyikan UI</button>
+          <button type="button" className="gl-btn" aria-pressed={bunyi} onClick={() => { suara?.atur(!bunyi); setBunyi(!bunyi) }}>{bunyi ? <Volume2 /> : <VolumeX />}Suara<b>{bunyi ? 'Nyala' : 'Mati'}</b></button>
+          <Link to="/game" className="gl-btn"><ArrowLeft />Keluar permainan</Link>
+        </nav>
+      )}
+
       {!panel && !buku && !rekrutan && (
         <>
           <div className="gl-stik" aria-label="Stik jalan"
@@ -284,7 +288,7 @@ export function GalatamaPage() {
             onPointerUp={() => geser(0, 0)} onPointerCancel={() => geser(0, 0)}>
             <i ref={knop} />
           </div>
-          {dekat ? (
+          {menu ? null : dekat ? (
             <div className="gl-aksi">
               {acc(dekat)}
               <button type="button" className="gl-btn" onClick={() => { setBuku(false); setRekrutan(null); setPanel(dekat) }}>Buka {JUDUL[dekat]}</button>
