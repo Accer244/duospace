@@ -1,0 +1,16 @@
+/* Suasana kasino, khusus halaman rolet: token warna ditimpa di dalam .rolet */
+.rolet { --color-ink: #f8eed4; --color-ink-soft: #b9c9b8; --color-mist: #07231a; --color-surface: #0e3527; --color-surface-2: #082419;
+  --color-line: #8a6d33; --color-sky-deep: #e4bd62; --color-on-accent: #241604; --color-bad: #ff9c8f;
+  background: radial-gradient(circle at 50% 0, #17563d, #07231a 60%, #04140f); color: var(--color-ink); }
+.rolet-roda { display: block; margin: 0 auto; width: 100%; max-width: 280px; filter: drop-shadow(0 12px 20px #000a); }
+.rolet-lampu { animation: rolet-kedip .6s steps(1) infinite; }
+.rolet-panggung { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; overflow: hidden; background: radial-gradient(circle, #123d2c, #020a07 75%); }
+.rolet-panggung > div { width: min(92vw, 70dvh); transition: transform 3s ease-in; }
+.rolet-panggung .rolet-roda { max-width: none; }
+.rolet-panggung > .rolet-dekat { transform: scale(1.08); }
+.rolet-panggung p { font-size: 1.25rem; color: #f7e6b0; }
+.rolet-hasil { width: 6rem; height: 6rem; margin: 0 auto 8px; display: grid; place-items: center; border-radius: 50%; border: 4px solid #e4bd62; color: #fff; font-size: 2.5rem; font-weight: 700; animation: rolet-muncul .8s cubic-bezier(.2,1.8,.4,1), rolet-sinar 1.2s ease-in-out 4 alternate; }
+@keyframes rolet-kedip { 50% { opacity: .15; } }
+@keyframes rolet-muncul { from { transform: scale(0) rotate(-180deg); } }
+@keyframes rolet-sinar { to { box-shadow: 0 0 36px 10px #ffd76688; } }
+@media (prefers-reduced-motion: reduce) { .rolet-lampu, .rolet-hasil { animation: none; } .rolet-panggung > div { transition: none; } }
