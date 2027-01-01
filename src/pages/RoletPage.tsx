@@ -12,7 +12,6 @@ type View = {
   me: { name: string; chips: number; bet: Record<string, number> | null; round: number | null; taruh: number | null; win: number | null } | null
   round: number; hit: number | null; ready: number
   players: { id: number; name: string; chips: number; bet: number }[] | null
-  log: { at: string; note: string }[]
 }
 const KUNCI = 'duospace-rolet'
 const CHIP = [10, 50, 100, 500]
@@ -26,11 +25,14 @@ const tipis = 'min-h-11 rounded-xl border border-line bg-surface px-4 text-sm fo
 const isian = 'min-h-11 w-full min-w-0 rounded-xl border border-line bg-surface-2 px-3 text-base'
 const angka = (n: number) => n.toLocaleString('id-ID')
 
-function muat(): { code: string; token: string } | null {
+// Hanya tanda pengenal perangkat yang disimpan: nama dan kode meja harus diisi lagi tiap masuk.
+function tanda() {
   try {
-    return JSON.parse(localStorage.getItem(KUNCI) ?? 'null')
+    const t = localStorage.getItem(KUNCI + '-id') ?? crypto.randomUUID()
+    localStorage.setItem(KUNCI + '-id', t)
+    return t
   } catch {
-    return null
+    return crypto.randomUUID()
   }
 }
 
@@ -39,7 +41,7 @@ export function RoletAdminPage() {
 }
 
 export function RoletPage({ admin = false }: { admin?: boolean }) {
-  const [sesi, setSesi] = useState(() => (admin ? null : muat()))
+  const [sesi, setSesi] = useState<{ code: string; token: string } | null>(null)
   const [view, setView] = useState<View | null>(null)
   const [galat, setGalat] = useState('')
   const [buka, setBuka] = useState<boolean | null>(null)
@@ -53,8 +55,6 @@ export function RoletPage({ admin = false }: { admin?: boolean }) {
     const id = setInterval(cek, 3000)
     return () => clearInterval(id)
   }, [admin])
-  // nomor putaran yang sudah ditampilkan; putaran baru dianimasikan dulu
-  const tampil = useRef<number | null>(null)
   const [tunda, setTunda] = useState<View | null>(null)
   const [baru, setBaru] = useState(false)
   const terima = useCallback((v: View) => {
@@ -68,6 +68,10 @@ export function RoletPage({ admin = false }: { admin?: boolean }) {
   const sedang = useRef(false)
   sedang.current = !!tunda
 
+  // nomor putaran yang sudah ditampilkan; putaran baru dianimasikan dulu
+  const tampil = useRef<number | null>(null)
+  const kode = useRef('')
+  kode.current = sesi?.code ?? kode.current
   const panggil = useCallback(async (action: string, s: { code: string; token: string } | null, arg?: object) => {
     const { data, error } = await getSupabase().rpc('roulette', { p_action: action, p_code: s?.code ?? null, p_token: s?.token ?? null, p_arg: arg ?? null })
     if (error) {
@@ -76,6 +80,13 @@ export function RoletPage({ admin = false }: { admin?: boolean }) {
     }
     if (data.error) {
       setGalat(GALAT[data.error] ?? 'Permintaan ditolak.')
+      // kode sudah berganti: keluarkan dari meja lama
+      if (data.error === 'not_found' && action !== 'join' && s?.code === kode.current) {
+        tampil.current = null
+        setView(null)
+        setSesi(null)
+        setGalat('Kode meja sudah berganti. Masukkan kode baru.')
+      }
       return null
     }
     if (action !== 'state') setGalat('')
@@ -84,13 +95,13 @@ export function RoletPage({ admin = false }: { admin?: boolean }) {
 
   // admin: ambil (atau buat) mejanya
   useEffect(() => {
-    if (!admin) return
+    if (!admin || sesi) return
     void panggil('create', null).then((v) => {
       if (!v) return
       terima(v)
       setSesi({ code: v.code, token: crypto.randomUUID() })
     })
-  }, [admin, panggil, terima])
+  }, [admin, sesi, panggil, terima])
 
   useEffect(() => {
     if (!sesi) return
@@ -105,7 +116,13 @@ export function RoletPage({ admin = false }: { admin?: boolean }) {
 
   const kirim = async (a: string, arg: object = {}) => {
     const v = await panggil(a, sesi, arg)
-    if (v) terima(v)
+    if (v) {
+      terima(v)
+      if (sesi && v.code !== sesi.code) {
+        kode.current = v.code
+        setSesi({ ...sesi, code: v.code })
+      }
+    }
     return !!v
   }
 
@@ -135,19 +152,13 @@ export function RoletPage({ admin = false }: { admin?: boolean }) {
       {!admin && !view?.me && buka === false && <p role="status" className="mt-4 rounded-2xl border border-line bg-surface p-4 text-center">Rolet belum dibuka admin.</p>}
       {!admin && !view?.me && buka && (
         <Gabung onGabung={async (code, name) => {
-          const s = { code, token: sesi?.code === code ? sesi.token : crypto.randomUUID() }
+          const s = { code, token: tanda() }
           const v = await panggil('join', s, { name })
           if (!v) return
-          try {
-            localStorage.setItem(KUNCI, JSON.stringify(s))
-          } catch {
-            /* penyimpanan diblokir */
-          }
           terima(v)
           setSesi(s)
         }} />
       )}
-      {view && <Riwayat log={view.log} />}
     </main>
     </div>
   )
@@ -234,16 +245,5 @@ function Admin({ view, kirim }: { view: View; kirim: (action: string, arg?: obje
         ))}
       </section>
     </>
-  )
-}
-
-function Riwayat({ log }: { log: View['log'] }) {
-  return (
-    <details className="mt-3 text-sm">
-      <summary className="min-h-11 content-center">Riwayat ({log.length})</summary>
-      <ul className="text-ink-soft">
-        {log.map((l, i) => <li key={i}>{new Date(l.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · {l.note}</li>)}
-      </ul>
-    </details>
   )
 }
