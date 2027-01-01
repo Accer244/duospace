@@ -48,7 +48,7 @@ const sama = (a: Orang, b: { jenis: Golongan; nama: string }) => a.jenis === b.j
 export const diLuar = (o: Orang) => o.keluar && !o.rute.length
 
 function langkah(o: Orang, dt: number) {
-  let sisa = LAJU * dt
+  let sisa = LAJU * dt // dt sudah diperlambat saat banjir
   o.jalan = o.rute.length > 0
   while (o.rute.length && sisa > 0) {
     const [tx, ty] = o.rute[0]
@@ -108,6 +108,8 @@ export const kosongWarga = (u: Usaha): Warga => ({
 export function gerakkan(w: Warga, u: Usaha, t: number, acak: () => number): boolean {
   const dt = w.t < 0 ? 0 : Math.min(0.2, Math.max(0, t - w.t))
   w.t = t
+  const banjir = u.hari % 15 === 0
+  const gerak = banjir ? dt * 0.4 : dt // berjalan lebih berat di air
   const usir = (o: Orang) => {
     if (diLuar(o)) return
     o.tidur = false
@@ -171,7 +173,7 @@ export function gerakkan(w: Warga, u: Usaha, t: number, acak: () => number): boo
         })
       }
     }
-    langkah(o, dt)
+    langkah(o, gerak)
     selesai = tahap === 'lihat' && !o.rute.length
   }
 
@@ -180,11 +182,12 @@ export function gerakkan(w: Warga, u: Usaha, t: number, acak: () => number): boo
     if (!p) return
     for (const o of k) {
       // hari ketujuh libur kerja
-      const harusPergi = pergiKerja(o.peran, i, u.detik, u.hari % 7 === 0)
+      const harusPergi = !banjir && pergiKerja(o.peran, i, u.detik, u.hari % 7 === 0)
       // pasangan selalu laki-laki dan perempuan; nama 'pasangan muda' menyebut suami lebih dulu
       const utamaWanita = WANITA.includes(p.penghuni!.nama)
       o.wanita = o.peran === 'utama' ? utamaWanita : o.peran === 'pasangan' ? !utamaWanita : p.penghuni!.nama.length % 2 === 0
-      const malam = u.detik >= 100 || u.detik < 10
+      // saat banjir kasur terendam, tidak ada yang tidur
+      const malam = !banjir && (u.detik >= 100 || u.detik < 10)
       const kasur = p.isi.indexOf('kasur')
       if (o.tidur && (!malam || kasur < 0)) {
         o.tidur = false
@@ -223,10 +226,10 @@ export function gerakkan(w: Warga, u: Usaha, t: number, acak: () => number): boo
           o.jeda = 1.5 + acak() * 3
         }
       }
-      langkah(o, dt)
+      langkah(o, gerak)
     }
   })
-  w.pergi.forEach((o) => langkah(o, dt))
+  w.pergi.forEach((o) => langkah(o, gerak))
   w.pergi = w.pergi.filter((o) => o.rute.length)
   return selesai
 }

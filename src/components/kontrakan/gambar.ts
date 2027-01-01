@@ -1,7 +1,7 @@
 // Gambar isometrik Juragan Kontrakan di canvas 2D. Semua bentuk digambar sendiri, tanpa aset luar.
-import { bidang, kotak, orang, titik, type Pandang } from './bentuk'
+import { air, bidang, kotak, orang, terendam, titik, type Pandang } from './bentuk'
 import { asal, GERBANG_X, JALAN_Y } from './denah'
-import { arahUbin, kejadian, MAKS_PETAK, RUSAK, UBIN, type Golongan, type Jenis, type Usaha } from './engine'
+import { arahUbin, kejadian, tinggiAir, MAKS_PETAK, RUSAK, UBIN, type Golongan, type Jenis, type Usaha } from './engine'
 import { diLuar, type Orang, type Warga } from './jalan'
 import { belakang, depan } from './lingkungan'
 
@@ -116,7 +116,11 @@ const BAJU: Record<Golongan, string> = { mahasiswa: '#4f7cd8', ojol: '#2fa561', 
 
 export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus: number | null, dipilih: number | null, lebar: number, tinggi: number, t: number, w: Warga) {
   belakang(c, v, lebar, tinggi)
-  const lukis = (o: Orang) => {
+  const h = tinggiAir(u)
+  // air di lorong dan halaman
+  if (h > 0) air(c, v, -0.8, -0.8, 21.8, 28.9, h)
+  const lukis = (o: Orang) => terendam(c, v, o.x, o.y, h, t, () => badan(o))
+  const badan = (o: Orang) => {
     // anak digambar lebih kecil dengan titik pijak yang sama
     const k = o.peran === 'anak' ? 0.6 : 1
     const kecil = { skala: v.skala * k, ox: v.ox + (o.x - o.y) * v.skala * (1 - k), oy: v.oy + ((o.x + o.y) / 2) * v.skala * (1 - k) }
@@ -191,6 +195,11 @@ export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus:
     kotak(c, v, x + 3.1, y + UBIN - 0.08, 0, 1.9, 0.08, 0.35, pagar)
     kotak(c, v, x + UBIN - 0.08, y, 0, 0.08, UBIN, 0.35, pagar)
     for (const px of [1.85, 3.05]) kotak(c, v, x + px, y + UBIN - 0.12, 0, 0.12, 0.12, 0.7, '#6e432a')
+    // air masuk petak: lantai dan bagian bawah perabot terendam
+    if (h > 0) {
+      air(c, v, x, y, UBIN, UBIN, h)
+      dalam.forEach(lukis)
+    }
     // yang di lorong dekat petak ini
     if (fokus === null) semua.filter((o) => sel(o) === i && !dalam.includes(o)).forEach(lukis)
     if (p.penghuni && p.penghuni.nikah !== undefined && p.penghuni.lama - p.penghuni.nikah < 1) {
@@ -225,7 +234,7 @@ export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus:
     }
   }
   if (fokus === null) {
-    depan(c, v, t, kejadian(u.hari), !!u.warung)
+    depan(c, v, t, kejadian(u.hari), !!u.warung, h)
     semua.filter((o) => sel(o) === -1).forEach(lukis)
   }
   // malam: layar menggelap, petak berpenghuni dengan lampu bersinar

@@ -1,5 +1,5 @@
 // Suasana kampung di sekitar kontrakan. Hanya hiasan; tidak memengaruhi aturan main.
-import { bidang, kotak, orang, titik, type Pandang } from './bentuk'
+import { air, bidang, kotak, terendam, orang, titik, type Pandang } from './bentuk'
 import { asal, DALAM, GERBANG_X, LEBAR } from './denah'
 
 type Titik = [number, number]
@@ -87,21 +87,29 @@ export function belakang(c: CanvasRenderingContext2D, v: Pandang, lebar: number,
 }
 
 // Digambar sesudah petak: benda di depan dan yang bergerak. t = detik.
-export function depan(c: CanvasRenderingContext2D, v: Pandang, t: number, acara: string | null, milik: boolean) {
+export function depan(c: CanvasRenderingContext2D, v: Pandang, t: number, acara: string | null, milik: boolean, h: number) {
   const warnaKanan: [string, string][] = [['#f6d0c4', '#5b7fa8'], ['#cfe6d8', '#c4593f']]
   const ulang = (awal: number, laju: number) => ((((awal + t * laju + 8) % 44) + 44) % 44) - 8
+  // banjir: air menggenangi jalan raya dan seberangnya sebelum bangunan depan digambar
+  if (h > 0) air(c, v, -30, DALAM + 0.1, 90, 8, h)
   // gapura di gerbang masuk
   for (const dx of [-1, 0.85]) kotak(c, v, GERBANG_X + dx, DALAM - 0.1, 0, 0.2, 0.2, 1.8, '#a4492f')
   kotak(c, v, GERBANG_X - 1, DALAM - 0.1, 1.8, 2.05, 0.2, 0.3, '#c4593f')
-  orang(c, v, ulang(2, 0.9), DALAM + 0.35, '#8b76c9', 0, 1, 0, t * 5, true)
-  orang(c, v, ulang(19, -0.7), DALAM + 0.55, '#e07a5f', 0, -1, 0, t * 4, true)
-  motor(c, v, ulang(12, -3.2), DALAM + 0.9)
-  motor(c, v, ulang(0, 4), DALAM + 2.3)
-  ayam(c, v, -0.2 + Math.sin(t / 2) * 0.4, DALAM - 1)
-  ayam(c, v, 0.8, DALAM - 1.4 + Math.cos(t / 3) * 0.3)
+  const pelan = h > 0 ? 0.4 : 1
+  const pejalan = (x: number, y: number, baju: string, ax: number) =>
+    terendam(c, v, x, y, h, t, () => orang(c, v, x, y, baju, 0, ax, 0, t * 5 * pelan, true))
+  pejalan(ulang(2, 0.9 * pelan), DALAM + 0.35, '#8b76c9', 1)
+  pejalan(ulang(19, -0.7 * pelan), DALAM + 0.55, '#e07a5f', -1)
+  // saat banjir motor tidak bisa lewat dan ayam mengungsi
+  if (h <= 0) {
+    motor(c, v, ulang(12, -3.2), DALAM + 0.9)
+    motor(c, v, ulang(0, 4), DALAM + 2.3)
+    ayam(c, v, -0.2 + Math.sin(t / 2) * 0.4, DALAM - 1)
+    ayam(c, v, 0.8, DALAM - 1.4 + Math.cos(t / 3) * 0.3)
+  }
   for (const x of [-4, 3, 13, 20]) tiang(c, v, x, DALAM + 3.4)
   warung(c, v, 13, DALAM + 4)
-  orang(c, v, 15.6, DALAM + 5.6, '#2fa561')
+  terendam(c, v, 15.6, DALAM + 5.6, h, t, () => orang(c, v, 15.6, DALAM + 5.6, '#2fa561'))
   posRonda(c, v, 8, DALAM + 4)
   if (milik) {
     warung(c, v, 4.4, DALAM + 4)
@@ -110,16 +118,17 @@ export function depan(c: CanvasRenderingContext2D, v: Pandang, t: number, acara:
     c.textAlign = 'center'
     c.fillText('🏪', wx, wy)
   }
-  if (acara === 'banjir') petakTanah(c, v, -30, DALAM + 0.2, 90, 3.4, 'rgba(74,140,210,0.55)')
+  // batas air di dinding bangunan seberang jalan
+  if (h > 0) for (const [x, w] of [[1, 2.6], [8, 1.8], [13, 2.2], [18, 2.6]]) air(c, v, x, DALAM + 4, w, 2.3, h)
   if (acara === 'lomba')
     for (let i = -4; i < 24; i += 0.9) bidang(c, [titik(v, i, DALAM + 0.4, 2.6), titik(v, i + 0.6, DALAM + 0.4, 2.6), titik(v, i + 0.3, DALAM + 0.4, 2)], Math.round(i / 0.9) % 2 ? '#ffffff' : '#d9302c')
   if (acara === 'arisan') {
     for (const px of [10.6, 12.4]) kotak(c, v, px, DALAM + 5.8, 0, 0.12, 0.12, 1.3, '#8a8f9c')
     kotak(c, v, 10.4, DALAM + 5, 1.3, 2.4, 1.8, 0.12, '#3b82c4')
-    orang(c, v, 11.1, DALAM + 6, '#c65d9b', 0, 0, -1, 0, false, true)
-    orang(c, v, 12, DALAM + 5.6, '#2fa561', 0, -1, 0)
+    terendam(c, v, 11.1, DALAM + 6, h, t, () => orang(c, v, 11.1, DALAM + 6, '#c65d9b', 0, 0, -1, 0, false, true))
+    terendam(c, v, 12, DALAM + 5.6, h, t, () => orang(c, v, 12, DALAM + 5.6, '#2fa561', 0, -1, 0))
   }
-  orang(c, v, 7.4, DALAM + 5.2, '#23365c') // satpam jaga
+  terendam(c, v, 7.4, DALAM + 5.2, h, t, () => orang(c, v, 7.4, DALAM + 5.2, '#23365c')) // satpam jaga
   rumah(c, v, 1, DALAM + 4.2, '#f4e3c1', '#a4492f')
   rumah(c, v, 18, DALAM + 4.2, '#cfe6d8', '#5b7fa8')
   for (let i = 0; i < 6; i++) rumah(c, v, LEBAR + 3.6, 1 + i * 4.6, ...warnaKanan[i % 2])

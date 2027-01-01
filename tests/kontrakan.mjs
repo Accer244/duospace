@@ -197,4 +197,16 @@ const w3 = J.kosongWarga(t3)
 J.gerakkan(w3, t3, 1, () => 0.5)
 assert.ok(w3.calon.rute.some(([x, y]) => x === 16.5 && y === 19.9))
 
+// Banjir: air naik lalu surut; penghuni tidak berangkat dan tidak tidur.
+assert.equal(K.tinggiAir({ ...t1, hari: 14, detik: 60 }), 0)
+assert.equal(K.tinggiAir({ ...t1, hari: 15, detik: 60 }), 0.5)
+assert.ok(K.tinggiAir({ ...t1, hari: 15, detik: 0 }) < 0.1 && K.tinggiAir({ ...t1, hari: 15, detik: 119 }) < 0.1)
+for (const detik of [30, 110]) {
+  const w4 = J.kosongWarga(t1)
+  let t4 = 0
+  for (let i = 0; i < 300; i++) J.gerakkan(w4, { ...t1, hari: 15, detik }, (t4 += 0.1), () => 0.5)
+  assert.equal(w4.keluarga[0][0].keluar, false)
+  assert.equal(w4.keluarga[0][0].tidur, false)
+}
+
 console.log('kontrakan: semua tes lulus')

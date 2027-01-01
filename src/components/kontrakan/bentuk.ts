@@ -71,3 +71,30 @@ export function orang(c: CanvasRenderingContext2D, v: Pandang, x: number, y: num
   // wajah hanya terlihat bila menghadap ke depan layar
   if (ax + ay >= -0.1) bulat(ax * 0.07, ay * 0.07, 0.9 + naik, 0.19, '#e8b48c')
 }
+
+export const WARNA_AIR = 'rgba(112,126,104,0.62)' // air banjir keruh
+
+// Genangan di atas bidang tanah x..x+w, y..y+d: permukaan dan dua sisi depannya.
+export function air(c: CanvasRenderingContext2D, v: Pandang, x: number, y: number, w: number, d: number, h: number) {
+  bidang(c, [titik(v, x, y, h), titik(v, x + w, y, h), titik(v, x + w, y + d, h), titik(v, x, y + d, h)], WARNA_AIR)
+  bidang(c, [titik(v, x, y + d), titik(v, x + w, y + d), titik(v, x + w, y + d, h), titik(v, x, y + d, h)], WARNA_AIR)
+  bidang(c, [titik(v, x + w, y), titik(v, x + w, y + d), titik(v, x + w, y + d, h), titik(v, x + w, y, h)], WARNA_AIR)
+}
+
+// Gambar sesuatu yang berdiri di (x, y) dan sembunyikan bagian yang di bawah permukaan air, lalu beri riak.
+export function terendam(c: CanvasRenderingContext2D, v: Pandang, x: number, y: number, h: number, t: number, lukis: () => void) {
+  if (h <= 0) return lukis()
+  const [px, py] = titik(v, x, y, h)
+  c.save()
+  c.beginPath()
+  c.rect(px - v.skala * 2, py - v.skala * 4, v.skala * 4, v.skala * 4)
+  c.clip()
+  lukis()
+  c.restore()
+  const r = v.skala * (0.4 + ((t * 0.8) % 1) * 0.25)
+  c.beginPath()
+  c.ellipse(px, py, r, r / 2, 0, 0, Math.PI * 2)
+  c.strokeStyle = 'rgba(235,245,240,0.8)'
+  c.lineWidth = Math.max(1, v.skala * 0.06)
+  c.stroke()
+}

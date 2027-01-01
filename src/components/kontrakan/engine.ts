@@ -181,6 +181,8 @@ export const CERITA: Record<Golongan, string> = {
 // Kejadian kampung berulang tiap 15 hari.
 export const kejadian = (hari: number) =>
   hari % 15 === 5 ? ('arisan' as const) : hari % 15 === 10 ? ('lomba' as const) : hari % 15 === 0 ? ('banjir' as const) : null
+// Tinggi air dalam satuan ubin (orang dewasa sekitar 1,1): naik pagi, surut menjelang hari berganti.
+export const tinggiAir = (u: Usaha) => (kejadian(u.hari) === 'banjir' ? 0.5 * Math.min(1, (u.detik + 1) / 15, (HARI - u.detik) / 15) : 0)
 export const KEJADIAN = {
   arisan: '🫖 Arisan warga hari ini. Penghuni senang.',
   lomba: '🎌 Lomba kampung hari ini! Penghuni gembira.',
