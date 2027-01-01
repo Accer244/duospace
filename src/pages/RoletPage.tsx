@@ -42,6 +42,17 @@ export function RoletPage({ admin = false }: { admin?: boolean }) {
   const [sesi, setSesi] = useState(() => (admin ? null : muat()))
   const [view, setView] = useState<View | null>(null)
   const [galat, setGalat] = useState('')
+  const [buka, setBuka] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (admin) return
+    const cek = () => void getSupabase().rpc('roulette_menu').then(({ data, error }) => {
+      setBuka(data === true)
+      if (error) setGalat('Jalankan dulu supabase/064_rolet_menu.sql')
+    })
+    cek()
+    const id = setInterval(cek, 3000)
+    return () => clearInterval(id)
+  }, [admin])
   // nomor putaran yang sudah ditampilkan; putaran baru dianimasikan dulu
   const tampil = useRef<number | null>(null)
   const [tunda, setTunda] = useState<View | null>(null)
@@ -109,7 +120,7 @@ export function RoletPage({ admin = false }: { admin?: boolean }) {
       </div>
       <p className="mt-1 text-xs text-ink-soft">Chip mainan, bukan uang, tidak bisa ditukar. Hasil putaran acak.</p>
       {galat && <p role="alert" className="mt-2 text-sm text-bad">{galat}</p>}
-      {view && view.hit !== null && (
+      {view && (admin || view.open) && view.hit !== null && (
         <div className="mt-3 text-center" role="status">
           <div key={view.round} className="rolet-hasil" style={{ background: warna(view.hit) }}>{view.hit}</div>
           {!admin && view.me?.round === view.round && (
@@ -119,8 +130,10 @@ export function RoletPage({ admin = false }: { admin?: boolean }) {
         </div>
       )}
       {view && admin && <Admin view={view} kirim={kirim} />}
-      {view && !admin && view.me && <Main view={view} pasang={(bet) => kirim('bet', bet)} />}
-      {!admin && !view?.me && (
+      {view && !admin && view.me && !view.open && <p role="status" className="mt-4 rounded-2xl border border-line bg-surface p-4 text-center">Meja sedang ditutup. Tunggu admin membukanya.</p>}
+      {view && !admin && view.me && view.open && <Main view={view} pasang={(bet) => kirim('bet', bet)} />}
+      {!admin && !view?.me && buka === false && <p role="status" className="mt-4 rounded-2xl border border-line bg-surface p-4 text-center">Rolet belum dibuka admin.</p>}
+      {!admin && !view?.me && buka && (
         <Gabung onGabung={async (code, name) => {
           const s = { code, token: sesi?.code === code ? sesi.token : crypto.randomUUID() }
           const v = await panggil('join', s, { name })
@@ -202,7 +215,7 @@ function Admin({ view, kirim }: { view: View; kirim: (action: string, arg?: obje
       </button>
       <section className="mt-3 rounded-2xl border border-line bg-surface p-4 text-sm">
         <p>Bagikan alamat <b>/rolet</b> dan kode <b className="tracking-widest">{view.code}</b> ke pemain.</p>
-        <button className={`${view.open ? tipis : tombol} mt-2 w-full`} onClick={() => void kirim('open', { open: !view.open })}>{view.open ? 'Tutup meja' : 'Buka meja'}</button>
+        <button className={`${view.open ? tipis : tombol} mt-2 w-full`} onClick={() => void kirim('open', { open: !view.open })}>{view.open ? 'Tutup meja (sembunyikan dari /game)' : 'Buka meja (tampilkan di /game)'}</button>
         <form className="mt-3 grid grid-cols-[1fr_1fr_auto] items-end gap-2" onSubmit={(e) => { e.preventDefault(); void kirim('limits', { min: Math.trunc(Number(min)), max: Math.trunc(Number(max)) }) }}>
           <label>Taruhan min<input className={isian} inputMode="numeric" value={min} onChange={(e) => setMin(e.target.value)} /></label>
           <label>Taruhan maks<input className={isian} inputMode="numeric" value={max} onChange={(e) => setMax(e.target.value)} /></label>

@@ -83,6 +83,20 @@ export function GameMenuPage() {
       setHideTour(false)
     }
   }, [])
+  // Rolet hanya tampil selama ada meja yang dibuka admin
+  const [rolet, setRolet] = useState(false)
+  useEffect(() => {
+    const cek = () => {
+      try {
+        void getSupabase().rpc('roulette_menu').then(({ data }) => setRolet(data === true))
+      } catch {
+        setRolet(false)
+      }
+    }
+    cek()
+    const id = setInterval(cek, 5000)
+    return () => clearInterval(id)
+  }, [])
   // Tautan undangan catur lama (/game?room=KODE) tetap berfungsi.
   if (params.has('room')) return <Navigate to={`/catur?${params.toString()}`} replace />
 
@@ -92,7 +106,7 @@ export function GameMenuPage() {
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
         <h1 className="text-2xl font-medium">Mau main apa?</h1>
         <ul className="mt-6 grid gap-4 sm:grid-cols-3">
-          {GAMES.map((g) => (
+          {GAMES.filter((g) => g.to !== '/rolet' || rolet).map((g) => (
             <li key={g.to}>
               <Link to={g.to} className="flex h-full gap-4 rounded-[20px] border border-line bg-surface p-4 hover:border-sky-deep sm:flex-col">
                 <div className="w-28 shrink-0 sm:w-full"><Board to={g.to} /></div>

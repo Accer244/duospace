@@ -7,13 +7,18 @@ await db.exec(`create role anon; create role authenticated; create schema auth;
 create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('uji.uid', true), '')::uuid $$;
 create table public.workspace_members (user_id uuid);
 insert into public.workspace_members values ('00000000-0000-0000-0000-000000000001');`)
-for (const f of ['062_rolet', '063_rolet_putaran_admin']) await db.exec(readFileSync(`supabase/${f}.sql`, 'utf8'))
+for (const f of ['062_rolet', '063_rolet_putaran_admin', '064_rolet_menu']) await db.exec(readFileSync(`supabase/${f}.sql`, 'utf8'))
 const panggil = async (admin, aksi, code, token, arg) => {
   await db.query(`select set_config('uji.uid', $1, false)`, [admin ? '00000000-0000-0000-0000-000000000001' : ''])
   return (await db.query('select public.roulette($1,$2,$3,$4) r', [aksi, code, token, arg ? JSON.stringify(arg) : null])).rows[0].r
 }
 const T = '00000000-0000-0000-0000-0000000000aa'
 const { code } = await panggil(true, 'create')
+const menu = async () => (await db.query('select public.roulette_menu() m')).rows[0].m
+assert.equal(await menu(), false)
+assert.equal((await panggil(true, 'spin', code)).error, 'closed')
+await panggil(true, 'open', code, null, { open: true })
+assert.equal(await menu(), true)
 await panggil(false, 'join', code, T, { name: 'Ray' })
 assert.equal((await panggil(true, 'spin', code)).error, 'nobet')
 assert.equal((await panggil(false, 'bet', code, T, { red: 100 })).ready, 1)
