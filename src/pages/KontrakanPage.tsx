@@ -24,7 +24,7 @@ export function KontrakanPage() {
   const [beli, setBeli] = useState<K.Jenis | null>(null)
   const [dipilih, setDipilih] = useState<number | null>(null)
   const [arah, setArah] = useState(0)
-  const [warga] = useState(() => kosongWarga(u))
+  const [warga, setWarga] = useState(() => kosongWarga(u))
   const [ukuran, setUkuran] = useState({ w: 0, h: 0 })
   const [kam, setKam] = useState<Kamera>({ z: 1, x: 0, y: 0 })
   const kanvas = useRef<HTMLCanvasElement>(null)
@@ -137,12 +137,12 @@ export function KontrakanPage() {
     const hasil = K.dariKode(kode)
     if (!hasil) return setPesan('Kode tidak sah.')
     if (!window.confirm('Timpa progres di HP ini dengan progres dari kode?')) return
-    try {
-      localStorage.setItem(KUNCI, JSON.stringify(hasil))
-    } catch {
-      return setPesan('Penyimpanan diblokir.')
-    }
-    window.location.reload()
+    // langsung ganti keadaan (tanpa muat ulang, agar progres lama tidak sempat menimpa)
+    setWarga(kosongWarga(hasil))
+    setU(hasil)
+    setKam({ z: 1, x: 0, y: 0 })
+    setKode('')
+    setPesan('Progres dipulihkan.')
   }
 
   const petak = fokus === null ? null : u.petak[fokus]
@@ -159,7 +159,9 @@ export function KontrakanPage() {
         </div>
       </header>
 
-      <div className="relative min-h-0 flex-1">
+      {/* HP miring: denah di kiri, panel di kanan */}
+      <div className="flex min-h-0 flex-1 flex-col landscape:flex-row">
+      <div className="relative min-h-0 min-w-0 flex-1">
         <canvas ref={kanvas} onPointerDown={tekan} onPointerMove={gerak} onPointerUp={lepas} onPointerCancel={() => { seret.current = null }} className="absolute inset-0 size-full touch-none" aria-label="Denah kontrakan" />
         {fokus === null && (
           <div className="absolute right-2 bottom-2 flex flex-col gap-2">
@@ -170,7 +172,7 @@ export function KontrakanPage() {
         )}
       </div>
 
-      <section className="max-h-[45dvh] overflow-y-auto border-t border-line bg-surface-2 p-3">
+      <section className="max-h-[45dvh] overflow-y-auto border-t border-line bg-surface-2 p-3 landscape:max-h-none landscape:w-2/5 landscape:border-t-0 landscape:border-l">
         {petak && fokus !== null ? (
           <>
             {penghuni ? (
@@ -284,6 +286,7 @@ export function KontrakanPage() {
           </>
         )}
       </section>
+      </div>
     </div>
   )
 }

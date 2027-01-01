@@ -110,6 +110,7 @@ export function gerakkan(w: Warga, u: Usaha, t: number, acak: () => number): boo
   w.t = t
   const usir = (o: Orang) => {
     if (diLuar(o)) return
+    o.tidur = false
     o.rute = o.keluar ? o.rute : [...keGerbang(o), UJUNG]
     w.pergi.push(o)
   }
@@ -158,8 +159,10 @@ export function gerakkan(w: Warga, u: Usaha, t: number, acak: () => number): boo
       if (tahap === 'pos') o.rute = [GERBANG, POS]
       else if (tahap === 'pilih') o.rute = keDepan(o, c.pilih ?? 0)
       else {
-        // lihat paling banyak 4 petak kosong, satu per satu
-        const lihat = u.petak.map((p, i) => (p.penghuni ? -1 : i)).filter((i) => i >= 0).slice(0, 4)
+        // lihat semua petak kosong yang ada perabotnya; bila tidak ada, cukup satu
+        const kosong = u.petak.map((p, i) => (p.penghuni ? -1 : i)).filter((i) => i >= 0)
+        const berisi = kosong.filter((i) => u.petak[i].isi.some((j) => j !== null))
+        const lihat = berisi.length ? berisi : kosong.slice(0, 1)
         o.rute = [GERBANG]
         lihat.forEach((i, n) => {
           const dari = n ? ([[pintu(lihat[n - 1])[0], pintu(lihat[n - 1])[1]]] as Titik[])[0] : GERBANG

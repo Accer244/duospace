@@ -105,7 +105,7 @@ jalankan(s)
 assert.deepEqual([wg.calon.x, wg.calon.y], [10.4, 32.4])
 s = K.persilakan(s)
 J.gerakkan(wg, s, (t += 0.1), acak)
-assert.ok(wg.calon.rute.length > 5)
+assert.ok(wg.calon.rute.some(([x, y]) => x === 9.5 && y === 26.9))
 jalankan(s)
 assert.equal(selesai, true)
 s = K.selesaiLihat(s)
@@ -178,5 +178,23 @@ assert.equal(dapat.petak[0].penghuni.minta, undefined)
 assert.deepEqual([5, 10, 15, 16].map(K.kejadian), ['arisan', 'lomba', 'banjir', null])
 assert.deepEqual(K.dariKode(K.keKode(wr)), JSON.parse(JSON.stringify(wr)))
 for (const rusak of ['', 'bukan kode', btoa('{}')]) assert.equal(K.dariKode(rusak), null)
+
+// Bug: penghuni yang pindah saat tidur harus terlihat berjalan pergi (dalam keadaan bangun).
+const t1 = { ...K.awal() }
+t1.petak = t1.petak.map((p, i) => (i ? p : { ...K.taruh(K.awal(), 0, 'kasur', 0).petak[0], penghuni: { jenis: 'ojol', nama: 'Bang Udin', betah: 70, lama: 0, tagihan: 0 } }))
+const w1 = J.kosongWarga(t1)
+let t2 = 0
+for (let i = 0; i < 300; i++) J.gerakkan(w1, { ...t1, detik: 110 }, (t2 += 0.1), () => 0.5)
+assert.equal(w1.keluarga[0][0].tidur, true)
+J.gerakkan(w1, K.awal(), (t2 += 0.1), () => 0.5)
+assert.equal(w1.pergi[0].tidur, false)
+
+// Bug: petak berperabot di urutan ke-5 atau lebih harus ikut dilihat calon.
+let t3 = { ...K.awal(), uang: 20_000_000 }
+for (let i = 0; i < 4; i++) t3 = K.bukaPetak(t3)
+t3 = K.persilakan(K.maju(K.taruh(t3, 5, 'kasur', 0), K.JEDA_CALON, () => 0))
+const w3 = J.kosongWarga(t3)
+J.gerakkan(w3, t3, 1, () => 0.5)
+assert.ok(w3.calon.rute.some(([x, y]) => x === 16.5 && y === 19.9))
 
 console.log('kontrakan: semua tes lulus')
