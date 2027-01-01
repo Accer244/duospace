@@ -48,9 +48,16 @@ export const PENYEWA = {
 export type Golongan = keyof typeof PENYEWA
 
 // nikah: hari ke berapa ia menikah di sini; anak: sudah punya anak.
-export type Penghuni = { jenis: Golongan; nama: string; betah: number; lama: number; tagihan: number; nikah?: number; anak?: boolean }
+export type Penghuni = { jenis: Golongan; nama: string; betah: number; lama: number; tagihan: number; nikah?: number; anak?: boolean; jodoh?: string; hamil?: number }
 // pos: menunggu di pos ronda; lihat: sedang berkeliling; pilih: sudah memilih petak.
 export type Calon = { jenis: Golongan; nama: string; tahap?: 'pos' | 'lihat' | 'pilih'; pilih?: number }
+const PEREMPUAN = ['Sinta', 'Wulan', 'Mbak Yani', 'Mbak Rini']
+export const perempuan = (nama: string) => PEREMPUAN.includes(nama)
+export const JODOH_PRIA = ['Bima', 'Galih', 'Yoga']
+export const JODOH_WANITA = ['Putri', 'Ratna', 'Melati']
+// pernikahan selalu antara laki-laki dan perempuan
+export const jodohUntuk = (nama: string, n: number) => (perempuan(nama) ? JODOH_PRIA : JODOH_WANITA)[(nama.length + n) % 3]
+export const hariMinggu = (hari: number) => hari % 7 === 0
 export const menikah = (h: Penghuni) => h.jenis === 'pasangan' || h.nikah !== undefined
 // arah: hadap tiap ubin (0-3). Boleh tidak ada pada simpanan lama.
 export type Petak = { isi: (Jenis | null)[]; arah?: number[]; penghuni: Penghuni | null; rusak?: Rusak }
@@ -168,8 +175,6 @@ export function bukaPetak(u: Usaha): Usaha {
   return { ...u, uang: u.uang - harga, petak: [...u.petak, kosong()] }
 }
 
-export const JODOH = ['Putri', 'Bima', 'Ratna', 'Galih', 'Melati', 'Yoga']
-
 // Satu hari berlalu untuk satu petak. Mengembalikan petak baru dan kabar (bila ada).
 function gantiHari(p: Petak, mati: boolean, acak: () => number): [Petak, string?] {
   const h = p.penghuni
@@ -184,10 +189,15 @@ function gantiHari(p: Petak, mati: boolean, acak: () => number): [Petak, string?
   let teks: string | undefined
   if (!menikah(baru) && betah >= 80 && baru.lama >= 4) {
     baru.nikah = baru.lama
-    teks = `💍 ${h.nama} menikah dengan ${JODOH[(h.nama.length + baru.lama) % JODOH.length]}!`
-  } else if (menikah(baru) && !baru.anak && betah >= 80 && baru.lama - (baru.nikah ?? 0) >= 4) {
+    baru.jodoh = jodohUntuk(h.nama, baru.lama)
+    teks = `💍 ${h.nama} menikah dengan ${baru.jodoh}!`
+  } else if (menikah(baru) && !baru.anak && baru.hamil === undefined && betah >= 80 && baru.lama - (baru.nikah ?? 0) >= 4) {
+    baru.hamil = baru.lama
+    teks = `🤰 Keluarga ${h.nama} sedang menanti anak.`
+  } else if (!baru.anak && baru.hamil !== undefined && baru.lama - baru.hamil >= 3) {
     baru.anak = true
-    teks = `👶 Keluarga ${h.nama} punya anak!`
+    delete baru.hamil
+    teks = `👶 Keluarga ${h.nama} dikaruniai anak!`
   }
   const hasil = { ...p, penghuni: baru }
   if (baru.lama % TIAP_TAGIH === 0) baru.tagihan += sewa(hasil)
@@ -244,6 +254,7 @@ export function baca(teks: string | null): Usaha {
     u.petak = u.petak.map(lebarkan)
     u.kabar = Array.isArray(u.kabar) ? u.kabar.filter((k) => typeof k === 'string') : []
     const c = u.calon
+    if (!u.petak.every((p) => !p.penghuni || ((p.penghuni.jodoh === undefined || typeof p.penghuni.jodoh === 'string') && (p.penghuni.hamil === undefined || angka(p.penghuni.hamil))))) return awal()
     if (![u.listrik, u.tempo].every((n) => n === undefined || angka(n))) return awal()
     if (!u.petak.every((p) => p.rusak === undefined || Object.keys(RUSAK).includes(p.rusak))) return awal()
     const sah = [u.uang, u.jeda, u.hari, u.detik].every(angka) && Array.isArray(u.temuan) && u.petak.length >= 3 && u.petak.length <= MAKS_PETAK &&

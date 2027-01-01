@@ -7,10 +7,11 @@ export type Posisi = [number, number]
 // titik rute; angka ketiga = lama berhenti di sana (detik)
 type Titik = [number, number, number?]
 export type Peran = 'utama' | 'pasangan' | 'anak'
-export type Orang = { x: number; y: number; ax: number; ay: number; rute: Titik[]; jalan: boolean; fase: number; jeda: number; jenis: Golongan; nama: string; peran: Peran; keluar: boolean }
+export type Orang = { x: number; y: number; ax: number; ay: number; rute: Titik[]; jalan: boolean; fase: number; jeda: number; jenis: Golongan; nama: string; peran: Peran; keluar: boolean; wanita: boolean; tidur: boolean }
 export type Warga = { calon: Orang | null; tujuan: string; keluarga: Orang[][]; pergi: Orang[]; t: number }
 
 const LAJU = 3 // ubin per detik
+const WANITA = ['Sinta', 'Wulan', 'Mbak Yani', 'Mbak Rini']
 const UJUNG: Posisi = [-9, JALAN_Y]
 const GERBANG: Posisi = [GERBANG_X, JALAN_Y]
 const tengah = (i: number, n: number): Posisi => [asal(i)[0] + (n % 5) + 0.5, asal(i)[1] + Math.floor(n / 5) + 0.5]
@@ -42,7 +43,7 @@ const keDepan = (o: Orang, i: number): Titik[] => {
 const masukPetak = (i: number, n: number): Titik[] => [[pintu(i)[0], asal(i)[1] + 4.5], tengah(i, n)]
 
 const baru = ([x, y]: Posisi, o: { jenis: Golongan; nama: string }, peran: Peran = 'utama', rute: Titik[] = []): Orang =>
-  ({ x, y, ax: 0, ay: 1, rute, jalan: false, fase: 0, jeda: 1, jenis: o.jenis, nama: o.nama, peran, keluar: false })
+  ({ x, y, ax: 0, ay: 1, rute, jalan: false, fase: 0, jeda: 1, jenis: o.jenis, nama: o.nama, peran, keluar: false, wanita: false, tidur: false })
 const sama = (a: Orang, b: { jenis: Golongan; nama: string }) => a.jenis === b.jenis && a.nama === b.nama
 export const diLuar = (o: Orang) => o.keluar && !o.rute.length
 
@@ -79,8 +80,8 @@ function langkah(o: Orang, dt: number) {
 }
 
 // jam kerja dalam detik hari permainan (0-119); pasangan belanja menjelang malam
-const pergiKerja = (peran: Peran, i: number, detik: number) =>
-  peran === 'utama' ? detik >= 15 + i * 2 && detik < 65 + i * 2 : peran === 'pasangan' ? detik >= 78 && detik < 98 : false
+const pergiKerja = (peran: Peran, i: number, detik: number, libur: boolean) =>
+  peran === 'utama' ? !libur && detik >= 15 + i * 2 && detik < 65 + i * 2 : peran === 'pasangan' ? detik >= 78 && detik < 98 : false
 
 const anggota = (u: Usaha, i: number): Peran[] => {
   const h = u.petak[i].penghuni
@@ -175,7 +176,26 @@ export function gerakkan(w: Warga, u: Usaha, t: number, acak: () => number): boo
     const p = u.petak[i]
     if (!p) return
     for (const o of k) {
-      const harusPergi = pergiKerja(o.peran, i, u.detik)
+      // hari ketujuh libur kerja
+      const harusPergi = pergiKerja(o.peran, i, u.detik, u.hari % 7 === 0)
+      // pasangan selalu laki-laki dan perempuan; nama 'pasangan muda' menyebut suami lebih dulu
+      const utamaWanita = WANITA.includes(p.penghuni!.nama)
+      o.wanita = o.peran === 'utama' ? utamaWanita : o.peran === 'pasangan' ? !utamaWanita : p.penghuni!.nama.length % 2 === 0
+      const malam = u.detik >= 100 || u.detik < 10
+      const kasur = p.isi.indexOf('kasur')
+      if (o.tidur && (!malam || kasur < 0)) {
+        o.tidur = false
+        ;[o.x, o.y] = tengah(i, ubinKosong(p.isi))
+      }
+      if (o.tidur) continue
+      if (malam && kasur >= 0 && !o.keluar && !o.rute.length && diDalam(o, i)) {
+        const ke = tengah(i, kasur)
+        if (Math.hypot(o.x - ke[0], o.y - ke[1]) < 0.05) {
+          o.tidur = true
+          continue
+        }
+        o.rute = [ke]
+      }
       if (harusPergi && !o.keluar && !o.rute.length && diDalam(o, i)) {
         o.keluar = true
         o.rute = [...keGerbang(o), UJUNG]

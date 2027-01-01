@@ -120,9 +120,9 @@ export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus:
     // anak digambar lebih kecil dengan titik pijak yang sama
     const k = o.peran === 'anak' ? 0.6 : 1
     const kecil = { skala: v.skala * k, ox: v.ox + (o.x - o.y) * v.skala * (1 - k), oy: v.oy + ((o.x + o.y) / 2) * v.skala * (1 - k) }
-    orang(c, kecil, o.x, o.y, o.peran === 'pasangan' ? '#e0567a' : o.peran === 'anak' ? '#f2c14e' : BAJU[o.jenis], 0, o.ax, o.ay, o.fase, o.jalan)
+    orang(c, kecil, o.x, o.y, o.peran === 'pasangan' ? '#e0567a' : o.peran === 'anak' ? '#f2c14e' : BAJU[o.jenis], 0, o.ax, o.ay, o.fase, o.jalan, o.wanita, o.peran !== 'anak' && o.wanita && u.petak.some((p, i) => p.penghuni?.hamil !== undefined && w.keluarga[i]?.includes(o)))
   }
-  const semua = [...w.keluarga.flat(), w.calon, ...w.pergi].filter((o): o is Orang => !!o && !diLuar(o)).sort((a, b) => a.x + a.y - b.x - b.y)
+  const semua = [...w.keluarga.flat(), w.calon, ...w.pergi].filter((o): o is Orang => !!o && !diLuar(o) && !o.tidur).sort((a, b) => a.x + a.y - b.x - b.y)
   // petak (sel 5x5) tempat orang berdiri; menentukan urutan gambar terhadap dinding
   const sel = (o: Orang) => (o.y >= JALAN_Y - 1.5 || o.x < 0 ? -1 : (3 - Math.min(3, Math.floor(o.y / 7))) * 3 + Math.min(2, Math.floor(o.x / 7)))
   // dari baris belakang ke depan
@@ -167,6 +167,24 @@ export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus:
       }
       dalam.filter((o) => Math.floor(o.x) === a && Math.floor(o.y) === b).forEach(lukis)
     }
+    // yang tidur: kepala di bantal, berjajar di kasur
+    const tidur = (w.keluarga[i] ?? []).filter((o) => o.tidur)
+    const kasur = p.isi.indexOf('kasur')
+    if (tidur.length && kasur >= 0) {
+      const a = x + (kasur % UBIN)
+      const b = y + Math.floor(kasur / UBIN)
+      tidur.forEach((o, n) => {
+        const [px, py] = titik(v, a + 0.28 + n * 0.22, b + 0.3, 0.46)
+        c.beginPath()
+        c.arc(px, py, (o.peran === 'anak' ? 0.1 : 0.15) * v.skala, 0, Math.PI * 2)
+        c.fillStyle = o.wanita ? '#241a14' : '#6b4a36'
+        c.fill()
+      })
+      const [zx, zy] = titik(v, a + 0.5, b + 0.5, 1.4)
+      c.font = `${Math.max(12, v.skala * 0.8)}px sans-serif`
+      c.textAlign = 'center'
+      c.fillText('💤', zx, zy - Math.abs(Math.sin(t * 1.5)) * 4)
+    }
     // pagar depan rendah dengan pintu di tengah sisi bawah
     const pagar = '#b98a5e'
     kotak(c, v, x, y + UBIN - 0.08, 0, 1.9, 0.08, 0.35, pagar)
@@ -180,6 +198,15 @@ export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus:
       c.font = `${Math.max(16, v.skala)}px sans-serif`
       c.textAlign = 'center'
       c.fillText('💍❤️', hx, hy - Math.abs(Math.sin(t * 2)) * 6)
+      // janur kuning di depan pintu
+      for (const [px, arah] of [[1.5, 1], [3.5, -1]]) {
+        c.beginPath()
+        c.moveTo(...titik(v, x + px, y + UBIN + 0.3, 0))
+        c.quadraticCurveTo(...titik(v, x + px, y + UBIN + 0.3, 2.6), ...titik(v, x + px + arah * 0.9, y + UBIN + 0.3, 1.7))
+        c.strokeStyle = '#f2c200'
+        c.lineWidth = 0.14 * v.skala
+        c.stroke()
+      }
     }
     if (p.rusak) {
       if (p.rusak !== 'listrik') bidang(c, [titik(v, x + 3, y + 0.5), titik(v, x + 4.2, y + 0.9), titik(v, x + 3.8, y + 2), titik(v, x + 2.8, y + 1.5)], 'rgba(74,163,232,0.6)')
@@ -200,5 +227,23 @@ export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus:
   if (fokus === null) {
     depan(c, v, t)
     semua.filter((o) => sel(o) === -1).forEach(lukis)
+  }
+  // malam: layar menggelap, petak berpenghuni dengan lampu bersinar
+  if (u.detik >= 100 || u.detik < 10) {
+    c.fillStyle = 'rgba(18,26,66,0.38)'
+    c.fillRect(0, 0, lebar, tinggi)
+    u.petak.forEach((p, i) => {
+      const n = p.isi.indexOf('lampu')
+      if (n < 0 || !p.penghuni || (fokus !== null && i !== fokus)) return
+      const [x, y] = asal(i)
+      const [lx, ly] = titik(v, x + (n % UBIN) + 0.5, y + Math.floor(n / UBIN) + 0.5, 0.9)
+      const sinar = c.createRadialGradient(lx, ly, 0, lx, ly, v.skala * 3.5)
+      sinar.addColorStop(0, 'rgba(255,214,120,0.55)')
+      sinar.addColorStop(1, 'rgba(255,214,120,0)')
+      c.fillStyle = sinar
+      c.beginPath()
+      c.arc(lx, ly, v.skala * 3.5, 0, Math.PI * 2)
+      c.fill()
+    })
   }
 }

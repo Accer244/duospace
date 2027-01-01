@@ -28,7 +28,7 @@ export function kotak(c: CanvasRenderingContext2D, v: Pandang, x: number, y: num
 }
 
 // arah (ax, ay) = hadap jalan; fase menggerakkan kaki dan tangan.
-export function orang(c: CanvasRenderingContext2D, v: Pandang, x: number, y: number, baju: string, z = 0, ax = 0, ay = 1, fase = 0, jalan = false) {
+export function orang(c: CanvasRenderingContext2D, v: Pandang, x: number, y: number, baju: string, z = 0, ax = 0, ay = 1, fase = 0, jalan = false, wanita = false, hamil = false) {
   const ayun = jalan ? Math.sin(fase) : 0
   const naik = jalan ? Math.abs(Math.cos(fase)) * 0.04 : 0
   bidang(c, [titik(v, x - 0.25, y), titik(v, x, y - 0.25), titik(v, x + 0.25, y), titik(v, x, y + 0.25)], 'rgba(0,0,0,0.18)')
@@ -54,7 +54,9 @@ export function orang(c: CanvasRenderingContext2D, v: Pandang, x: number, y: num
   // tangan di sisi jauh digambar sebelum badan
   const jauh = sx + sy > 0 ? -1 : 1
   tangan(jauh)
-  garis(x, y, z + 0.4 + naik, x, y, z + 0.65 + naik, baju, 0.42)
+  garis(x, y, z + 0.4 + naik, x, y, z + 0.65 + naik, baju, wanita ? 0.36 : 0.42)
+  if (wanita) bidang(c, [titik(v, x - sx * 0.12, y - sy * 0.12, z + 0.5 + naik), titik(v, x + sx * 0.12, y + sy * 0.12, z + 0.5 + naik), titik(v, x + sx * 0.25, y + sy * 0.25, z + 0.24), titik(v, x - sx * 0.25, y - sy * 0.25, z + 0.24)], baju)
+  if (hamil) garis(x + ax * 0.08, y + ay * 0.08, z + 0.48 + naik, x + ax * 0.15, y + ay * 0.15, z + 0.48 + naik, baju, 0.36)
   tangan(-jauh)
   const bulat = (dx: number, dy: number, dz: number, r: number, warna: string) => {
     const [px, py] = titik(v, x + dx, y + dy, z + dz)
@@ -63,7 +65,9 @@ export function orang(c: CanvasRenderingContext2D, v: Pandang, x: number, y: num
     c.fillStyle = warna
     c.fill()
   }
-  bulat(0, 0, 0.94 + naik, 0.23, '#33251c')
+  // perempuan berambut panjang
+  if (wanita) garis(x - ax * 0.1, y - ay * 0.1, z + 0.92 + naik, x - ax * 0.12, y - ay * 0.12, z + 0.6 + naik, '#241a14', 0.34)
+  bulat(0, 0, 0.94 + naik, wanita ? 0.25 : 0.23, wanita ? '#241a14' : '#33251c')
   // wajah hanya terlihat bila menghadap ke depan layar
   if (ax + ay >= -0.1) bulat(ax * 0.07, ay * 0.07, 0.9 + naik, 0.19, '#e8b48c')
 }

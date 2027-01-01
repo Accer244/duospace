@@ -141,7 +141,7 @@ export function KontrakanPage() {
         {fokus === null ? <Link to="/game" className={`${tombolTipis} inline-flex items-center`}>← Game</Link> : <button className={tombolTipis} onClick={keluar}>← Semua petak</button>}
         <div className="ml-auto text-right">
           <p className="font-medium">{rp(u.uang)}</p>
-          <p className="text-xs text-ink-soft">Hari {u.hari} · {u.detik < 15 ? 'Pagi' : u.detik < 65 ? 'Siang' : u.detik < 98 ? 'Sore' : 'Malam'}</p>
+          <p className="text-xs text-ink-soft">Hari {u.hari}{K.hariMinggu(u.hari) ? ' (Minggu)' : ''} · {u.detik < 15 ? 'Pagi' : u.detik < 65 ? 'Siang' : u.detik < 98 ? 'Sore' : 'Malam'}</p>
         </div>
       </header>
 
@@ -162,7 +162,7 @@ export function KontrakanPage() {
             {penghuni ? (
               <div className="flex items-center gap-3">
                 <div className="min-w-0 flex-1 text-sm">
-                  <p className="font-medium">{penghuni.nama} · {K.PENYEWA[penghuni.jenis].sebutan} · betah {penghuni.betah}{K.menikah(penghuni) ? ' · menikah' : ''}{penghuni.anak ? ' · punya anak' : ''}</p>
+                  <p className="font-medium">{penghuni.nama} · {K.PENYEWA[penghuni.jenis].sebutan} · betah {penghuni.betah}{K.menikah(penghuni) ? (penghuni.jenis === 'pasangan' ? ' · menikah' : ` · menikah dengan ${penghuni.jodoh ?? K.jodohUntuk(penghuni.nama, penghuni.nikah ?? 0)}`) : ''}{penghuni.anak ? ' · punya anak' : ''}{penghuni.hamil !== undefined ? ' · menanti anak' : ''}</p>
                   <p className="text-ink-soft">Ingin: {K.PENYEWA[penghuni.jenis].mau.map((j) => `${K.PERABOT[j].nama} ${petak.isi.includes(j) ? '✓' : '✗'}`).join(', ')}</p>
                 </div>
                 <button className={tombol} disabled={!penghuni.tagihan} onClick={() => setU(K.tagih(u, fokus))}>Tagih {penghuni.tagihan ? rp(penghuni.tagihan) : ''}</button>

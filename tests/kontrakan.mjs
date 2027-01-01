@@ -62,7 +62,13 @@ let n = K.maju(u, K.HARI, acak)
 assert.ok(K.menikah(n.petak[0].penghuni))
 assert.equal(K.sewa(n.petak[0]), lajang + 100_000)
 n = K.maju(n, K.HARI * 4, acak)
+assert.notEqual(n.petak[0].penghuni.hamil, undefined)
+n = K.maju(n, K.HARI * 3, acak)
 assert.equal(n.petak[0].penghuni.anak, true)
+// jodoh selalu lawan jenis
+for (const p of Object.values(K.PENYEWA).slice(0, 3))
+  for (const nama of p.nama)
+    for (let i = 0; i < 6; i++) assert.equal(K.perempuan(K.jodohUntuk(nama, i)) || K.JODOH_WANITA.includes(K.jodohUntuk(nama, i)), !K.perempuan(nama))
 
 // Keinginan tidak terpenuhi: betah habis lalu pindah.
 let v = { ...K.awal() }
@@ -111,6 +117,11 @@ jalankan(masuk)
 assert.equal(wg.calon, null)
 const o = wg.keluarga[1][0]
 assert.ok(o.x > 7 && o.x < 12 && o.y > 21 && o.y < 26)
+// malam: tidur di kasur (petak uji punya kasur), pagi bangun
+jalankan({ ...masuk, detik: 110 })
+assert.equal(o.tidur, true)
+jalankan({ ...masuk, detik: 12 })
+assert.equal(o.tidur, false)
 // jam kerja: keluar lalu pulang
 jalankan({ ...masuk, detik: 30 })
 assert.ok(J.diLuar(o))
