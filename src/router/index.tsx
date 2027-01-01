@@ -60,6 +60,10 @@ export const router = createBrowserRouter(
           lazy: page(() => import('@/pages/GalatamaPage'), 'GalatamaPage'),
         },
         {
+          path: '/kontrakan',
+          lazy: page(() => import('@/pages/KontrakanPage'), 'KontrakanPage'),
+        },
+        {
           path: '/onit',
           lazy: page(() => import('@/pages/OnitPage'), 'OnitPage'),
         },
