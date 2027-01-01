@@ -1,26 +1,34 @@
 // Gambar isometrik Juragan Kontrakan di canvas 2D. Semua bentuk digambar sendiri, tanpa aset luar.
 import { bidang, kotak, orang, titik, type Pandang } from './bentuk'
+import { asal, GERBANG_X, JALAN_Y } from './denah'
 import { arahUbin, MAKS_PETAK, UBIN, type Golongan, type Jenis, type Usaha } from './engine'
-import type { Orang, Warga } from './jalan'
+import { diLuar, type Orang, type Warga } from './jalan'
 import { belakang, depan } from './lingkungan'
 
-const LANGKAH = UBIN + 1 // jarak antarpetak dalam ubin (1 ubin jalan)
 const TINGGI_DINDING = 1.3
-const asal = (i: number): [number, number] => [(i % 3) * LANGKAH, Math.floor(i / 3) * LANGKAH]
 export const jumlahTampil = (u: Usaha) => Math.min(MAKS_PETAK, u.petak.length + 1)
+export type Kamera = { z: number; x: number; y: number }
 
-// fokus null = seluruh lahan 9 petak beserta lingkungan; angka = perbesar satu petak.
-export function pandang(fokus: number | null, lebar: number, tinggi: number): Pandang {
+// fokus null = petak yang dimiliki sampai gerbang (bisa digeser dan diperbesar); angka = satu petak.
+export function pandang(u: Usaha, fokus: number | null, lebar: number, tinggi: number, kam: Kamera): Pandang {
   let kiri = Infinity, kanan = -Infinity, atas = Infinity, bawah = -Infinity
-  for (const i of fokus === null ? Array.from({ length: MAKS_PETAK }, (_, n) => n) : [fokus]) {
-    const [x, y] = asal(i)
-    kiri = Math.min(kiri, x - (y + UBIN))
-    kanan = Math.max(kanan, x + UBIN - y)
+  const masuk = (x: number, y: number, w: number, d: number) => {
+    kiri = Math.min(kiri, x - (y + d))
+    kanan = Math.max(kanan, x + w - y)
     atas = Math.min(atas, (x + y) / 2 - TINGGI_DINDING)
-    bawah = Math.max(bawah, (x + y) / 2 + UBIN)
+    bawah = Math.max(bawah, (x + w + y + d) / 2)
   }
-  const skala = Math.min((lebar - 16) / (kanan - kiri), (tinggi - 16) / (bawah - atas))
-  return { skala, ox: lebar / 2 - ((kiri + kanan) / 2) * skala, oy: tinggi / 2 - ((atas + bawah) / 2) * skala }
+  if (fokus === null) {
+    for (let i = 0; i < u.petak.length; i++) masuk(...asal(i), UBIN, UBIN)
+    masuk(GERBANG_X - 1, JALAN_Y - 3, 6, 7)
+  } else masuk(...asal(fokus), UBIN, UBIN)
+  const z = fokus === null ? kam.z : 1
+  const skala = Math.min((lebar - 16) / (kanan - kiri), (tinggi - 16) / (bawah - atas)) * z
+  return {
+    skala,
+    ox: lebar / 2 - ((kiri + kanan) / 2) * skala + (fokus === null ? kam.x : 0),
+    oy: tinggi / 2 - ((atas + bawah) / 2) * skala + (fokus === null ? kam.y : 0),
+  }
 }
 
 // Ketukan layar -> petak dan ubin.
@@ -108,11 +116,17 @@ const BAJU: Record<Golongan, string> = { mahasiswa: '#4f7cd8', ojol: '#2fa561', 
 
 export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus: number | null, dipilih: number | null, lebar: number, tinggi: number, t: number, w: Warga) {
   belakang(c, v, lebar, tinggi)
-  const lukis = (o: Orang) => orang(c, v, o.x, o.y, BAJU[o.jenis], 0, o.ax, o.ay, o.fase, o.jalan)
-  const semua = [...w.penghuni, w.calon, ...w.pergi].filter((o): o is Orang => !!o)
+  const lukis = (o: Orang) => {
+    // anak digambar lebih kecil dengan titik pijak yang sama
+    const k = o.peran === 'anak' ? 0.6 : 1
+    const kecil = { skala: v.skala * k, ox: v.ox + (o.x - o.y) * v.skala * (1 - k), oy: v.oy + ((o.x + o.y) / 2) * v.skala * (1 - k) }
+    orang(c, kecil, o.x, o.y, o.peran === 'pasangan' ? '#e0567a' : o.peran === 'anak' ? '#f2c14e' : BAJU[o.jenis], 0, o.ax, o.ay, o.fase, o.jalan)
+  }
+  const semua = [...w.keluarga.flat(), w.calon, ...w.pergi].filter((o): o is Orang => !!o && !diLuar(o)).sort((a, b) => a.x + a.y - b.x - b.y)
   // petak (sel 5x5) tempat orang berdiri; menentukan urutan gambar terhadap dinding
-  const sel = (o: Orang) => (o.y >= 15 || o.x < 0 ? -1 : Math.min(2, Math.floor(o.y / 5)) * 3 + Math.min(2, Math.floor(o.x / 5)))
-  for (let i = 0; i < MAKS_PETAK; i++) {
+  const sel = (o: Orang) => (o.y >= JALAN_Y - 1.5 || o.x < 0 ? -1 : (3 - Math.min(3, Math.floor(o.y / 7))) * 3 + Math.min(2, Math.floor(o.x / 7)))
+  // dari baris belakang ke depan
+  for (const i of Array.from({ length: MAKS_PETAK }, (_, n) => n).sort((a, b) => asal(a)[1] - asal(b)[1] || asal(a)[0] - asal(b)[0])) {
     if (fokus !== null && i !== fokus) continue
     const [x, y] = asal(i)
     const p = u.petak[i]
@@ -153,8 +167,20 @@ export function gambar(c: CanvasRenderingContext2D, u: Usaha, v: Pandang, fokus:
       }
       dalam.filter((o) => Math.floor(o.x) === a && Math.floor(o.y) === b).forEach(lukis)
     }
+    // pagar depan rendah dengan pintu di tengah sisi bawah
+    const pagar = '#b98a5e'
+    kotak(c, v, x, y + UBIN - 0.08, 0, 1.9, 0.08, 0.35, pagar)
+    kotak(c, v, x + 3.1, y + UBIN - 0.08, 0, 1.9, 0.08, 0.35, pagar)
+    kotak(c, v, x + UBIN - 0.08, y, 0, 0.08, UBIN, 0.35, pagar)
+    for (const px of [1.85, 3.05]) kotak(c, v, x + px, y + UBIN - 0.12, 0, 0.12, 0.12, 0.7, '#6e432a')
     // yang di lorong dekat petak ini
     if (fokus === null) semua.filter((o) => sel(o) === i && !dalam.includes(o)).forEach(lukis)
+    if (p.penghuni && p.penghuni.nikah !== undefined && p.penghuni.lama - p.penghuni.nikah < 1) {
+      const [hx, hy] = titik(v, x + 1, y + 1, 2.4)
+      c.font = `${Math.max(16, v.skala)}px sans-serif`
+      c.textAlign = 'center'
+      c.fillText('💍❤️', hx, hy - Math.abs(Math.sin(t * 2)) * 6)
+    }
     if (p.penghuni?.tagihan) {
       const [tx, ty] = titik(v, x + UBIN / 2, y + UBIN / 2, 2)
       c.font = `${Math.max(16, v.skala)}px sans-serif`

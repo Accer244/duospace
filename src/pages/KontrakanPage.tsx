@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as K from '@/components/kontrakan/engine'
-import { gambar, kena, pandang } from '@/components/kontrakan/gambar'
+import { gambar, kena, pandang, type Kamera } from '@/components/kontrakan/gambar'
 import { gerakkan, kosongWarga } from '@/components/kontrakan/jalan'
 
 const KUNCI = 'duospace-kontrakan'
@@ -26,7 +26,9 @@ export function KontrakanPage() {
   const [arah, setArah] = useState(0)
   const [warga] = useState(() => kosongWarga(u))
   const [ukuran, setUkuran] = useState({ w: 0, h: 0 })
+  const [kam, setKam] = useState<Kamera>({ z: 1, x: 0, y: 0 })
   const kanvas = useRef<HTMLCanvasElement>(null)
+  const seret = useRef<{ x: number; y: number; geser: boolean } | null>(null)
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -59,7 +61,7 @@ export function KontrakanPage() {
     el.width = ukuran.w * dpr
     el.height = ukuran.h * dpr
     c.setTransform(dpr, 0, 0, dpr, 0, 0)
-    const v = pandang(fokus, ukuran.w, ukuran.h)
+    const v = pandang(u, fokus, ukuran.w, ukuran.h, kam)
     const diam = matchMedia('(prefers-reduced-motion: reduce)').matches
     let id = 0
     let akhir = -Infinity
@@ -68,15 +70,17 @@ export function KontrakanPage() {
       if (ms - akhir >= 50) {
         akhir = ms
         // bila gerak dikurangi, orang langsung sampai di tujuan
-        if (diam) for (let i = 0; i < 400; i++) gerakkan(warga, u, warga.t + 0.2, () => 0)
-        else gerakkan(warga, u, ms / 1000, Math.random)
+        let selesai = false
+        if (diam) for (let i = 0; i < 600; i++) selesai = gerakkan(warga, u, warga.t + 0.2, () => 0)
+        else selesai = gerakkan(warga, u, ms / 1000, Math.random)
+        if (selesai) setU(K.selesaiLihat)
         gambar(c, u, v, fokus, dipilih, ukuran.w, ukuran.h, diam ? 0 : ms / 1000, warga)
       }
       if (!diam) id = requestAnimationFrame(putar)
     }
     id = requestAnimationFrame(putar)
     return () => cancelAnimationFrame(id)
-  }, [u, fokus, dipilih, ukuran, warga])
+  }, [u, fokus, dipilih, ukuran, warga, kam])
 
   const keluar = () => {
     setFokus(null)
@@ -86,7 +90,7 @@ export function KontrakanPage() {
 
   function ketuk(e: React.PointerEvent<HTMLCanvasElement>) {
     const r = e.currentTarget.getBoundingClientRect()
-    const k = kena(u, pandang(fokus, ukuran.w, ukuran.h), e.clientX - r.left, e.clientY - r.top)
+    const k = kena(u, pandang(u, fokus, ukuran.w, ukuran.h, kam), e.clientX - r.left, e.clientY - r.top)
     if (!k) return
     if (fokus === null) {
       if (k.petak < u.petak.length) setFokus(k.petak)
@@ -104,6 +108,29 @@ export function KontrakanPage() {
     }
   }
 
+  // geser untuk melihat lahan; ketukan tanpa geser memilih petak atau ubin
+  function tekan(e: React.PointerEvent<HTMLCanvasElement>) {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    seret.current = { x: e.clientX, y: e.clientY, geser: false }
+  }
+  function gerak(e: React.PointerEvent<HTMLCanvasElement>) {
+    const s = seret.current
+    if (!s || fokus !== null) return
+    const dx = e.clientX - s.x
+    const dy = e.clientY - s.y
+    if (!s.geser && Math.hypot(dx, dy) < 8) return
+    seret.current = { x: e.clientX, y: e.clientY, geser: true }
+    setKam((k) => ({ ...k, x: k.x + dx, y: k.y + dy }))
+  }
+  function lepas(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (seret.current && !seret.current.geser) ketuk(e)
+    seret.current = null
+  }
+  const perbesar = (f: number) => setKam((k) => {
+    const z = Math.min(4, Math.max(0.5, k.z * f))
+    return { z, x: (k.x * z) / k.z, y: (k.y * z) / k.z }
+  })
+
   const petak = fokus === null ? null : u.petak[fokus]
   const penghuni = petak?.penghuni
   const barang = petak && dipilih !== null ? petak.isi[dipilih] : null
@@ -114,11 +141,20 @@ export function KontrakanPage() {
         {fokus === null ? <Link to="/game" className={`${tombolTipis} inline-flex items-center`}>← Game</Link> : <button className={tombolTipis} onClick={keluar}>← Semua petak</button>}
         <div className="ml-auto text-right">
           <p className="font-medium">{rp(u.uang)}</p>
-          <p className="text-xs text-ink-soft">Hari {u.hari}</p>
+          <p className="text-xs text-ink-soft">Hari {u.hari} · {u.detik < 15 ? 'Pagi' : u.detik < 65 ? 'Siang' : u.detik < 98 ? 'Sore' : 'Malam'}</p>
         </div>
       </header>
 
-      <canvas ref={kanvas} onPointerDown={ketuk} className="min-h-0 w-full flex-1 touch-none" aria-label="Denah kontrakan" />
+      <div className="relative min-h-0 flex-1">
+        <canvas ref={kanvas} onPointerDown={tekan} onPointerMove={gerak} onPointerUp={lepas} onPointerCancel={() => { seret.current = null }} className="absolute inset-0 size-full touch-none" aria-label="Denah kontrakan" />
+        {fokus === null && (
+          <div className="absolute right-2 bottom-2 flex flex-col gap-2">
+            <button className={`${tombolTipis} w-11 px-0`} aria-label="Perbesar" onClick={() => perbesar(1.35)}>+</button>
+            <button className={`${tombolTipis} w-11 px-0`} aria-label="Perkecil" onClick={() => perbesar(1 / 1.35)}>−</button>
+            <button className={`${tombolTipis} w-11 px-0`} aria-label="Ke tampilan awal" onClick={() => setKam({ z: 1, x: 0, y: 0 })}>⌂</button>
+          </div>
+        )}
+      </div>
 
       <section className="max-h-[45dvh] overflow-y-auto border-t border-line bg-surface-2 p-3">
         {petak && fokus !== null ? (
@@ -126,7 +162,7 @@ export function KontrakanPage() {
             {penghuni ? (
               <div className="flex items-center gap-3">
                 <div className="min-w-0 flex-1 text-sm">
-                  <p className="font-medium">{penghuni.nama} · {K.PENYEWA[penghuni.jenis].sebutan} · betah {penghuni.betah}</p>
+                  <p className="font-medium">{penghuni.nama} · {K.PENYEWA[penghuni.jenis].sebutan} · betah {penghuni.betah}{K.menikah(penghuni) ? ' · menikah' : ''}{penghuni.anak ? ' · punya anak' : ''}</p>
                   <p className="text-ink-soft">Ingin: {K.PENYEWA[penghuni.jenis].mau.map((j) => `${K.PERABOT[j].nama} ${petak.isi.includes(j) ? '✓' : '✗'}`).join(', ')}</p>
                 </div>
                 <button className={tombol} disabled={!penghuni.tagihan} onClick={() => setU(K.tagih(u, fokus))}>Tagih {penghuni.tagihan ? rp(penghuni.tagihan) : ''}</button>
@@ -164,14 +200,19 @@ export function KontrakanPage() {
               <div className="rounded-2xl border border-line bg-surface p-3 text-sm">
                 <p className="font-medium">Calon penyewa: {u.calon.nama} ({K.PENYEWA[u.calon.jenis].sebutan})</p>
                 <p className="text-ink-soft">Ingin: {K.PENYEWA[u.calon.jenis].mau.map((j) => K.PERABOT[j].nama).join(', ')}</p>
+                <p className="mt-1">
+                  {u.calon.tahap === 'lihat' ? 'Sedang melihat-lihat petak kosong…' : u.calon.tahap === 'pilih' ? `Cocok dengan petak ${(u.calon.pilih ?? 0) + 1}.` : 'Menunggu di pos ronda.'}
+                </p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {u.petak.map((p, i) => !p.penghuni && <button key={i} className={tombol} onClick={() => setU(K.terima(u, i))}>Terima di petak {i + 1}</button>)}
+                  {(u.calon.tahap ?? 'pos') === 'pos' && <button className={tombol} disabled={u.petak.every((p) => p.penghuni)} onClick={() => setU(K.persilakan(u))}>Persilakan lihat-lihat</button>}
+                  {u.calon.tahap === 'pilih' && <button className={tombol} disabled={!!u.petak[u.calon.pilih ?? 0]?.penghuni} onClick={() => setU(K.terima(u))}>Terima di petak {(u.calon.pilih ?? 0) + 1}</button>}
                   <button className={tombolTipis} onClick={() => setU(K.tolak(u))}>Tolak</button>
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-ink-soft">Ketuk petak untuk mengisi perabot dan menagih sewa.</p>
+              <p className="text-sm text-ink-soft">Ketuk petak untuk mengisi perabot dan menagih sewa. Geser untuk melihat sekitar.</p>
             )}
+            {!!u.kabar?.length && <p className="mt-2 text-sm" role="status">{u.kabar[0]}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               {u.petak.map((p, i) => (
                 <button key={i} className={tombolTipis} onClick={() => setFokus(i)}>Petak {i + 1}{p.penghuni?.tagihan ? ' 💰' : p.penghuni ? ' 🙂' : ''}</button>

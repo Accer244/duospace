@@ -13,7 +13,7 @@ assert.equal(a.petak.length, 3)
 let u = K.taruh(a, 0, 'kasur', 0)
 assert.equal(u.uang, 1_200_000)
 assert.equal(K.taruh(u, 0, 'meja', 0), u)
-assert.equal(K.taruh(u, 0, 'meja', 16), u)
+assert.equal(K.taruh(u, 0, 'meja', 25), u)
 assert.equal(K.taruh({ ...u, uang: 10 }, 0, 'meja', 1).uang, 10)
 u = K.pindah(u, 0, 0, 5)
 assert.equal(u.petak[0].isi[5], 'kasur')
@@ -33,34 +33,51 @@ u = K.taruh(K.taruh(u, 0, 'meja', 1), 0, 'lampu', 2)
 assert.deepEqual(K.kombinasi(u.petak[0]).map((k) => k.nama), ['Pojok Belajar'])
 assert.deepEqual(u.temuan, ['Pojok Belajar'])
 
-// Calon datang, diterima; sewa hanya masuk lewat tagih, tiap 5 hari.
+// Calon menunggu di pos, melihat-lihat, memilih petak yang cocok, lalu diterima.
 u = K.maju(u, K.JEDA_CALON, acak)
 assert.ok(u.calon)
-u = K.terima(u, 0)
+assert.equal(K.terima(u), u)
+u = K.selesaiLihat(K.persilakan(u))
+assert.equal(u.calon.pilih, 0)
+u = K.terima(u)
 assert.equal(u.petak[0].penghuni.jenis, 'mahasiswa')
 assert.equal(u.calon, null)
 const modal = u.uang
-u = K.maju(u, K.HARI * 4, acak)
+u = K.maju(u, K.HARI * 2, acak)
 assert.equal(u.petak[0].penghuni.tagihan, 0)
 u = K.maju(u, K.HARI, acak)
 assert.equal(u.uang, modal)
 assert.equal(u.petak[0].penghuni.tagihan, K.sewa(u.petak[0]))
 assert.equal(K.tagih(u, 0).uang, modal + K.sewa(u.petak[0]))
+assert.equal(K.tolak(K.maju(u, K.JEDA_CALON, acak)).calon, null)
 
-// Petak terisi tidak bisa ditempati lagi; tolak menghapus calon.
-const c = K.maju(u, K.JEDA_CALON, acak)
-assert.equal(K.terima(c, 0), c)
-assert.equal(K.tolak(c).calon, null)
+// Petak tanpa satu pun keinginan: calon pulang.
+const pulang = K.selesaiLihat(K.persilakan(K.maju(K.awal(), K.JEDA_CALON, acak)))
+assert.equal(pulang.calon, null)
+assert.equal(pulang.kabar.length, 1)
+
+// Betah tinggi: menikah lalu punya anak; sewa naik.
+const lajang = K.sewa(u.petak[0])
+let n = K.maju(u, K.HARI, acak)
+assert.ok(K.menikah(n.petak[0].penghuni))
+assert.equal(K.sewa(n.petak[0]), lajang + 100_000)
+n = K.maju(n, K.HARI * 4, acak)
+assert.equal(n.petak[0].penghuni.anak, true)
 
 // Keinginan tidak terpenuhi: betah habis lalu pindah.
-let v = K.terima(K.maju(K.awal(), K.JEDA_CALON, acak), 1)
+let v = { ...K.awal() }
+v.petak = v.petak.map((p, i) => (i === 1 ? { ...p, penghuni: { jenis: 'ojol', nama: 'Bang Udin', betah: 70, lama: 0, tagihan: 0 } } : p))
 v = K.maju(v, K.HARI * 10, acak)
 assert.equal(v.petak[1].penghuni, null)
+
+// Simpanan 4x4 lama dipindah ke 5x5.
+const lama = { ...K.awal(), petak: K.awal().petak.map(() => ({ isi: Array.from({ length: 16 }, (_, i) => (i === 5 ? 'kasur' : null)), penghuni: null })) }
+assert.equal(K.baca(JSON.stringify(lama)).petak[0].isi.indexOf('kasur'), 6)
 
 // Buka petak sampai maksimal 9.
 let w = { ...K.awal(), uang: 100_000_000 }
 for (let i = 0; i < 20; i++) w = K.bukaPetak(w)
-assert.equal(w.petak.length, 9)
+assert.equal(w.petak.length, 12)
 assert.equal(K.bukaPetak(K.awal()).petak.length, 4)
 assert.equal(K.bukaPetak({ ...K.awal(), uang: 0 }).petak.length, 3)
 
@@ -69,20 +86,36 @@ assert.deepEqual(K.baca(JSON.stringify(u)), u)
 for (const rusak of [null, '', 'xx', '{}', '{"uang":"1"}', JSON.stringify({ ...u, petak: [{}] }), JSON.stringify({ ...u, petak: [null, null, null] })])
   assert.deepEqual(K.baca(rusak), K.awal())
 // Orang berjalan: calon datang dari jalan, masuk saat diterima, pergi saat keluar.
-const jl = ts.transpileModule(readFileSync('src/components/kontrakan/jalan.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const jl = ts.transpileModule(readFileSync('src/components/kontrakan/denah.ts', 'utf8') + readFileSync('src/components/kontrakan/jalan.ts', 'utf8').replace(/^import .*denah'$/m, ''), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const J = await import('data:text/javascript,' + encodeURIComponent(jl))
-const s = K.maju(K.awal(), K.JEDA_CALON, acak)
+let s = K.maju(K.taruh(K.awal(), 1, 'kasur', 0), K.JEDA_CALON, acak)
 const wg = J.kosongWarga(s)
 let t = 0
-const jalankan = (keadaan) => { for (let i = 0; i < 400; i++) J.gerakkan(wg, keadaan, (t += 0.1), () => 0.5) }
+let selesai = false
+const jalankan = (keadaan) => { for (let i = 0; i < 600; i++) selesai = J.gerakkan(wg, keadaan, (t += 0.1), () => 0.5) }
 J.gerakkan(wg, s, t, acak)
 assert.ok(wg.calon.x < 0)
 jalankan(s)
-assert.deepEqual([wg.calon.x, wg.calon.y], J.depanPetak(0))
-const masuk = K.terima(s, 1)
+assert.deepEqual([wg.calon.x, wg.calon.y], [10.4, 32.4])
+s = K.persilakan(s)
+J.gerakkan(wg, s, (t += 0.1), acak)
+assert.ok(wg.calon.rute.length > 5)
+jalankan(s)
+assert.equal(selesai, true)
+s = K.selesaiLihat(s)
+assert.equal(s.calon.pilih, 1)
+jalankan(s)
+assert.deepEqual([wg.calon.x, wg.calon.y], [9.5, 26.9])
+const masuk = { ...K.terima(s), detik: 0 }
 jalankan(masuk)
 assert.equal(wg.calon, null)
-assert.ok(wg.penghuni[1].x > 5 && wg.penghuni[1].x < 9 && wg.penghuni[1].y < 4)
+const o = wg.keluarga[1][0]
+assert.ok(o.x > 7 && o.x < 12 && o.y > 21 && o.y < 26)
+// jam kerja: keluar lalu pulang
+jalankan({ ...masuk, detik: 30 })
+assert.ok(J.diLuar(o))
+jalankan({ ...masuk, detik: 100 })
+assert.ok(!J.diLuar(o) && o.y < 26)
 J.gerakkan(wg, K.awal(), (t += 0.1), acak)
 assert.equal(wg.pergi.length, 1)
 jalankan(K.awal())

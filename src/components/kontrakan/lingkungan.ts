@@ -1,5 +1,6 @@
 // Suasana kampung di sekitar kontrakan. Hanya hiasan; tidak memengaruhi aturan main.
 import { bidang, kotak, orang, titik, type Pandang } from './bentuk'
+import { asal, DALAM, GERBANG_X, LEBAR } from './denah'
 
 type Titik = [number, number]
 const petakTanah = (c: CanvasRenderingContext2D, v: Pandang, x: number, y: number, w: number, d: number, warna: string) =>
@@ -59,45 +60,52 @@ const ayam = (c: CanvasRenderingContext2D, v: Pandang, x: number, y: number) => 
   kotak(c, v, x + 0.28, y + 0.06, 0.4, 0.06, 0.08, 0.06, '#d9463f')
 }
 
-// Digambar sebelum petak: tanah, jalan, dan semua yang ada di belakang kontrakan.
+// Digambar sebelum petak: tanah, jalan raya, lorong, dan semua yang ada di belakang kontrakan.
 export function belakang(c: CanvasRenderingContext2D, v: Pandang, lebar: number, tinggi: number) {
   c.fillStyle = '#a9cf85'
   c.fillRect(0, 0, lebar, tinggi)
-  // petak sawah di kejauhan
-  for (let i = -3; i < 7; i++) {
-    petakTanah(c, v, -10, i * 3, 4.6, 2.8, i % 2 ? '#93c46c' : '#c3d97f')
-    petakTanah(c, v, i * 3, -10, 2.8, 4.6, i % 2 ? '#c3d97f' : '#93c46c')
+  for (let i = -3; i < 12; i++) {
+    petakTanah(c, v, -11, i * 3, 4.6, 2.8, i % 2 ? '#93c46c' : '#c3d97f')
+    petakTanah(c, v, i * 3, -11, 2.8, 4.6, i % 2 ? '#c3d97f' : '#93c46c')
   }
-  petakTanah(c, v, -0.5, -0.5, 15, 15, '#d8c39a') // halaman tanah
-  petakTanah(c, v, -30, 14.9, 70, 2.6, '#6f7078') // jalan depan
-  petakTanah(c, v, 14.9, -30, 2.2, 70, '#6f7078') // jalan samping
-  for (let i = -8; i < 24; i += 1.6) petakTanah(c, v, i, 16.1, 0.8, 0.16, '#f4f1ea')
+  petakTanah(c, v, -0.8, -0.8, LEBAR + 0.8, DALAM + 0.8, '#d8c39a')
+  // lorong berpaving di antara petak, tersambung ke gerbang
+  for (let n = 0; n < 4; n++) petakTanah(c, v, 0, n * 7 + 5.25, LEBAR - 0.5, 1.4, '#bdb6ad')
+  petakTanah(c, v, GERBANG_X - 0.7, 0, 1.4, DALAM + 1, '#b0a89e')
+  for (let i = 0; i < 12; i++) {
+    const [x, y] = asal(i)
+    petakTanah(c, v, x + 2, y + 5, 1, 0.5, '#bdb6ad') // teras depan pintu
+  }
+  petakTanah(c, v, -30, DALAM + 0.5, 90, 2.6, '#6f7078') // jalan raya
+  petakTanah(c, v, LEBAR + 0.5, -30, 2.2, 90, '#6f7078')
+  for (let i = -8; i < 34; i += 1.6) petakTanah(c, v, i, DALAM + 1.7, 0.8, 0.16, '#f4f1ea')
   const warna: [string, string][] = [['#f4e3c1', '#c4593f'], ['#cfe6d8', '#a4492f'], ['#f6d0c4', '#5b7fa8'], ['#e4dcf2', '#c4593f']]
-  for (let i = 0; i < 4; i++) {
-    rumah(c, v, -4.4, 0.4 + i * 3.6, ...warna[i])
-    rumah(c, v, 0.6 + i * 3.6, -4.2, ...warna[(i + 2) % 4])
-  }
-  pohon(c, v, -3.6, -3.4)
-  for (const [x, y] of [[-6.5, 3.8], [-6.2, 11], [3.8, -6.4], [11, -6.2]] as Titik[]) kelapa(c, v, x, y)
-  for (const [x, y] of [[-1.3, 3.5], [-1.3, 10.7], [3.5, -1.3], [10.7, -1.3]] as Titik[]) pohon(c, v, x, y)
+  for (let i = 0; i < 8; i++) rumah(c, v, -4.6, 0.4 + i * 3.6, ...warna[i % 4])
+  for (let i = 0; i < 6; i++) rumah(c, v, 0.6 + i * 3.6, -4.4, ...warna[(i + 2) % 4])
+  for (const [x, y] of [[-6.8, 4], [-6.5, 14], [-6.8, 24], [4, -6.6], [15, -6.4]] as Titik[]) kelapa(c, v, x, y)
+  for (const [x, y] of [[-1.5, 4], [-1.5, 11], [-1.5, 22], [3.5, -1.5], [14, -1.5]] as Titik[]) pohon(c, v, x, y)
 }
 
 // Digambar sesudah petak: benda di depan dan yang bergerak. t = detik.
 export function depan(c: CanvasRenderingContext2D, v: Pandang, t: number) {
-  const ulang = (awal: number, laju: number) => ((((awal + t * laju + 8) % 32) + 32) % 32) - 8
-  orang(c, v, ulang(2, 0.9), 14.6, '#8b76c9', 0, 1, 0, t * 5, true)
-  orang(c, v, ulang(19, -0.7), 14.75, '#e07a5f', 0, -1, 0, t * 4, true)
-  orang(c, v, 15.2, ulang(7, 0.6), '#3d9b8f', 0, 0, 1, t * 4, true)
-  motor(c, v, ulang(12, -3.2), 15.4)
-  motor(c, v, ulang(0, 4), 16.7)
-  ayam(c, v, -0.2 + Math.sin(t / 2) * 0.4, 14.2)
-  ayam(c, v, 0.8, 13.9 + Math.cos(t / 3) * 0.3)
-  for (const x of [-4, 3, 10, 17]) tiang(c, v, x, 17.8)
-  warung(c, v, 12, 18.6)
-  orang(c, v, 14.6, 20.2, '#2fa561')
-  posRonda(c, v, 8, 18.4)
-  rumah(c, v, 1, 18.6, '#f4e3c1', '#a4492f')
-  rumah(c, v, 18.4, 2, '#cfe6d8', '#c4593f')
-  rumah(c, v, 18.4, 8.5, '#f6d0c4', '#5b7fa8')
-  for (const [x, y] of [[-2.5, 18.8], [5.5, 19.2], [17.8, 13], [18, -1]] as Titik[]) pohon(c, v, x, y)
+  const warnaKanan: [string, string][] = [['#f6d0c4', '#5b7fa8'], ['#cfe6d8', '#c4593f']]
+  const ulang = (awal: number, laju: number) => ((((awal + t * laju + 8) % 44) + 44) % 44) - 8
+  // gapura di gerbang masuk
+  for (const dx of [-1, 0.85]) kotak(c, v, GERBANG_X + dx, DALAM - 0.1, 0, 0.2, 0.2, 1.8, '#a4492f')
+  kotak(c, v, GERBANG_X - 1, DALAM - 0.1, 1.8, 2.05, 0.2, 0.3, '#c4593f')
+  orang(c, v, ulang(2, 0.9), DALAM + 0.35, '#8b76c9', 0, 1, 0, t * 5, true)
+  orang(c, v, ulang(19, -0.7), DALAM + 0.55, '#e07a5f', 0, -1, 0, t * 4, true)
+  motor(c, v, ulang(12, -3.2), DALAM + 0.9)
+  motor(c, v, ulang(0, 4), DALAM + 2.3)
+  ayam(c, v, -0.2 + Math.sin(t / 2) * 0.4, DALAM - 1)
+  ayam(c, v, 0.8, DALAM - 1.4 + Math.cos(t / 3) * 0.3)
+  for (const x of [-4, 3, 13, 20]) tiang(c, v, x, DALAM + 3.4)
+  warung(c, v, 13, DALAM + 4)
+  orang(c, v, 15.6, DALAM + 5.6, '#2fa561')
+  posRonda(c, v, 8, DALAM + 4)
+  orang(c, v, 7.4, DALAM + 5.2, '#23365c') // satpam jaga
+  rumah(c, v, 1, DALAM + 4.2, '#f4e3c1', '#a4492f')
+  rumah(c, v, 18, DALAM + 4.2, '#cfe6d8', '#5b7fa8')
+  for (let i = 0; i < 6; i++) rumah(c, v, LEBAR + 3.6, 1 + i * 4.6, ...warnaKanan[i % 2])
+  for (const [x, y] of [[-2.5, DALAM + 4.4], [5, DALAM + 4.6], [23, 16]] as Titik[]) pohon(c, v, x, y)
 }
